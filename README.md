@@ -17,8 +17,8 @@ This project detects and visualizes noise pollution zones (Quiet, Moderate, Nois
 
 ## ▶️ How to Run
 1. Install dependencies:
-## pip install -r requirements.txt
+# pip install -r requirements.txt
 2. Run the main script:
-## python noise_detection.py
+# python noise_detection.py
 3. Open `zone_map.html` to view the zone classifications.
 
