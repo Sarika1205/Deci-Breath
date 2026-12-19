@@ -103,14 +103,17 @@ uploads the regenerated file.
 ## 8a. Selection bias (`python -m maunam.analysis.selection_bias`)
 
 The headline shares describe only sampled cells. `maunam/analysis/selection_bias.py` compares
-sampled cells with every 150 m cell in the city bbox (Chennai minus cells beyond all mapped
-land in the Bay of Bengal) on distance to the nearest major OSM road and its class, OSM land
+sampled cells with every 150 m cell in the city bbox, a lon/lat rectangle rather than the
+municipal area (Chennai minus cells beyond all mapped land in the Bay of Bengal) on distance to the nearest major OSM road and its class, OSM land
 use, legal zone and POI density, then estimates the share of cells over the limit three ways:
-naive (the headline), post-stratified (road-distance band × land use; strata without sampled
-cells are reported as unestimable, never extrapolated into), and inverse-propensity weighted
-(logistic regression fitted by Newton–Raphson in numpy, weights capped at the 99th
-percentile). 95% CIs come from a 1,000-replicate track-cluster bootstrap that rebuilds the
-sampled cells and their levels from resampled tracks. It runs from the snapshot files alone,
+naive (the headline), post-stratified (road-distance band × land use; strata with fewer than
+5 sampled cells are reported as unestimable, never extrapolated into, with bounds over them
+and a variant that collapses thin strata into adjacent bands), and inverse-propensity weighted
+(logistic regression fitted by Newton–Raphson in numpy, weights capped at the 99th percentile,
+untrimmed also reported). 95% CIs come from a 1,000-replicate track-cluster bootstrap that
+rebuilds the sampled cells and their levels from resampled tracks, holding the full-data
+estimable strata fixed and counting failed replicates. Calibration sensitivity (every level
+shifted down by 3, 5 and 10 dB) is reported alongside. It runs from the snapshot files alone,
 first re-deriving the `results.json` headline counts and failing if they differ. Bengaluru
 lacks OSM roads and land use, so it is reweighted on POI density and the silence zone only.
 Assumptions (missing at random given the covariates), limitations and results:
