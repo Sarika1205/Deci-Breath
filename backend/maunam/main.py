@@ -28,6 +28,7 @@ from maunam.api.routes import (
 from maunam.api.security import SecurityMiddleware
 from maunam.config import get_settings
 from maunam.observability import routes as ops_routes
+from maunam.observability.client_ip import ClientIpMiddleware
 from maunam.observability.logs import configure_logging
 from maunam.observability.middleware import RequestContextMiddleware
 
@@ -79,6 +80,7 @@ app.add_middleware(
     ],
 )
 app.add_middleware(RequestContextMiddleware)
+app.add_middleware(ClientIpMiddleware, hops=settings.trusted_proxies)
 
 
 @app.exception_handler(RequestValidationError)

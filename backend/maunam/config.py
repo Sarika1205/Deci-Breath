@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     cookie_secure: bool = True
     cookie_domain: str | None = None
+    # Proxies in front of the app that append to X-Forwarded-For; the client IP for rate limits is
+    # the N-th entry from the right. 0 = uvicorn's choice (leftmost, spoofable). See operations.md.
     trusted_proxies: int = 0
 
     # Google OAuth (optional — the button hides itself when unset)

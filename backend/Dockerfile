@@ -23,4 +23,4 @@ COPY alembic.ini ./
 RUN pip install . && mkdir -p /data/uploads && chown -R maunam /data
 USER maunam
 EXPOSE 8000
-CMD ["sh", "-c", "alembic upgrade head && uvicorn maunam.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head && uvicorn maunam.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips=\"${FORWARDED_ALLOW_IPS:-*}\" --no-access-log"]

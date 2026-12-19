@@ -30,7 +30,14 @@ def test_perf_indexes_exist(clean_db: None) -> None:
 
     with get_engine().connect() as c:
         names = set(c.execute(text("SELECT indexname FROM pg_indexes")).scalars())
-    assert {"ix_grid_cell_run_pub", "ix_hotspot_run_rank", "ix_complaint_city_created"} <= names
+    assert {
+        "ix_grid_cell_run_pub",
+        "ix_hotspot_run_rank",
+        "ix_complaint_city_created",
+        "ix_measurement_geog",
+        "ix_poi_geog",
+        "ix_road_geog",
+    } <= names
 
 
 def test_deep_health_without_a_model_is_503(client: Any) -> None:

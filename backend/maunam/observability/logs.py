@@ -12,8 +12,10 @@ from typing import Any
 
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
-# Extra fields the request logger attaches; copied into the JSON object when present.
-EXTRA_FIELDS = ("route", "method", "status", "duration_ms", "client")
+# Extra fields the request logger attaches; copied into the JSON object when present. Deliberately
+# no client IP and no raw path or query string: report and geocode queries carry coordinates and
+# addresses (docs/privacy.md), so only the route template is logged.
+EXTRA_FIELDS = ("route", "method", "status", "duration_ms")
 
 
 class RequestIdFilter(logging.Filter):

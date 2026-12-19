@@ -23,9 +23,14 @@ RUN chown -R maunam /data
 USER maunam
 EXPOSE 8000
 # Web server tuning (one worker fits 512 MB; see docs/operations.md). Overridable at deploy time.
-ENV BOOTSTRAP_ON_START=true WEB_CONCURRENCY=1 UVICORN_LIMIT_CONCURRENCY=100 UVICORN_KEEPALIVE=5
+ENV BOOTSTRAP_ON_START=true WEB_CONCURRENCY=1 UVICORN_LIMIT_CONCURRENCY=100 UVICORN_KEEPALIVE=5 \
+    FORWARDED_ALLOW_IPS=*
+# Proxy trust: "*" because Render's proxy has no fixed address. uvicorn then takes the leftmost
+# X-Forwarded-For entry, which clients can forge; set TRUSTED_PROXIES to pick the client IP from
+# the right instead (docs/operations.md). uvicorn's access log is off: it would record query
+# strings (coordinates, addresses); the app logs route templates instead.
 # Bootstrap (data load + pipeline when the DB is empty) runs in the background, niced, so the port
 # opens at once and requests keep priority. It no-ops when BOOTSTRAP_ON_START=false and takes a
 # Postgres advisory lock, so overlapping instances during a deploy never run it twice.
 # Managed Postgres hands out postgresql://…; SQLAlchemy needs the psycopg driver named.
-CMD ["sh", "-c", "export DATABASE_URL=$(echo \"$DATABASE_URL\" | sed 's#^postgres\\(ql\\)\\?://#postgresql+psycopg://#') && alembic upgrade head && (nice -n 10 maunam bootstrap --if-enabled &) && exec uvicorn maunam.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*' --workers ${WEB_CONCURRENCY} --limit-concurrency ${UVICORN_LIMIT_CONCURRENCY} --timeout-keep-alive ${UVICORN_KEEPALIVE} --no-access-log"]
+CMD ["sh", "-c", "export DATABASE_URL=$(echo \"$DATABASE_URL\" | sed 's#^postgres\\(ql\\)\\?://#postgresql+psycopg://#') && alembic upgrade head && (nice -n 10 maunam bootstrap --if-enabled &) && exec uvicorn maunam.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips=\"$FORWARDED_ALLOW_IPS\" --workers ${WEB_CONCURRENCY} --limit-concurrency ${UVICORN_LIMIT_CONCURRENCY} --timeout-keep-alive ${UVICORN_KEEPALIVE} --no-access-log"]

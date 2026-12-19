@@ -18,6 +18,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -154,6 +155,9 @@ class Measurement(Base):
         ForeignKey("app_user.id", ondelete="CASCADE"), index=True
     )
     created_at: Mapped[datetime] = _now()
+    __table_args__ = (
+        Index("ix_measurement_geog", text("(geom::geography)"), postgresql_using="gist"),
+    )  # metre-radius searches (migration 0002)
 
 
 class Poi(Base):
@@ -165,7 +169,12 @@ class Poi(Base):
     name: Mapped[str | None] = mapped_column(String(200))
     is_sensitive: Mapped[bool] = mapped_column(Boolean, default=False)
     geom: Mapped[Any] = mapped_column(Point)
-    __table_args__ = (UniqueConstraint("city_id", "osm_ref"),)
+    # Address reports search by metres (`ST_DWithin(geom::geography, …)`), which the geometry
+    # index cannot serve; this expression index can (migration 0002).
+    __table_args__ = (
+        UniqueConstraint("city_id", "osm_ref"),
+        Index("ix_poi_geog", text("(geom::geography)"), postgresql_using="gist"),
+    )
 
 
 class Road(Base):
@@ -176,6 +185,9 @@ class Road(Base):
     highway: Mapped[str] = mapped_column(String(32))
     name: Mapped[str | None] = mapped_column(String(200))
     geom: Mapped[Any] = mapped_column(Geometry("LINESTRING", srid=4326, spatial_index=True))
+    __table_args__ = (
+        Index("ix_road_geog", text("(geom::geography)"), postgresql_using="gist"),
+    )  # metre-radius searches (migration 0002)
 
 
 class LandUse(Base):

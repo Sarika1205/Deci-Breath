@@ -5,7 +5,7 @@ import logging
 from typing import Any
 
 import pytest
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
@@ -272,3 +272,62 @@ def test_bootstrap_can_be_switched_off(monkeypatch: Any) -> None:
     ran: list[int] = []
     assert bootstrap.run(if_enabled=True, job=lambda: ran.append(1)) == "disabled"
     assert ran == []
+
+
+# ------------------------------------------------------------------ privacy of logs, client IP
+
+
+def test_request_log_never_contains_query_strings(caplog: Any) -> None:
+    """Coordinates and address searches stay out of logs (docs/privacy.md): route template only."""
+    from maunam.main import app
+    from maunam.observability.logs import JsonFormatter, RequestIdFilter
+
+    # The report may fail without a database here; its log line is what is under test.
+    main_client = TestClient(app, base_url="http://testserver", raise_server_exceptions=False)
+
+    caplog.set_level(logging.INFO, logger="maunam.request")
+    main_client.get("/api/v1/report?lat=13.04181&lon=80.23372")
+    main_client.get("/api/v1/geocode?q=12%20Secret%20Street&city=chennai")
+    main_client.get("/api/v1/cities/zz-unknown-place/summary?lat=13.04181")
+    records = [r for r in caplog.records if r.name == "maunam.request"]
+    assert len(records) == 3
+    for rec in records:
+        RequestIdFilter().filter(rec)
+        line = JsonFormatter().format(rec) + rec.getMessage()
+        for secret in ("13.04181", "80.23372", "Secret", "zz-unknown-place", "?"):
+            assert secret not in line, line
+    assert {r.route for r in records} >= {"/api/v1/report", "/api/v1/geocode"}
+
+
+def test_uvicorn_access_log_is_off_in_images() -> None:
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    for dockerfile in (root / "Dockerfile", root / "backend" / "Dockerfile"):
+        cmd = [ln for ln in dockerfile.read_text(encoding="utf-8").splitlines() if "uvicorn" in ln]
+        prod = [ln for ln in cmd if ln.startswith("CMD") and "--reload" not in ln]
+        assert prod and all("--no-access-log" in ln for ln in prod), dockerfile
+
+
+def test_client_ip_from_the_right_of_forwarded_for() -> None:
+    from maunam.observability.client_ip import ClientIpMiddleware, client_from_forwarded
+
+    # The client forged "6.6.6.6"; Render appended the real address last.
+    assert client_from_forwarded(["6.6.6.6, 203.0.113.9"], 1) == "203.0.113.9"
+    # Through Vercel and Render: the client entry is second from the right.
+    assert client_from_forwarded(["6.6.6.6, 203.0.113.9, 76.76.21.1"], 2) == "203.0.113.9"
+    assert client_from_forwarded(["203.0.113.9"], 2) == "203.0.113.9"
+    assert client_from_forwarded([], 1) is None
+    assert client_from_forwarded(["1.2.3.4"], 0) is None
+
+    app = FastAPI()
+
+    @app.get("/ip")
+    def ip(request: Request) -> dict[str, str | None]:
+        return {"ip": request.client.host if request.client else None}
+
+    wrapped = TestClient(ClientIpMiddleware(app, hops=1))
+    r = wrapped.get("/ip", headers={"X-Forwarded-For": "6.6.6.6, 198.51.100.7"})
+    assert r.json() == {"ip": "198.51.100.7"}
+    off = TestClient(ClientIpMiddleware(app, hops=0))
+    assert off.get("/ip", headers={"X-Forwarded-For": "6.6.6.6"}).json() == {"ip": "testclient"}
