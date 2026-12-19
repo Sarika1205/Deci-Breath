@@ -146,10 +146,20 @@ simpler baselines, from `data/validation/evaluation.json`. Full method, pre-decl
 rules, calibration and failure cases: [docs/evaluation.md](docs/evaluation.md).
 
 <!-- BEGIN:results:readme-model-comparison -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+| Held-out cells, `spatial_block_1000m` (95% CI) | Chennai | Bengaluru |
+|---|---|---|
+| Day level RMSE, global mean (dB) | 9.29 (7.07–11.48) | 10.88 (9.41–12.46) |
+| Day level RMSE, deployed GP (dB) | 8.32 (6.21–10.58) | 10.06 (8.34–12.03) |
+| Day level, lowest-RMSE model (dB) | `gp_no_alpha` 8.29 (6.17–10.57) | `kriging` 9.64 (8.16–11.32) |
+| Day level, simplest model not shown worse than the lowest-RMSE model (dB) | `idw` 8.96 (6.73–11.26) | `nw` 10.15 (8.68–11.86) |
+| Day level, models with lower RMSE than the global mean | `kriging`, `gp_no_white`, `gp_no_alpha`, `gp_current` | `kriging`, `lur`, `lur_kriging` |
+| Exceedance ≥ 3 dB, F1: flag every cell | 0.980 (0.963–0.994) | 0.967 (0.948–0.982) |
+| Exceedance ≥ 3 dB, F1: HDBSCAN hotspots | 0.655 (0.493–0.782) | 0.303 (0.186–0.416) |
+| Exceedance ≥ 3 dB, MCC: HDBSCAN hotspots | 0.188 (0.103–0.280) | 0.088 (0.016–0.146) |
+| Exceedance, simplest model not shown worse than the highest-MCC model | insufficient negatives (6 negatives in 6 groups) | `flag_all` (23 negatives in 20 groups) |
 <!-- END:results:readme-model-comparison -->
 
-<!-- BEGIN:results:eval-verdict-line -->*pending regeneration*<!-- END:results:eval-verdict-line -->.
+<!-- BEGIN:results:eval-verdict-line -->Verdict (spatial-block CV, pre-declared rules): Chennai: lowest-RMSE level model `gp_no_alpha`, simplest model not shown worse than it `idw`; exceedance selection `insufficient negatives`; HDBSCAN vs flag-all on F1 not claimed (insufficient negatives); Bengaluru: lowest-RMSE level model `kriging`, simplest model not shown worse than it `nw`; exceedance selection `flag_all`; HDBSCAN vs flag-all on F1 worse<!-- END:results:eval-verdict-line -->.
 
 **What these numbers mean.**
 

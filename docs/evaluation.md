@@ -17,7 +17,7 @@ The `Evaluation` workflow (`.github/workflows/evaluation.yml`) runs the same com
 Ubuntu runner and uploads the file as the `evaluation-json` artifact.
 
 <!-- BEGIN:results:eval-provenance -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+Provenance: code `6dd1639f13ec`, Python 3.12.16, maunam 0.1.0, numpy 2.5.5, pandas 3.1.2, pyproj 3.8.0, scikit-learn 1.10.0, scipy 1.18.1, shapely 2.2.0. 10 folds, 1000 bootstrap replicates, seed 42, GP seed 0, sparse repeats 3. 6 snapshot files, sha256-verified against `data/snapshots/manifest.json`. Generated 2026-12-19T19:24:25+00:00 in 97.8 s.
 <!-- END:results:eval-provenance -->
 
 ## Data and reproduction check
@@ -31,11 +31,19 @@ Before anything else it checks that the resulting per-cell measured levels repro
 to check that the deployed hotspot pipeline is reproduced.
 
 <!-- BEGIN:results:eval-reproduction -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+- Chennai: 168 cells; day 153 of 156 over; night 13 of 15 over. Matches results.json headline: **True**. Legacy temporal hold-out re-run (clustering · threshold · flag-all F1): 0.255 · 0.154 · 0.970; matches results.json: **True**.
+- Bengaluru: 392 cells; day 344 of 364 over; night 31 of 35 over. Matches results.json headline: **True**. Legacy temporal hold-out re-run (clustering · threshold · flag-all F1): 0.333 · 0.155 · 0.945; matches results.json: **True**.
 <!-- END:results:eval-reproduction -->
 
 <!-- BEGIN:results:eval-data -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+|  | Chennai | Bengaluru |
+|---|---|---|
+| Day-measured cells · night-measured cells | 156 · 15 | 364 · 35 |
+| Phone tracks | 46 | 298 |
+| Share of samples from the 5 largest tracks | 0.794 | 0.296 |
+| Share of day cells seen by one track only | 0.878 | 0.701 |
+| Variogram (day, all cells): practical range | 1.54 km (nugget 0.0, partial sill 61.3 dB²) | 7.22 km (nugget 27.2, partial sill 85.8 dB²) |
+| OSM covariates available | pois, landuse, roads | pois |
 <!-- END:results:eval-data -->
 
 Most cells were walked by a single phone, and in Chennai a handful of tracks hold most of the
@@ -154,31 +162,144 @@ regression table.
 ### A. Day level, primary scheme
 
 <!-- BEGIN:results:eval-regression -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+| Model (day LAeq) | Chennai RMSE (95% CI) | MAE | Bias | Bengaluru RMSE (95% CI) | MAE | Bias |
+|---|---|---|---|---|---|---|
+| Global mean | 9.29 (7.07–11.48) | 6.60 | 0.01 | 10.88 (9.41–12.46) | 8.21 | -0.00 |
+| IDW (k = 8, power 2) | 8.96 (6.73–11.26) | 5.82 | 0.41 | 10.23 (8.51–12.17) | 6.81 | 0.23 |
+| Kernel smoother (Nadaraya–Watson) | 9.57 (7.14–12.20) | 6.10 | -0.40 | 10.15 (8.68–11.86) | 7.24 | 0.47 |
+| Ordinary kriging | 8.33 (6.45–10.27) | 5.51 | -0.92 | 9.64 (8.16–11.32) | 6.68 | -0.52 |
+| Land-use regression (ridge) | 9.08 (6.88–11.26) | 6.14 | 0.19 | 10.57 (9.17–12.12) | 8.02 | 0.00 |
+| LUR + kriged residuals | 8.36 (6.24–10.59) | 5.43 | -0.69 | 9.78 (8.32–11.45) | 6.87 | -0.38 |
+| GP, per-cell α only (no WhiteKernel) | 8.32 (6.21–10.59) | 5.16 | 0.63 | 10.06 (8.34–12.03) | 6.69 | 0.55 |
+| GP, WhiteKernel only (no per-cell α) | 8.29 (6.17–10.57) | 5.20 | 0.47 | 10.04 (8.35–11.96) | 6.73 | 0.43 |
+| **GP as deployed** (α + WhiteKernel) | 8.32 (6.21–10.58) | 5.16 | 0.63 | 10.06 (8.34–12.03) | 6.68 | 0.54 |
+
+Scheme `spatial_block_1000m`; dB; held-out cells: 156 (Chennai), 364 (Bengaluru). Bias = mean(predicted − measured).
+
+Selection rule (not an equivalence test: with few blocks a simpler model is rarely shown worse):
+
+- Chennai: lowest RMSE `gp_no_alpha` 8.29 (6.17–10.57); simplest model not shown worse than it `idw` 8.96 (6.73–11.26); models with lower RMSE than the global mean (paired CI excludes 0): `kriging`, `gp_no_white`, `gp_no_alpha`, `gp_current`.
+- Bengaluru: lowest RMSE `kriging` 9.64 (8.16–11.32); simplest model not shown worse than it `nw` 10.15 (8.68–11.86); models with lower RMSE than the global mean (paired CI excludes 0): `kriging`, `lur`, `lur_kriging`.
+
+Chennai: of 10 folds, GP fits scored as the global mean: `gp_current` 0, `gp_no_alpha` 0, `gp_no_white` 0; variogram fits: `kriging` 5 on a bound (nugget_lower 5), 0 pure-nugget fallback, `lur_kriging` 8 on a bound (nugget_lower 8), 0 pure-nugget fallback; HDBSCAN fits that failed: 0. Bengaluru: of 10 folds, GP fits scored as the global mean: `gp_current` 0, `gp_no_alpha` 0, `gp_no_white` 0; variogram fits: `kriging` 1 on a bound (range_upper 1), 0 pure-nugget fallback, `lur_kriging` 2 on a bound (range_upper 2), 0 pure-nugget fallback; HDBSCAN fits that failed: 0.
 <!-- END:results:eval-regression -->
 
 ### Sensitivity to the validation scheme
 
 <!-- BEGIN:results:eval-schemes -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+| Scheme (day RMSE, dB) | Chennai | Bengaluru |
+|---|---|---|
+| `spatial_block_1000m` | mean 9.29 · GP 8.32 · lowest `gp_no_alpha` 8.29 · selected `idw` 8.96 (n 156) | mean 10.88 · GP 10.06 · lowest `kriging` 9.64 · selected `nw` 10.15 (n 364) |
+| `spatial_block_2000m` | mean 9.34 · GP 8.98 · lowest `gp_no_alpha` 8.71 · selected `global_mean` 9.34 (n 156) | mean 10.90 · GP 10.08 · lowest `idw` 9.95 · selected `global_mean` 10.90 (n 364) |
+| `spatial_block_500m` | mean 9.18 · GP 8.07 · lowest `gp_no_alpha` 7.96 · selected `idw` 8.44 (n 156) | mean 10.89 · GP 9.69 · lowest `kriging` 9.24 · selected `idw` 9.60 (n 364) |
+| `temporal` | mean 11.59 · GP 17.26 · lowest `nw` 10.20 · selected `global_mean` 11.59 (n 45) | mean 13.93 · GP 14.44 · lowest `lur_kriging` 13.10 · selected `global_mean` 13.93 (n 95) |
+| `temporal`, unseen cells only | mean 11.65 · GP 17.64 · lowest `nw` 10.18 · selected `global_mean` 11.65 (n 43) | mean 14.25 · GP 14.85 · lowest `lur_kriging` 13.35 · selected `global_mean` 14.25 (n 87) |
+| `track_group_kfold` | mean 10.59 · GP 9.81 · lowest `lur_kriging` 8.87 · selected `kriging` 9.56 (n 178) | mean 11.57 · GP 11.23 · lowest `nw` 10.97 · selected `global_mean` 11.57 (n 549) |
+| `track_group_kfold`, unseen cells only | mean 10.04 · GP 10.46 · lowest `lur_kriging` 9.24 · selected `kriging` 10.21 (n 137) | mean 11.18 · GP 12.05 · lowest `nw` 11.17 · selected `global_mean` 11.18 (n 260) |
+
+*lowest* = lowest RMSE in that scheme; *selected* = simplest model not shown worse than it (shown only when different). *Unseen cells only*: held-out cells that no training track measured (track-based schemes); the other models of the unseen subset are in evaluation.json.
 <!-- END:results:eval-schemes -->
 
 ### Night level (tiny n)
 
 <!-- BEGIN:results:eval-night -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+| Model (night LAeq, RMSE dB) | Chennai | Bengaluru |
+|---|---|---|
+| Global mean | 17.87 (9.73–25.13) | 13.93 (10.68–17.49) |
+| IDW (k = 8, power 2) | 21.51 (10.73–30.10) | 12.21 (7.81–16.94) |
+| Kernel smoother (Nadaraya–Watson) | 24.44 (15.64–32.06) | 15.66 (10.98–20.53) |
+| Ordinary kriging | 17.13 (7.56–24.64) | 11.16 (7.69–14.93) |
+| Land-use regression (ridge) | 18.06 (9.85–24.54) | 13.98 (10.99–17.51) |
+| LUR + kriged residuals | 18.05 (9.80–24.52) | 11.05 (7.77–14.75) |
+| GP, per-cell α only (no WhiteKernel) | 17.39 (7.20–25.30) | 11.48 (8.02–15.31) |
+| GP, WhiteKernel only (no per-cell α) | 17.24 (7.05–25.06) | 11.44 (8.02–15.32) |
+| **GP as deployed** (α + WhiteKernel) | 17.39 (7.20–25.30) | 11.48 (8.03–15.32) |
+
+**Tiny n:** 15 (Chennai) and 35 (Bengaluru) held-out night cells. Indicative only.
 <!-- END:results:eval-night -->
 
 ### B. Exceedance, primary scheme
 
 <!-- BEGIN:results:eval-classification -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+**Chennai, +3 dB**
+
+| Model | F1 (95% CI) | MCC (95% CI) | Bal. acc. | Precision | Recall | AUPRC | Flagged |
+|---|---|---|---|---|---|---|---|
+| Flag every cell | 0.98 (0.96–0.99) | 0.00 (0.00–0.00) | 0.50 | 0.96 | 1.00 | — | 156 |
+| **HDBSCAN hotspots** (deployed) | 0.66 (0.49–0.78) | 0.19 (0.10–0.28) | 0.74 | 1.00 | 0.49 | — | 73 |
+| Kernel smoother of exceedances | 0.98 (0.96–0.99) | 0.00 (0.00–0.00) | 0.50 | 0.96 | 1.00 | 0.93 | 156 |
+| Threshold on Global mean | 0.98 (0.96–0.99) | 0.00 (0.00–0.00) | 0.50 | 0.96 | 1.00 | 0.96 | 156 |
+| Threshold on IDW (k = 8, power 2) | 0.98 (0.96–0.99) | 0.00 (0.00–0.00) | 0.50 | 0.96 | 1.00 | 0.99 | 156 |
+| Threshold on Kernel smoother (Nadaraya–Watson) | 0.98 (0.96–0.99) | 0.00 (0.00–0.00) | 0.50 | 0.96 | 1.00 | 0.98 | 156 |
+| Threshold on Ordinary kriging | 0.98 (0.96–0.99) | 0.00 (0.00–0.00) | 0.50 | 0.96 | 1.00 | 0.99 | 156 |
+| Threshold on Land-use regression (ridge) | 0.98 (0.96–0.99) | 0.00 (0.00–0.00) | 0.50 | 0.96 | 1.00 | 0.99 | 156 |
+| Threshold on LUR + kriged residuals | 0.98 (0.96–0.99) | 0.00 (0.00–0.00) | 0.50 | 0.96 | 1.00 | 0.99 | 156 |
+| Threshold on GP, per-cell α only (no WhiteKernel) | 0.98 (0.96–0.99) | 0.00 (0.00–0.00) | 0.50 | 0.96 | 1.00 | 0.99 | 156 |
+| Threshold on GP, WhiteKernel only (no per-cell α) | 0.98 (0.96–0.99) | 0.00 (0.00–0.00) | 0.50 | 0.96 | 1.00 | 0.99 | 156 |
+| Threshold on GP as deployed (α + WhiteKernel) | 0.98 (0.96–0.99) | 0.00 (0.00–0.00) | 0.50 | 0.96 | 1.00 | 0.99 | 156 |
+
+Base rate (share of held-out cells ≥ 3 dB over): 0.962 (0.929–0.987); 156 cells; negatives (below limit + 3 dB): 6 in 6 bootstrap groups; bootstrap replicates dropped for one-class truth: 2.
+
+**Bengaluru, +3 dB**
+
+| Model | F1 (95% CI) | MCC (95% CI) | Bal. acc. | Precision | Recall | AUPRC | Flagged |
+|---|---|---|---|---|---|---|---|
+| Flag every cell | 0.97 (0.95–0.98) | 0.00 (0.00–0.00) | 0.50 | 0.94 | 1.00 | — | 364 |
+| **HDBSCAN hotspots** (deployed) | 0.30 (0.19–0.42) | 0.09 (0.02–0.15) | 0.57 | 0.98 | 0.18 | — | 62 |
+| Kernel smoother of exceedances | 0.96 (0.94–0.98) | -0.03 (-0.05–0.00) | 0.49 | 0.94 | 0.99 | 0.96 | 360 |
+| Threshold on Global mean | 0.97 (0.95–0.98) | 0.00 (0.00–0.00) | 0.50 | 0.94 | 1.00 | 0.95 | 364 |
+| Threshold on IDW (k = 8, power 2) | 0.97 (0.94–0.98) | 0.21 (-0.02–0.42) | 0.56 | 0.94 | 0.99 | 0.98 | 357 |
+| Threshold on Kernel smoother (Nadaraya–Watson) | 0.96 (0.94–0.98) | -0.03 (-0.05–-0.01) | 0.49 | 0.94 | 0.98 | 0.98 | 359 |
+| Threshold on Ordinary kriging | 0.97 (0.95–0.98) | 0.26 (-0.01–0.47) | 0.56 | 0.94 | 0.99 | 0.99 | 359 |
+| Threshold on Land-use regression (ridge) | 0.97 (0.95–0.98) | 0.00 (0.00–0.00) | 0.50 | 0.94 | 1.00 | 0.97 | 364 |
+| Threshold on LUR + kriged residuals | 0.97 (0.94–0.98) | 0.21 (-0.02–0.40) | 0.56 | 0.94 | 0.99 | 0.99 | 357 |
+| Threshold on GP, per-cell α only (no WhiteKernel) | 0.96 (0.94–0.98) | 0.08 (-0.03–0.30) | 0.52 | 0.94 | 0.99 | 0.98 | 360 |
+| Threshold on GP, WhiteKernel only (no per-cell α) | 0.97 (0.95–0.98) | 0.10 (-0.03–0.32) | 0.52 | 0.94 | 0.99 | 0.98 | 361 |
+| Threshold on GP as deployed (α + WhiteKernel) | 0.96 (0.94–0.98) | 0.08 (-0.03–0.30) | 0.52 | 0.94 | 0.99 | 0.98 | 360 |
+
+Base rate (share of held-out cells ≥ 3 dB over): 0.937 (0.902–0.965); 364 cells; negatives (below limit + 3 dB): 23 in 20 bootstrap groups; bootstrap replicates dropped for one-class truth: 0.
 <!-- END:results:eval-classification -->
 
 <details><summary>+0 dB margin</summary>
 
 <!-- BEGIN:results:eval-classification-0db -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+**Chennai, +0 dB**
+
+| Model | F1 (95% CI) | MCC (95% CI) | Bal. acc. | Precision | Recall | AUPRC | Flagged |
+|---|---|---|---|---|---|---|---|
+| Flag every cell | 0.99 (0.98–1.00) | 0.00 (0.00–0.00) | 0.50 | 0.98 | 1.00 | — | 156 |
+| **HDBSCAN hotspots** (deployed) | 0.65 (0.48–0.78) | 0.13 (0.06–0.22) | 0.74 | 1.00 | 0.48 | — | 73 |
+| Kernel smoother of exceedances | 0.99 (0.98–1.00) | 0.00 (0.00–0.00) | 0.50 | 0.98 | 1.00 | 0.98 | 156 |
+| Threshold on Global mean | 0.99 (0.98–1.00) | 0.00 (0.00–0.00) | 0.50 | 0.98 | 1.00 | 0.98 | 156 |
+| Threshold on IDW (k = 8, power 2) | 0.99 (0.98–1.00) | 0.00 (0.00–0.00) | 0.50 | 0.98 | 1.00 | 1.00 | 156 |
+| Threshold on Kernel smoother (Nadaraya–Watson) | 0.99 (0.98–1.00) | 0.00 (0.00–0.00) | 0.50 | 0.98 | 1.00 | 0.99 | 156 |
+| Threshold on Ordinary kriging | 0.99 (0.98–1.00) | 0.00 (0.00–0.00) | 0.50 | 0.98 | 1.00 | 0.99 | 156 |
+| Threshold on Land-use regression (ridge) | 0.99 (0.98–1.00) | 0.00 (0.00–0.00) | 0.50 | 0.98 | 1.00 | 0.99 | 156 |
+| Threshold on LUR + kriged residuals | 0.99 (0.98–1.00) | 0.00 (0.00–0.00) | 0.50 | 0.98 | 1.00 | 1.00 | 156 |
+| Threshold on GP, per-cell α only (no WhiteKernel) | 0.99 (0.98–1.00) | 0.00 (0.00–0.00) | 0.50 | 0.98 | 1.00 | 1.00 | 156 |
+| Threshold on GP, WhiteKernel only (no per-cell α) | 0.99 (0.98–1.00) | 0.00 (0.00–0.00) | 0.50 | 0.98 | 1.00 | 1.00 | 156 |
+| Threshold on GP as deployed (α + WhiteKernel) | 0.99 (0.98–1.00) | 0.00 (0.00–0.00) | 0.50 | 0.98 | 1.00 | 1.00 | 156 |
+
+Base rate (share of held-out cells ≥ 0 dB over): 0.981 (0.958–1.000); 156 cells; negatives (below limit + 0 dB): 3 in 3 bootstrap groups; bootstrap replicates dropped for one-class truth: 30.
+
+**Bengaluru, +0 dB**
+
+| Model | F1 (95% CI) | MCC (95% CI) | Bal. acc. | Precision | Recall | AUPRC | Flagged |
+|---|---|---|---|---|---|---|---|
+| Flag every cell | 0.97 (0.95–0.98) | 0.00 (0.00–0.00) | 0.50 | 0.94 | 1.00 | — | 364 |
+| **HDBSCAN hotspots** (deployed) | 0.30 (0.18–0.41) | 0.08 (0.00–0.13) | 0.56 | 0.98 | 0.18 | — | 62 |
+| Kernel smoother of exceedances | 0.97 (0.95–0.98) | 0.00 (0.00–0.00) | 0.50 | 0.94 | 1.00 | 0.96 | 364 |
+| Threshold on Global mean | 0.97 (0.95–0.98) | 0.00 (0.00–0.00) | 0.50 | 0.94 | 1.00 | 0.95 | 364 |
+| Threshold on IDW (k = 8, power 2) | 0.97 (0.95–0.98) | -0.03 (-0.04–-0.01) | 0.49 | 0.94 | 0.99 | 0.98 | 360 |
+| Threshold on Kernel smoother (Nadaraya–Watson) | 0.97 (0.95–0.98) | -0.02 (-0.03–0.00) | 0.50 | 0.94 | 0.99 | 0.98 | 362 |
+| Threshold on Ordinary kriging | 0.97 (0.95–0.98) | -0.01 (-0.03–0.00) | 0.50 | 0.94 | 1.00 | 0.99 | 363 |
+| Threshold on Land-use regression (ridge) | 0.97 (0.95–0.98) | 0.00 (0.00–0.00) | 0.50 | 0.94 | 1.00 | 0.98 | 364 |
+| Threshold on LUR + kriged residuals | 0.97 (0.95–0.98) | -0.01 (-0.03–0.00) | 0.50 | 0.94 | 1.00 | 0.99 | 363 |
+| Threshold on GP, per-cell α only (no WhiteKernel) | 0.97 (0.95–0.98) | -0.02 (-0.03–0.00) | 0.50 | 0.94 | 0.99 | 0.98 | 362 |
+| Threshold on GP, WhiteKernel only (no per-cell α) | 0.97 (0.95–0.98) | -0.02 (-0.03–0.00) | 0.50 | 0.94 | 0.99 | 0.98 | 362 |
+| Threshold on GP as deployed (α + WhiteKernel) | 0.97 (0.95–0.98) | -0.02 (-0.03–0.00) | 0.50 | 0.94 | 0.99 | 0.98 | 362 |
+
+Base rate (share of held-out cells ≥ 0 dB over): 0.945 (0.913–0.971); 364 cells; negatives (below limit + 0 dB): 20 in 17 bootstrap groups; bootstrap replicates dropped for one-class truth: 0.
 <!-- END:results:eval-classification-0db -->
 
 </details>
@@ -190,7 +311,41 @@ wide. A flat PIT histogram means the predictive distribution is well calibrated.
 histogram piled at both ends mean it is too narrow; a hump in the middle means it is too wide.
 
 <!-- BEGIN:results:eval-calibration -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+**Chennai** (empirical coverage of nominal central intervals)
+
+| Interval family | 50% | 80% | 90% (95% CI) | 95% | 90% width dB | CRPS dB | PIT counts (10 bins) |
+|---|---|---|---|---|---|---|---|
+| `global_mean[obs]` | 0.64 | 0.89 | 0.92 (0.86–0.96) | 0.92 | 30.0 | 4.87 (3.95–5.99) | 15 12 7 7 11 22 33 30 17 2 |
+| `kriging[latent]` | 0.51 | 0.74 | 0.85 (0.79–0.91) | 0.90 | 20.4 | 4.22 (3.37–5.24) | 15 5 5 14 19 20 15 25 13 25 |
+| `kriging[obs]` | 0.56 | 0.82 | 0.89 (0.82–0.94) | 0.92 | 22.3 | 4.20 (3.37–5.17) | 15 5 4 15 19 21 19 25 20 13 |
+| `lur[obs]` | 0.61 | 0.85 | 0.90 (0.84–0.95) | 0.92 | 27.8 | 4.68 (3.74–5.78) | 18 6 10 7 12 28 33 24 12 6 |
+| `lur_kriging[obs]` | 0.55 | 0.81 | 0.86 (0.79–0.92) | 0.89 | 20.4 | 4.15 (3.25–5.31) | 16 6 8 8 13 23 31 20 18 13 |
+| `gp_no_white[latent]` | 0.65 | 0.83 | 0.87 (0.80–0.94) | 0.92 | 23.9 | 4.12 (3.29–5.12) | 15 10 12 15 23 27 17 18 7 12 |
+| `gp_no_white[plus_alpha]` | 0.74 | 0.86 | 0.92 (0.86–0.96) | 0.96 | 29.8 | 4.23 (3.46–5.13) | 12 5 10 21 27 33 24 11 4 9 |
+| `gp_no_alpha[deployed]` | 0.70 | 0.83 | 0.90 (0.83–0.95) | 0.95 | 28.6 | 4.20 (3.48–5.08) | 13 8 7 23 27 27 20 13 5 13 |
+| `gp_no_alpha[latent]` | 0.69 | 0.81 | 0.88 (0.81–0.94) | 0.93 | 27.0 | 4.18 (3.43–5.07) | 14 7 7 24 26 23 22 13 5 15 |
+| `gp_current[deployed]` | 0.65 | 0.83 | 0.87 (0.80–0.94) | 0.92 | 24.0 | 4.12 (3.28–5.12) | 15 10 12 15 23 26 18 18 7 12 |
+| `gp_current[latent]` | 0.65 | 0.83 | 0.87 (0.80–0.94) | 0.92 | 23.8 | 4.11 (3.28–5.12) | 15 10 12 15 23 26 18 18 7 12 |
+| `gp_current[plus_alpha]` | 0.74 | 0.86 | 0.92 (0.86–0.96) | 0.96 | 29.8 | 4.23 (3.46–5.13) | 12 5 10 21 27 33 24 11 4 9 |
+
+**Bengaluru** (empirical coverage of nominal central intervals)
+
+| Interval family | 50% | 80% | 90% (95% CI) | 95% | 90% width dB | CRPS dB | PIT counts (10 bins) |
+|---|---|---|---|---|---|---|---|
+| `global_mean[obs]` | 0.53 | 0.87 | 0.92 (0.88–0.95) | 0.94 | 35.8 | 5.91 (5.25–6.73) | 39 32 13 18 32 45 54 79 45 7 |
+| `kriging[latent]` | 0.40 | 0.64 | 0.73 (0.67–0.79) | 0.81 | 17.7 | 5.06 (4.31–6.01) | 59 15 15 19 32 31 45 35 41 72 |
+| `kriging[obs]` | 0.53 | 0.76 | 0.86 (0.81–0.90) | 0.90 | 24.8 | 5.01 (4.33–5.88) | 46 18 14 17 45 52 48 43 40 41 |
+| `lur[obs]` | 0.56 | 0.86 | 0.92 (0.87–0.95) | 0.94 | 34.8 | 5.74 (5.10–6.54) | 38 29 23 22 20 47 64 68 41 12 |
+| `lur_kriging[obs]` | 0.53 | 0.76 | 0.84 (0.79–0.89) | 0.90 | 24.7 | 5.09 (4.39–5.98) | 47 19 23 22 32 41 59 44 38 39 |
+| `gp_no_white[latent]` | 0.58 | 0.81 | 0.90 (0.87–0.93) | 0.93 | 28.6 | 4.99 (4.29–5.88) | 45 13 24 30 42 61 49 35 41 24 |
+| `gp_no_white[plus_alpha]` | 0.65 | 0.88 | 0.93 (0.90–0.96) | 0.97 | 33.2 | 5.06 (4.39–5.94) | 34 22 15 36 47 73 49 41 37 10 |
+| `gp_no_alpha[deployed]` | 0.64 | 0.87 | 0.93 (0.89–0.95) | 0.96 | 33.3 | 5.07 (4.41–5.95) | 30 24 20 34 44 72 49 45 28 18 |
+| `gp_no_alpha[latent]` | 0.61 | 0.86 | 0.91 (0.88–0.94) | 0.95 | 31.2 | 5.03 (4.36–5.92) | 31 26 22 30 43 63 54 43 31 21 |
+| `gp_current[deployed]` | 0.58 | 0.81 | 0.90 (0.87–0.93) | 0.93 | 28.6 | 4.99 (4.29–5.88) | 46 12 24 30 42 61 48 36 41 24 |
+| `gp_current[latent]` | 0.58 | 0.81 | 0.90 (0.87–0.93) | 0.93 | 28.5 | 4.99 (4.29–5.88) | 46 12 24 30 42 61 47 37 41 24 |
+| `gp_current[plus_alpha]` | 0.64 | 0.88 | 0.94 (0.90–0.96) | 0.97 | 33.2 | 5.06 (4.39–5.94) | 34 22 15 36 47 74 49 39 38 10 |
+
+`[deployed]` = the σ the map masks on (latent + fitted white noise), here scored as a predictor of a new phone measurement; `[latent]` = latent field only (not a predictive for a measured cell); `[plus_alpha]` = σ² + the cell's α = 4 + 25/n_tracks, the noise the GP itself assumes for a measured cell: deployed σ² + α for `gp_current`, latent σ² + α for `gp_no_white` (which has no WhiteKernel); `[obs]` = predictive σ for a new measured cell (kriging: latent + nugget; LUR: residual variance plus intercept and ridge coefficient variance; LUR + kriging: residual-kriging σ only, ignoring LUR coefficient uncertainty). Lowest CRPS is compared over `[obs]`, `[plus_alpha]` and `gp_no_alpha[deployed]` only.
 <!-- END:results:eval-calibration -->
 
 ### Failure cases (selected level model)
@@ -199,7 +354,35 @@ The 10 held-out cells with the largest absolute error of the simplest model not 
 than the lowest-RMSE model. Locations are cell centres rounded to 3 decimal places.
 
 <!-- BEGIN:results:eval-failures -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+**Chennai**, model `idw`, scheme `spatial_block_1000m`
+
+| Cell centre (lat, lon) | Measured | Predicted | Error | Tracks | Zone |
+|---|---|---|---|---|---|
+| 13.086, 80.210 | 29.5 | 70.2 | +40.7 | 1 | residential |
+| 12.922, 80.128 | 97.1 | 65.6 | -31.4 | 1 | silence |
+| 13.137, 80.240 | 99.2 | 70.0 | -29.2 | 3 | residential |
+| 12.975, 80.264 | 49.5 | 76.5 | +27.0 | 1 | residential |
+| 13.017, 80.239 | 57.0 | 83.5 | +26.6 | 1 | residential |
+| 13.077, 80.220 | 51.5 | 76.0 | +24.5 | 1 | residential |
+| 12.921, 80.129 | 88.7 | 65.2 | -23.4 | 1 | residential |
+| 12.922, 80.240 | 63.9 | 84.2 | +20.3 | 1 | residential |
+| 12.919, 80.129 | 84.7 | 65.0 | -19.7 | 1 | residential |
+| 13.027, 80.217 | 60.8 | 80.3 | +19.6 | 1 | residential |
+
+**Bengaluru**, model `nw`, scheme `spatial_block_1000m`
+
+| Cell centre (lat, lon) | Measured | Predicted | Error | Tracks | Zone |
+|---|---|---|---|---|---|
+| 13.014, 77.661 | 29.9 | 80.5 | +50.6 | 1 | residential |
+| 13.021, 77.664 | 45.1 | 81.5 | +36.5 | 5 | residential |
+| 12.961, 77.659 | 44.4 | 80.6 | +36.3 | 1 | residential |
+| 13.013, 77.557 | 28.6 | 63.8 | +35.2 | 1 | silence |
+| 12.892, 77.577 | 81.5 | 51.8 | -29.7 | 2 | residential |
+| 12.925, 77.555 | 38.5 | 68.1 | +29.6 | 1 | residential |
+| 12.943, 77.595 | 50.4 | 78.9 | +28.5 | 1 | residential |
+| 12.901, 77.584 | 45.1 | 72.2 | +27.1 | 1 | residential |
+| 12.903, 77.584 | 45.5 | 72.5 | +27.0 | 1 | residential |
+| 13.014, 77.666 | 90.1 | 63.9 | -26.2 | 2 | residential |
 <!-- END:results:eval-failures -->
 
 ### Sparse data
@@ -208,13 +391,42 @@ The primary scheme was re-run after keeping a random 25%, 50% or 75% of the phon
 (seeded; several repeats per fraction).
 
 <!-- BEGIN:results:eval-sparse -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+**Chennai**
+
+| Tracks kept | Repeats | RMSE `global_mean` | RMSE `idw` | RMSE `gp_current` | F1 / MCC `flag_all` | F1 / MCC `hdbscan` | F1 / MCC `thr_gp_current` | F1 / MCC `thr_idw` |
+|---|---|---|---|---|---|---|---|---|
+| 25% | 3 | 11.21 | 9.89 | 9.71 | 0.956 / 0.000 | 0.363 / 0.140 | 0.955 / 0.133 | 0.952 / -0.009 |
+| 50% | 3 | 8.49 | 8.10 | 7.24 | 0.984 / 0.000 | 0.517 / 0.071 | 0.984 / 0.000 | 0.984 / 0.000 |
+| 75% | 3 | 10.18 | 10.80 | 10.27 | 0.970 / 0.000 | 0.596 / 0.202 | 0.971 / 0.147 | 0.963 / 0.123 |
+| 100% | 1 | 9.29 | 8.96 | 8.32 | 0.980 / 0.000 | 0.655 / 0.188 | 0.980 / 0.000 | 0.980 / 0.000 |
+
+**Bengaluru**
+
+| Tracks kept | Repeats | RMSE `global_mean` | RMSE `nw` | RMSE `gp_current` | F1 / MCC `flag_all` | F1 / MCC `hdbscan` | F1 / MCC `thr_gp_current` | F1 / MCC `thr_nw` |
+|---|---|---|---|---|---|---|---|---|
+| 25% | 3 | 11.86 | 11.92 | 11.38 | 0.972 / 0.000 | 0.357 / 0.121 | 0.968 / -0.019 | 0.963 / -0.024 |
+| 50% | 3 | 11.15 | 10.19 | 10.34 | 0.966 / 0.000 | 0.502 / 0.162 | 0.961 / 0.057 | 0.964 / -0.012 |
+| 75% | 3 | 10.59 | 9.93 | 9.56 | 0.971 / 0.000 | 0.341 / 0.097 | 0.967 / -0.020 | 0.967 / 0.062 |
+| 100% | 1 | 10.88 | 10.15 | 10.06 | 0.967 / 0.000 | 0.303 / 0.088 | 0.964 / 0.081 | 0.960 / -0.031 |
+
+Means over repeats; tracks drawn without replacement (seeded). Exceedance columns are the pre-declared comparators: flag-all, HDBSCAN, the thresholded deployed GP and the thresholded regression-selected model.
 <!-- END:results:eval-sparse -->
 
 ## Verdict
 
 <!-- BEGIN:results:eval-verdict -->
-*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+- Chennai: day level — lowest RMSE 'gp_no_alpha' 8.29 (95% CI 6.17 to 10.57) dB; simplest model not shown worse than it (pre-declared rule; not an equivalence test): 'idw' 8.96 (95% CI 6.73 to 11.26) dB; GP as deployed 8.32 (95% CI 6.21 to 10.58) dB, relative to 'gp_no_alpha': not distinguishable; models with lower RMSE than the training mean (paired CI excludes 0): 'kriging', 'gp_no_white', 'gp_no_alpha', 'gp_current'.
+- Chennai: exceedance (+3 dB) — insufficient negatives (6 held-out cells below limit + 3 dB in 6 bootstrap groups; the pre-declared minimum is 10 in 5): no model selection and no HDBSCAN comparison is claimed.
+- Chennai: the GP's model-consistent 90% interval for a new measured cell (σ² = deployed σ² + α) is calibrated (coverage 0.917 (95% CI 0.860 to 0.961)); the deployed σ alone (the map's mask), used as a predictor of a new phone measurement, is calibrated (coverage 0.872 (95% CI 0.796 to 0.938)); lowest CRPS among observation-level interval families: 'lur_kriging[obs]'.
+- Bengaluru: day level — lowest RMSE 'kriging' 9.64 (95% CI 8.16 to 11.32) dB; simplest model not shown worse than it (pre-declared rule; not an equivalence test): 'nw' 10.15 (95% CI 8.68 to 11.86) dB; GP as deployed 10.06 (95% CI 8.34 to 12.03) dB, relative to 'kriging': not distinguishable; models with lower RMSE than the training mean (paired CI excludes 0): 'kriging', 'lur', 'lur_kriging'.
+- Bengaluru: exceedance (+3 dB; 23 held-out cells below limit + 3 dB in 20 bootstrap groups) — highest MCC 'thr_kriging' 0.260 (95% CI -0.014 to 0.472); simplest model not shown worse than it: 'flag_all' 0.000 (95% CI 0.000 to 0.000); HDBSCAN vs flag-all: F1 worse, MCC better; HDBSCAN vs thresholded deployed GP: MCC not distinguishable; HDBSCAN vs thresholded level-selected model ('thr_nw'): MCC better.
+- Bengaluru: the GP's model-consistent 90% interval for a new measured cell (σ² = deployed σ² + α) is not calibrated (coverage 0.937 (95% CI 0.904 to 0.964)); the deployed σ alone (the map's mask), used as a predictor of a new phone measurement, is calibrated (coverage 0.901 (95% CI 0.868 to 0.932)); lowest CRPS among observation-level interval families: 'kriging[obs]'.
+
+**Actions (selected by fixed conditions on the verdict):**
+
+- Make no exceedance-detector claim (HDBSCAN or otherwise) for Chennai: too few held-out cells below limit + 3 dB (pre-declared minimum 10 in 5 bootstrap groups).
+- Do not present HDBSCAN hotspots as a better exceedance detector than flagging every measured street: they do not beat flag-all on F1 in Bengaluru. Keep clusters as a ranking and communication layer (which contiguous loud areas to survey first), and report exceedance per cell.
+- In no city is the production GP the simplest model not shown worse than the lowest-RMSE model (selected: idw, nw; lowest RMSE: gp_no_alpha, kriging); keep it only if its uncertainty output is needed and its calibration below is acceptable.
 <!-- END:results:eval-verdict -->
 
 ## Limitations
