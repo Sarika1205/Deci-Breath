@@ -9,7 +9,7 @@ import { Db, Skeleton } from "../components/ui";
 import { ThemeCtx } from "../lib/city";
 import { useLowData } from "../lib/lowData";
 import { bestHours, NAQI_COLORS, resolveCategory, type NaqiCategory } from "../lib/naqi";
-import { INDIA_BBOX, modelledCityAt, optional, type AirAt, type Optional, type PlaceAt } from "../lib/places";
+import { cellCount, INDIA_BBOX, joinAttribution, modelledCityAt, optional, type AirAt, type Optional, type PlaceAt } from "../lib/places";
 import { NoiseMap } from "../map/NoiseMap";
 
 interface CityReport { zone: { class: string; limits: { day: number; night: number } }; night: { level_db: number | null; limit_db: number } }
@@ -115,7 +115,10 @@ function AirSection({ air }: { air: Optional<AirAt> | null }) {
           const cat = resolveCategory(a.modelled?.category, a.modelled?.naqi);
           return <>
             <p className="answer">{t(`here.answer_${cat ?? "unknown"}`)}</p>
-            {a.advice && <p className="small">{a.advice}</p>}
+            {typeof a.advice === "string" ? <p className="small">{a.advice}</p>
+              : a.advice ? <p className="small">{[a.advice.health_statement, a.advice.suggestion].filter(Boolean).join(" ")}
+                {(a.advice.source || a.advice.disclaimer) && <span className="muted"> ({[a.advice.source, a.advice.disclaimer].filter(Boolean).join("; ")})</span>}</p>
+              : null}
             <p><span className="small">{t("air.aqi")}: </span><NaqiChip naqi={a.modelled?.naqi} category={a.modelled?.category} />
               {a.modelled?.prominent && <span className="small"> · {t("air.prominent")}: <strong>{a.modelled.prominent.toUpperCase()}</strong></span>}</p>
             <ModelledLabel model="CAMS" resolutionDeg={null} />
@@ -145,11 +148,12 @@ function AirSection({ air }: { air: Optional<AirAt> | null }) {
 
             <h3>{t("here.measuredNearby")}</h3>
             {a.measured ? <p className="small"><span className="badge official"><Icon name="station" />{t("common.official")}</span>{" "}
-              {a.measured.name ?? a.measured.station} · <NaqiChip naqi={a.measured.naqi} category={a.measured.category} />
+              {a.measured.name ?? a.measured.station}
+              {typeof a.measured.max_reported_subindex === "number" && <> · {t("here.stationSubindex", { n: Math.round(a.measured.max_reported_subindex), p: (a.measured.max_reported_pollutant ?? "").toUpperCase() })}</>}
               {typeof a.measured.distance_km === "number" && <> · <span className="mono">{t("common.km", { n: a.measured.distance_km.toFixed(1) })}</span></>}</p>
               : <p className="small muted">{t("here.noStation")}</p>}
             {(a.notes ?? []).map((n, i) => <p key={i} className="small muted">{n}</p>)}
-            {a.attribution && <p className="small muted">{t("here.attribution")}: {a.attribution}</p>}
+            {a.attribution && <p className="small muted">{t("here.attribution")}: {joinAttribution(a.attribution)}</p>}
           </>;
         })()}
     </section>
@@ -193,7 +197,7 @@ function Honest({ air, noise }: { air: Optional<AirAt> | null; noise: Optional<P
         <li>{t("here.honestAir", { km: 45 })}</li>
         {air?.kind === "ok" && air.data.measured && <li>{t("here.honestStation")}</li>}
         <li>{t("here.honestNoise")}</li>
-        {place && <li>{t("here.honestTier", { place: place.name, tier: t(`place.tier_${place.tier}`) })} {t("place.stats", { tracks: place.stats?.tracks ?? 0, cells: place.stats?.cells ?? 0 })}</li>}
+        {place && <li>{t("here.honestTier", { place: place.name, tier: t(`place.tier_${place.tier}`) })} {t("place.stats", { tracks: place.stats?.tracks ?? 0, cells: cellCount(place) })}</li>}
       </ul>
     </section>
   );

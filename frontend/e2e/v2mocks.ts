@@ -53,7 +53,9 @@ export const AIR_AT = () => {
   return {
     point: LUCKNOW,
     modelled: { naqi: 230, category: "poor", prominent: "pm25", pollutants: { pm25: 110, pm10: 190 }, hour: iso(-60), distance_km: 3.2, provenance: "modelled" },
-    forecast, measured: null, advice: null, attribution: "Copernicus Atmosphere Monitoring Service",
+    forecast, measured: null,
+    advice: { category: "poor", label: "Poor", health_statement: "May cause breathing discomfort to people on prolonged exposure.", suggestion: "Sensitive groups should reduce prolonged or heavy outdoor exertion.", source: "CPCB National Air Quality Index (2014)", disclaimer: "General information, not medical advice." },
+    attribution: ["Modelled air quality: Copernicus Atmosphere Monitoring Service (CAMS) via Open-Meteo, CC BY 4.0."],
     generated_at: iso(-12), status: "ok", notes: [],
   };
 };

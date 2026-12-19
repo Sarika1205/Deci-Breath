@@ -7,7 +7,7 @@ import { AirDetail, AirLegend, AirList, AirStatus, PlaceDetail, PlaceList, Place
 import { ThemeCtx, useCity } from "../lib/city";
 import { ISOPHONES } from "../lib/contours";
 import { useLowData } from "../lib/lowData";
-import { cellsToObjects, INDIA_BBOX, loadPlaces, modelledCityAt, optional, type AirGrid, type Cell, type Cells, type Optional, type Place, type PlaceList as PlaceListT } from "../lib/places";
+import { cellCount, cellsToObjects, INDIA_BBOX, loadPlaces, modelledCityAt, optional, type AirGrid, type Cell, type Cells, type Optional, type Place, type PlaceList as PlaceListT } from "../lib/places";
 import { NoiseMap, type LayerKey, type PickedFeature } from "../map/NoiseMap";
 import { ISO_COLORS, ISO_COLORS_DARK } from "../map/style";
 
@@ -74,7 +74,7 @@ export default function MapPage() {
     setDetail({ kind: "place", place: p });
     setFocus({ key: `place:${p.id}`, bbox: p.bbox });
     setCells({ status: "idle" });
-    if (!low.on && (p.stats?.cells ?? 1) > 0) loadCells(p);
+    if (!low.on && (p.stats ? cellCount(p) : 1) > 0) loadCells(p);
   };
   const switchLayer = (l: MapLayer) => {
     setLayer(l);

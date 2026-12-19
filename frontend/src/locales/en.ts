@@ -123,6 +123,7 @@ const en = {
     bestHoursHint: "The hours with the lowest forecast AQI.",
     distance: "Nearest model point is {{km}} km away.",
     measuredNearby: "Measured at a nearby station",
+    stationSubindex: "highest reported sub-index {{n}} ({{p}}), as published by CPCB; not our AQI",
     noStation: "No measuring station nearby has reported.",
     noiseHeading: "Noise nearby",
     noiseNone: "No noise measurements near here yet.",

@@ -5,7 +5,7 @@ export type Tier = "modelled" | "measured" | "sparse";
 export interface Place {
   id: string; name: string; name_local?: string | null; state: string; kind: string; tier: Tier;
   bbox: [number, number, number, number]; centroid: [number, number]; aliases?: string[];
-  stats: { tracks: number; points: number; cells: number; date_range: [string | null, string | null] | null };
+  stats: { tracks: number; points: number; cells?: number; publishable_cells?: number; date_range: [string | null, string | null] | null };
 }
 export interface PlaceList { items: Place[]; total: number }
 export interface Cells {
@@ -22,12 +22,23 @@ export interface AirGrid {
   provenance: string; model?: string; resolution_deg?: number; attribution?: string; generated_at?: string;
   status?: "ok" | "degraded"; stale?: boolean; hour?: string; points: AirPoint[];
 }
+export interface AirAdvice { category?: string; label?: string; health_statement?: string; suggestion?: string; source?: string; disclaimer?: string }
+
+/** The API sends attribution as one string or a list of sources. */
+export function joinAttribution(a: string | string[] | undefined | null): string {
+  return Array.isArray(a) ? a.filter(Boolean).join(" · ") : (a ?? "");
+}
+
 export interface AirAt {
   point?: { lat: number; lon: number };
   modelled: { naqi: number | null; category?: string | null; prominent?: string | null; pollutants?: Record<string, number | null>; hour?: string; distance_km?: number | null; provenance?: string } | null;
   forecast: { hour: string; naqi: number | null; category?: string | null }[];
-  measured: { station?: string; name?: string; naqi?: number | null; category?: string | null; distance_km?: number | null; updated_at?: string | null; provenance?: string } | null;
-  advice?: string | null; attribution?: string; generated_at?: string; status?: string; stale?: boolean; notes?: string[];
+  /** CPCB station near the point. Its values are the feed's per-pollutant sub-indices as published, not our NAQI. */
+  measured: {
+    station?: string; name?: string; city?: string; distance_km?: number | null; last_update?: string | null; provenance?: string;
+    values_are?: string; max_reported_subindex?: number | null; max_reported_pollutant?: string | null;
+  } | null;
+  advice?: string | AirAdvice | null; attribution?: string | string[]; generated_at?: string; status?: string; stale?: boolean; notes?: string[];
 }
 
 /** Outcome of an optional endpoint: data, "warming" (503 before first fetch) or "unavailable" (404, other errors). */
@@ -122,3 +133,8 @@ export function modelledCityAt(lon: number, lat: number) {
   return MODELLED_CITIES.find(({ bbox: [w, s, e, n] }) => lon >= w && lon <= e && lat >= s && lat <= n) ?? null;
 }
 export const INDIA_BBOX: [number, number, number, number] = [68.1, 6.5, 97.4, 35.7];
+
+/** Publishable 150 m cells for a place (the API calls it `publishable_cells`; older fixtures `cells`). */
+export function cellCount(p: Pick<Place, "stats">): number {
+  return p.stats?.publishable_cells ?? p.stats?.cells ?? 0;
+}

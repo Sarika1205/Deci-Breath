@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { minutesSince, NAQI_CATEGORIES, NAQI_COLORS, NAQI_TEXT, resolutionKm, resolveCategory } from "../lib/naqi";
-import { haversineKm, MODELLED_CITIES, searchPlaces, type AirGrid, type AirPoint, type Cell, type Optional, type Place, type PlaceList as PlaceListT } from "../lib/places";
+import { cellCount, haversineKm, MODELLED_CITIES, searchPlaces, type AirGrid, type AirPoint, type Cell, type Optional, type Place, type PlaceList as PlaceListT } from "../lib/places";
 import { Icon } from "./Icon";
 import { Skeleton } from "./ui";
 
@@ -102,7 +102,7 @@ export function PlaceDetail({ place, cells, period, onClose, onLoadCells, onOpen
       <span className="eyebrow">{place.state}{place.kind ? ` · ${place.kind}` : ""}</span>
       <h2 id="place-title">{place.name}{place.name_local ? <span className="muted"> {place.name_local}</span> : null}</h2>
       <p><TierBadge tier={place.tier} /> <span className="badge crowd"><Icon name="mic" />{t("common.crowd")}</span></p>
-      <p className="small">{t("place.stats", { tracks: place.stats?.tracks ?? 0, cells: place.stats?.cells ?? 0 })}</p>
+      <p className="small">{t("place.stats", { tracks: place.stats?.tracks ?? 0, cells: cellCount(place) })}</p>
       {dr?.[0] && <p className="small muted">{t("place.dates", { from: dr[0]?.slice(0, 10), to: dr[1]?.slice(0, 10) ?? "…" })}</p>}
       {cells.status === "idle" && <button className="btn secondary" onClick={onLoadCells}><Icon name="download" />{t("place.loadCells")}</button>}
       {cells.status === "loading" && <p className="small" role="status">{t("place.cellsLoading")}</p>}
