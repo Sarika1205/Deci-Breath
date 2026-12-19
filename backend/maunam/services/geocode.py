@@ -1,6 +1,9 @@
 """Nominatim geocoding, used for CPCB station names at ingest and for address search at runtime.
 
 Nominatim's usage policy: ≤1 request/second, identify the app, cache results. We do all three.
+
+With GEOCODER=stub (CI and end-to-end tests only; refused in production) nothing leaves the
+machine: answers come from a small fixed list of Chennai places.
 """
 
 import threading
@@ -32,9 +35,37 @@ def _throttle() -> None:
         _last_call = time.monotonic()
 
 
+# Deterministic answers for GEOCODER=stub. The first entry is the e2e contract's home address.
+STUB_PLACES: tuple[Place, ...] = (
+    Place(lat=13.0418, lon=80.2337, label="T. Nagar, Chennai, Tamil Nadu"),
+    Place(lat=13.0012, lon=80.2565, label="Adyar, Chennai, Tamil Nadu"),
+)
+STUB_REVERSE_LABEL = "Stub Road, Chennai"
+
+
+def _stub_search(
+    query: str, viewbox: tuple[float, float, float, float] | None, limit: int
+) -> list[Place]:
+    if not query.strip():
+        return []
+    if viewbox is None:
+        return list(STUB_PLACES[:limit])
+    west, south, east, north = viewbox
+    inside = [p for p in STUB_PLACES if west <= p.lon <= east and south <= p.lat <= north]
+    if not inside:  # another city: answer with its centre so the flow still works
+        inside = [Place(lat=(south + north) / 2, lon=(west + east) / 2, label="Stub Place")]
+    return inside[:limit]
+
+
+def _is_stub() -> bool:
+    return get_settings().geocoder == "stub"
+
+
 def search(
     query: str, *, viewbox: tuple[float, float, float, float] | None = None, limit: int = 5
 ) -> list[Place]:
+    if _is_stub():
+        return _stub_search(query, viewbox, limit)
     params: dict[str, Any] = {
         "q": query,
         "format": "jsonv2",
@@ -63,6 +94,8 @@ def search(
 
 def reverse_label(lat: float, lon: float) -> str | None:
     """Short human place name ("Velachery, Chennai") for a coordinate, or None."""
+    if _is_stub():
+        return STUB_REVERSE_LABEL
     key = f"rev:{lat:.4f},{lon:.4f}"
     cached = cache_get(key)
     if cached is not None:

@@ -91,8 +91,8 @@ function PeriodBlock({ name, p }: { name: "day" | "night"; p: Period }) {
   const { t } = useTranslation();
   const label = name === "day" ? t("report.dayScore") : t("report.nightScore");
   return (
-    <div className="period">
-      <span className="eyebrow">{label}</span>
+    <div className="period" role="group" aria-labelledby={`period-${name}`}>
+      <span className="eyebrow" id={`period-${name}`}>{label}</span>
       <div className="stat">
         <span className={`value ${p.exceeds_by_db !== null && p.exceeds_by_db > 0 ? "over" : ""}`}>
           {p.level_db === null ? "—" : p.level_db.toFixed(0)}<small>dB(A)</small>
@@ -106,7 +106,7 @@ function PeriodBlock({ name, p }: { name: "day" | "night"; p: Period }) {
             ? t("report.verdictOver", { period: label, limit: p.limit_db, level: p.level_db.toFixed(0), by: p.exceeds_by_db?.toFixed(0) })
             : t("report.verdictUnder", { period: label, limit: p.limit_db, level: p.level_db.toFixed(0) })}
       </p>
-      <span className="small muted">{t("common.confidence")}: {t(`common.${p.confidence}`)}</span>
+      <span className="small muted">{t("common.limit")}: <span className="mono">{p.limit_db} dB(A)</span> · {t("common.confidence")}: {t(`common.${p.confidence}`)}</span>
     </div>
   );
 }

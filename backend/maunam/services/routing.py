@@ -1,5 +1,8 @@
 """Quiet-route finder. Asks an OSRM foot router for alternatives (plus two detours we construct
-ourselves), then scores every candidate by time-weighted noise exposure along its length."""
+ourselves), then scores every candidate by time-weighted noise exposure along its length.
+
+With ROUTER=stub (CI and end-to-end tests only; refused in production) no request leaves the
+machine: candidates are synthetic polylines through the same waypoints, in OSRM's shape."""
 
 import itertools
 import math
@@ -18,7 +21,37 @@ LOUD_DB = 65.0
 WALK_MS = 1.33
 
 
+def _stub_route(coords: list[tuple[float, float]], zigzag: float = 0.0) -> dict[str, Any]:
+    """An OSRM-shaped foot route through `coords`, optionally bent sideways (zigzag, as a
+    fraction of each leg's length) so alternatives differ in length."""
+    line: list[list[float]] = [[coords[0][0], coords[0][1]]]
+    for (lon1, lat1), (lon2, lat2) in itertools.pairwise(coords):
+        dx, dy = lon2 - lon1, lat2 - lat1
+        for k in range(1, 8):
+            t, side = k / 8, zigzag * (1 if k % 2 else -1)
+            line.append([lon1 + dx * t - dy * side, lat1 + dy * t + dx * side])
+        line.append([lon2, lat2])
+    distance = sum(
+        haversine_m(lon1, lat1, lon2, lat2)
+        for (lon1, lat1), (lon2, lat2) in itertools.pairwise(line)
+    )
+    return {
+        "distance": distance,
+        "duration": distance / WALK_MS,
+        "geometry": {"type": "LineString", "coordinates": line},
+    }
+
+
+def _stub_osrm(coords: list[tuple[float, float]], alternatives: bool) -> list[dict[str, Any]]:
+    routes = [_stub_route(coords)]
+    if alternatives:
+        routes.append(_stub_route(coords, zigzag=0.15))
+    return routes
+
+
 def _osrm(coords: list[tuple[float, float]], alternatives: bool) -> list[dict[str, Any]]:
+    if get_settings().router == "stub":
+        return _stub_osrm(coords, alternatives)
     path = ";".join(f"{lon:.5f},{lat:.5f}" for lon, lat in coords)
     url = f"{get_settings().routing_url}/route/v1/foot/{path}"
     params = {
@@ -81,7 +114,7 @@ def _detours(a: tuple[float, float], b: tuple[float, float]) -> list[tuple[float
 def quiet_routes(
     a: tuple[float, float], b: tuple[float, float], raster: Raster, band: str
 ) -> dict[str, Any]:
-    key = f"route:{band}:{a[0]:.4f},{a[1]:.4f};{b[0]:.4f},{b[1]:.4f}"
+    key = f"route:{get_settings().router}:{band}:{a[0]:.4f},{a[1]:.4f};{b[0]:.4f},{b[1]:.4f}"
     cached = cache_get(key)
     if cached is not None:
         return dict(cached)

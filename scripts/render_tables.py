@@ -1,0 +1,701 @@
+#!/usr/bin/env python3
+"""Render the result tables in README.md and docs/case-study.md from the committed data.
+
+Every generated region sits between a pair of markers:
+
+    <!-- BEGIN:results:<name> -->...<!-- END:results:<name> -->
+
+and is rebuilt from data/validation/results.json, data/snapshots/manifest.json and (for the
+crowd-data years and the CPCB fallback) the snapshot files themselves. Nothing else in the
+documents is touched.
+
+    python scripts/render_tables.py           # rewrite the generated regions
+    python scripts/render_tables.py --check   # exit 1 with a diff if any region is stale,
+                                              # or if a snapshot does not match its sha256
+
+Fields that the current results.json does not contain yet (it predates the `headline`,
+`provenance` and `flag_all` blocks) are rendered as "pending regeneration", never guessed.
+Standard library only; Python 3.12+.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import difflib
+import gzip
+import hashlib
+import json
+import re
+import sys
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGETS = ("README.md", "docs/case-study.md")
+RESULTS = Path("data/validation/results.json")
+SNAPSHOTS = Path("data/snapshots")
+CITIES = (("chennai", "Chennai"), ("bengaluru", "Bengaluru"))
+PENDING = "*pending regeneration*"
+LIMITS = {
+    "industrial": (75.0, 70.0),
+    "commercial": (65.0, 55.0),
+    "residential": (55.0, 45.0),
+    "silence": (50.0, 40.0),
+}
+MARKER = re.compile(
+    r"(<!-- BEGIN:results:(?P<name>[a-z0-9-]+) -->)(?P<body>.*?)(<!-- END:results:(?P=name) -->)",
+    re.DOTALL,
+)
+BEGIN = re.compile(r"<!-- BEGIN:results:([a-z0-9-]+) -->")
+
+
+class RenderError(Exception):
+    pass
+
+
+# --- data access ------------------------------------------------------------------------------
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def manifest_hashes(manifest: dict[str, Any]) -> dict[str, str]:
+    """File name → sha256, from every manifest section that records one (mirrors
+    backend/maunam/ml/validation.py:manifest_hashes)."""
+    out: dict[str, str] = {}
+    out.update(manifest.get("cpcb", {}).get("files", {}))
+    out.update(manifest.get("osm", {}).get("files", {}))
+    for key, val in manifest.get("noisecapture", {}).items():
+        if isinstance(val, dict) and "sha256" in val:
+            out[f"noisecapture_{key}.csv.gz"] = val["sha256"]
+    nyc = manifest.get("nyc311", {})
+    if "sha256" in nyc:
+        out["nyc311_noise_sample.csv.gz"] = nyc["sha256"]
+    return out
+
+
+def verify_snapshots(root: Path, manifest: dict[str, Any], results: dict[str, Any]) -> list[str]:
+    """Problems found; empty when every snapshot matches the manifest (and the manifest matches
+    the hashes results.json says it was generated from, when it says so)."""
+    snap = root / SNAPSHOTS
+    expected = manifest_hashes(manifest)
+    problems = []
+    for name, digest in sorted(expected.items()):
+        path = snap / name
+        if not path.exists():
+            problems.append(f"{name}: listed in manifest.json but missing")
+        elif (actual := sha256_file(path)) != digest:
+            problems.append(f"{name}: sha256 {actual} != manifest {digest}")
+    for path in sorted(snap.iterdir()):
+        if path.is_file() and path.name not in expected | {"manifest.json": "", "LICENSES.md": ""}:
+            problems.append(f"{path.name}: not hashed in manifest.json")
+    used = results.get("provenance", {}).get("snapshots")
+    if isinstance(used, dict):
+        for name, digest in sorted(used.items()):
+            if expected.get(name) != digest:
+                problems.append(
+                    f"{name}: results.json was generated from sha256 {digest}, "
+                    f"manifest has {expected.get(name)}"
+                )
+    return problems
+
+
+def dig(d: Any, *path: str) -> Any:
+    """d[path[0]][path[1]]…, or None if any step is missing."""
+    for key in path:
+        if not isinstance(d, dict) or key not in d:
+            return None
+        d = d[key]
+    return d
+
+
+@dataclass
+class Context:
+    root: Path
+    results: dict[str, Any]
+    manifest: dict[str, Any]
+    _cache: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def load(cls, root: Path) -> Context:
+        return cls(
+            root=root,
+            results=json.loads((root / RESULTS).read_text(encoding="utf-8")),
+            manifest=json.loads((root / SNAPSHOTS / "manifest.json").read_text(encoding="utf-8")),
+        )
+
+    def city(self, city_id: str, *path: str) -> Any:
+        return dig(self.results, "cities", city_id, *path)
+
+    def cpcb(self) -> tuple[dict[str, Any], str]:
+        """CPCB counts from results.json, else computed from the snapshot CSVs (same rule)."""
+        if "cpcb" not in self._cache:
+            block = dig(self.results, "cpcb_stations", "cities")
+            if isinstance(block, dict):
+                self._cache["cpcb"] = (block, "results.json")
+            else:
+                self._cache["cpcb"] = (cpcb_counts(self.root / SNAPSHOTS), "snapshot CSVs")
+        return self._cache["cpcb"]
+
+    def crowd_years(self, city_id: str) -> Counter[int]:
+        key = f"years:{city_id}"
+        if key not in self._cache:
+            years: Counter[int] = Counter()
+            path = self.root / SNAPSHOTS / f"noisecapture_{city_id}.csv.gz"
+            with gzip.open(path, "rt", encoding="utf-8", newline="") as fh:
+                for row in csv.DictReader(fh):
+                    years[int(row["time"][:4])] += 1
+            self._cache[key] = years
+        return self._cache[key]
+
+
+def cpcb_counts(snap: Path) -> dict[str, Any]:
+    """Mirror of validation.cpcb_station_counts: n stations, n over (>), n at or over (>=)."""
+    with (snap / "cpcb_stations.csv").open(encoding="utf-8", newline="") as fh:
+        zone = {(r["city"], r["station"]): r["zone"] for r in csv.DictReader(fh)}
+    counts: dict[str, Any] = {}
+    with (snap / "cpcb_readings.csv").open(encoding="utf-8", newline="") as fh:
+        for r in csv.DictReader(fh):
+            if int(r["year"]) not in (2019, 2020):
+                continue
+            day, night = LIMITS[zone[(r["city"], r["station"])]]
+            limit = day if r["period"] == "day" else night
+            value = float(r["leq_db"])
+            c = (
+                counts.setdefault(r["city"], {})
+                .setdefault(r["year"], {})
+                .setdefault(r["period"], {"n_stations": 0, "n_over": 0, "n_at_or_over": 0})
+            )
+            c["n_stations"] += 1
+            c["n_over"] += int(value > limit)
+            c["n_at_or_over"] += int(value >= limit)
+    return counts
+
+
+# --- formatting -------------------------------------------------------------------------------
+
+
+def f3(x: Any) -> str:
+    return PENDING if x is None else f"{float(x):.3f}"
+
+
+def n(x: Any) -> str:
+    return PENDING if x is None else f"{int(x):,}"
+
+
+def ratio(over: Any, total: Any, pct: bool = True) -> str:
+    if over is None or total is None:
+        return PENDING
+    text = f"{int(over):,} of {int(total):,}"
+    if pct and total:
+        text += f" ({round(100 * int(over) / int(total))}%)"
+    return text
+
+
+def pct1(part: int, whole: int) -> str:
+    return f"{100 * part / whole:.1f}%"
+
+
+def table(header: list[str], rows: list[list[str]]) -> str:
+    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    lines += ["| " + " | ".join(r) + " |" for r in rows]
+    return "\n".join(lines)
+
+
+def per_city(fn: Callable[[str], str]) -> list[str]:
+    return [fn(cid) for cid, _ in CITIES]
+
+
+def flag_all_f1(ctx: Context, cid: str, unseen: bool = False) -> tuple[str, bool]:
+    """F1 of 'flag every cell'. Reported directly by newer results.json; for older ones it
+    follows exactly from the base rate b (precision b, recall 1, F1 = 2b / (1 + b))."""
+    key = "flag_all_on_unseen_cells" if unseen else "flag_all"
+    direct = ctx.city(cid, "temporal_holdout", key, "f1")
+    if direct is not None:
+        return f3(direct), False
+    if unseen:
+        return PENDING, False
+    b = ctx.city(cid, "temporal_holdout", "base_rate_exceeding")
+    if b is None:
+        return PENDING, False
+    return f3(2 * b / (1 + b)), True
+
+
+DERIVED_NOTE = (
+    "† Derived from the base rate b (flagging every cell gives precision b, recall 1, "
+    "F1 = 2b / (1 + b)); `maunam validate` now reports it directly."
+)
+
+
+# --- blocks -----------------------------------------------------------------------------------
+
+BLOCKS: dict[str, Callable[[Context], str]] = {}
+INLINE: set[str] = set()
+
+
+def block(name: str, inline: bool = False) -> Callable[[Callable[[Context], str]], Any]:
+    def register(fn: Callable[[Context], str]) -> Callable[[Context], str]:
+        BLOCKS[name] = fn
+        if inline:
+            INLINE.add(name)
+        return fn
+
+    return register
+
+
+@block("cpcb-chennai-night-2020", inline=True)
+def _cpcb_chennai(ctx: Context) -> str:
+    c = dig(ctx.cpcb()[0], "Chennai", "2020", "night")
+    if c is None:
+        return PENDING
+    return f"{c['n_over']} of Chennai's {c['n_stations']}"
+
+
+@block("cpcb-night-2020")
+def _cpcb_table(ctx: Context) -> str:
+    counts, source = ctx.cpcb()
+    rows = []
+    order = sorted(counts, key=lambda c: (-int(dig(counts, c, "2020", "night", "n_over") or 0), c))
+    for city in order:
+        night = dig(counts, city, "2020", "night") or {}
+        day = dig(counts, city, "2020", "day") or {}
+        night19 = dig(counts, city, "2019", "night") or {}
+        name = f"**{city}**" if city == "Chennai" else city
+        rows.append(
+            [
+                name,
+                ratio(night.get("n_over"), night.get("n_stations"), pct=False),
+                ratio(night.get("n_at_or_over"), night.get("n_stations"), pct=False),
+                ratio(day.get("n_over"), day.get("n_stations"), pct=False),
+                ratio(night19.get("n_over"), night19.get("n_stations"), pct=False),
+            ]
+        )
+    out = table(
+        [
+            "City",
+            "Night 2020, over (>)",
+            "Night 2020, at or over (≥)",
+            "Day 2020, over (>)",
+            "Night 2019, over (>)",
+        ],
+        rows,
+    )
+    return (
+        f"{out}\n\nCounted from {source}. A station is over when its annual Leq is strictly "
+        "greater than the limit for its published zone; the ≥ column shows readings that sit "
+        "exactly on the limit."
+    )
+
+
+def _headline_rows(ctx: Context) -> list[list[str]]:
+    def hl(cid: str, *path: str) -> Any:
+        return ctx.city(cid, "headline", *path)
+
+    def period(p: str) -> Callable[[str], str]:
+        return lambda c: ratio(hl(c, p, "n_over_limit"), hl(c, p, "n_measured_cells"))
+
+    return [
+        ["150 m cells with measurements", *per_city(lambda c: n(hl(c, "n_cells_measured")))],
+        ["Measured cells over the **day** limit", *per_city(period("day"))],
+        ["Measured cells over the **night** limit", *per_city(period("night"))],
+        [
+            "Cells whose night level is imputed, not measured",
+            *per_city(lambda c: n(hl(c, "night", "n_imputed_cells"))),
+        ],
+        [
+            "HDBSCAN clusters (all) · silhouette",
+            *per_city(
+                lambda c: (
+                    f"{n(ctx.city(c, 'internal', 'n_clusters'))} · "
+                    f"{f3(ctx.city(c, 'internal', 'silhouette'))}"
+                )
+            ),
+        ],
+        [
+            "Hotspots (clusters ≥ 3 dB over the limit)",
+            *per_city(lambda c: n(hl(c, "n_hotspots"))),
+        ],
+    ]
+
+
+@block("readme-headline")
+def _readme_headline(ctx: Context) -> str:
+    counts, _ = ctx.cpcb()
+    names = dict(CITIES)
+
+    def cpcb(cid: str) -> str:
+        c = dig(counts, names[cid], "2020", "night") or {}
+        return ratio(c.get("n_over"), c.get("n_stations"), pct=False)
+
+    rows = _headline_rows(ctx)
+    rows.insert(4, ["CPCB stations over the night limit (2020, Leq > limit)", *per_city(cpcb)])
+    return table(["Along measured routes", "Chennai", "Bengaluru"], rows)
+
+
+@block("readme-holdout")
+def _readme_holdout(ctx: Context) -> str:
+    def th(cid: str, *path: str) -> Any:
+        return ctx.city(cid, "temporal_holdout", *path)
+
+    derived = False
+
+    def flag_all(cid: str) -> str:
+        nonlocal derived
+        value, was_derived = flag_all_f1(ctx, cid)
+        derived |= was_derived
+        return value + ("†" if was_derived else "")
+
+    def unseen(cid: str) -> str:
+        return " · ".join(
+            [
+                flag_all_f1(ctx, cid, unseen=True)[0],
+                f3(th(cid, "clustering_on_unseen_cells", "f1")),
+                f3(th(cid, "threshold_on_unseen_cells", "f1")),
+            ]
+        )
+
+    rows = [
+        [
+            "Base rate: share of test cells ≥ 3 dB over",
+            *per_city(lambda c: f3(th(c, "base_rate_exceeding"))),
+        ],
+        ["Flag every cell (trivial reference)", *per_city(flag_all)],
+        ["HDBSCAN hotspots", *per_city(lambda c: f3(th(c, "clustering", "f1")))],
+        ["Threshold baseline", *per_city(lambda c: f3(th(c, "threshold", "f1")))],
+        ["Cells not measured in training: flag-all · hotspots · threshold", *per_city(unseen)],
+        [
+            "Bootstrap ARI of cluster labels",
+            *per_city(lambda c: f3(ctx.city(c, "stability", "ari_cluster_labels", "mean"))),
+        ],
+    ]
+    out = table(["Temporal holdout F1", "Chennai", "Bengaluru"], rows)
+    return out + (f"\n\n{DERIVED_NOTE}" if derived else "")
+
+
+@block("nyc-summary", inline=True)
+def _nyc_summary(ctx: Context) -> str:
+    r = ctx.results.get("nyc311_case_replay") or {}
+    if not r:
+        return PENDING
+    conf = per_city(lambda c: n(ctx.city(c, "crowd_vs_official", "n_confident")))
+    return (
+        f"NYC 311 replay: {n(r.get('complaints'))} complaints → {n(r.get('cases'))} cases "
+        f"(exact-address grouping gives {n(r.get('naive_exact_address_cases'))}). "
+        f"Crowd-vs-official calibration could not be estimated ({conf[0]} confident pairs in "
+        f"Chennai, {conf[1]} in Bengaluru); see Limitations."
+    )
+
+
+@block("crowd-years", inline=True)
+def _crowd_years(ctx: Context) -> str:
+    parts = []
+    span: list[int] = []
+    for cid, name in CITIES:
+        years = ctx.crowd_years(cid)
+        total = sum(years.values())
+        span += list(years)
+        recent = sum(v for y, v in years.items() if 2021 <= y <= 2023)
+        top_year, top = max(years.items(), key=lambda kv: (kv[1], -kv[0]))
+        text = f"{name} {pct1(recent, total)} from 2021–23"
+        if top_year not in (2021, 2022, 2023):
+            text += f" but {pct1(top, total)} from {top_year} alone"
+        parts.append(text)
+    return f"crowd data spans {min(span)}–{max(span)} ({'; '.join(parts)}, by sample count)"
+
+
+@block("crowd-picture")
+def _crowd_picture(ctx: Context) -> str:
+    nc = ctx.manifest.get("noisecapture", {})
+    rows = [
+        [
+            "Samples kept after cleaning",
+            *per_city(lambda c: f"{n(dig(nc, c, 'kept'))} (of {n(dig(nc, c, 'raw'))})"),
+        ],
+        ["Independent phone tracks", *per_city(lambda c: n(dig(nc, c, "tracks")))],
+        *_headline_rows(ctx),
+    ]
+    return table(["Along measured routes", "Chennai", "Bengaluru"], rows)
+
+
+@block("night-note", inline=True)
+def _night_note(ctx: Context) -> str:
+    night = ctx.city("chennai", "headline", "night")
+    if not isinstance(night, dict):
+        return f"only {PENDING} Chennai cells have a measured night level"
+    return (
+        f"only {n(night.get('n_measured_cells'))} Chennai cells have a measured night level "
+        f"and {n(night.get('n_imputed_cells'))} have an imputed one"
+    )
+
+
+@block("top-hotspot")
+def _top_hotspot(ctx: Context) -> str:
+    lines = []
+    for cid, name in CITIES:
+        top = ctx.city(cid, "headline", "top_hotspot")
+        if not isinstance(top, dict):
+            lines.append(f"- {name}: {PENDING}")
+            continue
+        lines.append(
+            f"- {name}: cluster near {top['centroid_lat']:.3f}°N, {top['centroid_lon']:.3f}°E "
+            f"({top['zone']} zone, {top['n_cells']} cells, {top['n_tracks']} tracks). Night "
+            f"{top['laeq_night']:.1f} dB, {top['exceed_night']:+.1f} dB against the limit; day "
+            f"{top['laeq_day']:.1f} dB, {top['exceed_day']:+.1f} dB. Night level "
+            f"{top['night_level_basis']} ({top['n_cells_measured_night']} of {top['n_cells']} "
+            f"cells measured at night). {top['sensitive_sites']} sensitive sites in its footprint."
+        )
+    return "\n".join(lines)
+
+
+@block("holdout")
+def _holdout(ctx: Context) -> str:
+    def th(cid: str, *path: str) -> Any:
+        return ctx.city(cid, "temporal_holdout", *path)
+
+    derived = False
+
+    def flag_all(cid: str, unseen: bool = False) -> str:
+        nonlocal derived
+        value, was_derived = flag_all_f1(ctx, cid, unseen)
+        derived |= was_derived
+        return value + ("†" if was_derived else "")
+
+    rows = [
+        ["Flag every cell (trivial reference)", *per_city(flag_all)],
+        ["Threshold baseline", *per_city(lambda c: f3(th(c, "threshold", "f1")))],
+        ["**HDBSCAN hotspots**", *per_city(lambda c: f3(th(c, "clustering", "f1")))],
+        [
+            "Flag every cell, on cells not measured in training",
+            *per_city(lambda c: flag_all(c, unseen=True)),
+        ],
+        [
+            "Threshold, on cells not measured in training",
+            *per_city(lambda c: f3(th(c, "threshold_on_unseen_cells", "f1"))),
+        ],
+        [
+            "**Hotspots, on cells not measured in training**",
+            *per_city(lambda c: f3(th(c, "clustering_on_unseen_cells", "f1"))),
+        ],
+        [
+            "Test cells (of which not measured in training)",
+            *per_city(
+                lambda c: (
+                    f"{n(th(c, 'test_cells'))} ({n(th(c, 'clustering_on_unseen_cells', 'n'))})"
+                )
+            ),
+        ],
+        [
+            "Base rate: test cells ≥ 3 dB over (all · unseen)",
+            *per_city(
+                lambda c: (
+                    f"{f3(th(c, 'base_rate_exceeding'))} · "
+                    f"{f3(th(c, 'base_rate_exceeding_on_unseen_cells'))}"
+                )
+            ),
+        ],
+    ]
+    out = table(["", "Chennai F1", "Bengaluru F1"], rows)
+    return out + (f"\n\n{DERIVED_NOTE}" if derived else "")
+
+
+@block("holdout-precision", inline=True)
+def _holdout_precision(ctx: Context) -> str:
+    def p(cid: str, key: str) -> str:
+        return f3(ctx.city(cid, "temporal_holdout", key, "precision"))
+
+    def base(cid: str) -> str:
+        b = ctx.city(cid, "temporal_holdout", "base_rate_exceeding")
+        return PENDING if b is None else f"{round(100 * b)}%"
+
+    return (
+        f"Base rates are {base('chennai')} (Chennai) and {base('bengaluru')} (Bengaluru). On all "
+        f"test cells, precision is {p('chennai', 'clustering')} for the hotspots and "
+        f"{p('chennai', 'threshold')} for the threshold in Chennai ({p('bengaluru', 'clustering')} "
+        f"and {p('bengaluru', 'threshold')} in Bengaluru), which says little when almost every "
+        "cell is loud. On cells not measured in training the threshold cannot flag anything, so "
+        f"its precision there is undefined and reported as {p('chennai', 'threshold_on_unseen_cells')}; "
+        f"hotspot precision on those cells is {p('chennai', 'clustering_on_unseen_cells')} "
+        f"(Chennai) and {p('bengaluru', 'clustering_on_unseen_cells')} (Bengaluru)"
+    )
+
+
+@block("stability")
+def _stability(ctx: Context) -> str:
+    def st(key: str) -> Callable[[str], str]:
+        return lambda c: f3(ctx.city(c, "stability", key, "mean"))
+
+    rows = [
+        ["Jaccard of flagged cells, threshold", *per_city(st("jaccard_flagged_threshold"))],
+        ["Jaccard of flagged cells, clustering", *per_city(st("jaccard_flagged_clustering"))],
+        ["ARI of cluster labels", *per_city(st("ari_cluster_labels"))],
+        [
+            "Silhouette (full data)",
+            *per_city(lambda c: f3(ctx.city(c, "internal", "silhouette"))),
+        ],
+    ]
+    boots = per_city(lambda c: n(ctx.city(c, "stability", "bootstraps")))
+    header = f"Bootstraps used: {boots[0]} (Chennai), {boots[1]} (Bengaluru)"
+    return table(["", "Chennai", "Bengaluru"], rows) + f"\n\n{header}."
+
+
+@block("ari-range", inline=True)
+def _ari_range(ctx: Context) -> str:
+    vals = [ctx.city(c, "stability", "ari_cluster_labels", "mean") for c, _ in CITIES]
+    if any(v is None for v in vals):
+        return f"ARI {PENDING}"
+    return f"ARI {min(vals):.2f}–{max(vals):.2f}"
+
+
+@block("nyc-paragraph")
+def _nyc_paragraph(ctx: Context) -> str:
+    r = ctx.results.get("nyc311_case_replay") or {}
+    if not r:
+        return PENDING
+    share = r.get("share_multi_cases_single_address")
+    spread = r.get("median_case_spread_m")
+    per_case = r.get("complaints_per_case")
+    return (
+        f"Over 1–14 June 2025, Manhattan received {n(r.get('complaints'))} noise complaints. "
+        "Maunam's case rule (same category, within 150 m, within 7 days) groups them into "
+        f"**{n(r.get('cases'))} cases**, "
+        f"{PENDING if per_case is None else f'{per_case:.1f}'} complaints per case. Grouping "
+        f"by exact address gives {n(r.get('naive_exact_address_cases'))}. Multi-complaint cases "
+        f"have a median spread of {PENDING if spread is None else round(spread)} m. Only "
+        f"{PENDING if share is None else f'{100 * share:.1f}'}% of them sit at a single address, "
+        "which is the point: neighbours on the same block report the same source from different "
+        "doors."
+    )
+
+
+@block("crowd-official-note", inline=True)
+def _crowd_official(ctx: Context) -> str:
+    conf = per_city(lambda c: n(ctx.city(c, "crowd_vs_official", "n_confident")))
+    pairs = ctx.city("bengaluru", "crowd_vs_official", "pairs") or []
+    ex = next(
+        (p for p in pairs if p.get("station") == "ParisarBhawan" and p.get("period") == "night"),
+        None,
+    )
+    text = f"there are {conf[0]} (Chennai) and {conf[1]} (Bengaluru) confident pairs"
+    estimated = []
+    for cid, name in CITIES:
+        cvo = ctx.city(cid, "crowd_vs_official") or {}
+        if "bias_db" in cvo:
+            estimated.append(
+                f"{name}: bias {cvo['bias_db']:+.1f} dB, MAE {cvo['mae_db']:.1f} dB, "
+                f"Spearman ρ {cvo['spearman']:.2f}"
+            )
+    if estimated:
+        text += " (" + "; ".join(estimated) + "; cities with fewer than 3 have no estimate)"
+    else:
+        text += "; at least 3 are needed, so no bias, MAE or rank correlation is reported"
+    if ex and not ex.get("confident"):
+        text += (
+            f". Unconfident pairs differ widely; for example, at Bengaluru Parisara Bhavan the "
+            f"night reading was {ex['official']:.1f} dB official vs {ex['crowd_gp']:.1f} dB crowd "
+            f"(GP σ {ex['gp_std']:.1f} dB)"
+        )
+    return text
+
+
+@block("provenance")
+def _provenance(ctx: Context) -> str:
+    prov = ctx.results.get("provenance")
+    if not isinstance(prov, dict):
+        return (
+            f"Provenance (code version, package versions, seeds, snapshot hashes): {PENDING}. "
+            "The committed results.json predates provenance tracking."
+        )
+    sha = dig(prov, "code_version", "git_sha") or "unknown"
+    pkgs = ", ".join(f"{k} {v}" for k, v in sorted((prov.get("packages") or {}).items()))
+    seeds = ", ".join(f"{k}={v}" for k, v in sorted((prov.get("seeds") or {}).items()))
+    snaps = prov.get("snapshots") or {}
+    return (
+        f"Provenance: code `{sha[:12]}`, Python {prov.get('python')}, {pkgs}. Seeds: {seeds}. "
+        f"{len(snaps)} snapshot files, sha256-verified against `data/snapshots/manifest.json`; "
+        f"crowd data restricted to `{prov.get('crowd_source')}`."
+    )
+
+
+# --- driver -----------------------------------------------------------------------------------
+
+
+def render_text(text: str, ctx: Context) -> str:
+    names = BEGIN.findall(text)
+    matched = [m.group("name") for m in MARKER.finditer(text)]
+    if names != matched:
+        raise RenderError(f"unbalanced markers: BEGIN {names} vs matched {matched}")
+    unknown = sorted(set(names) - BLOCKS.keys())
+    if unknown:
+        raise RenderError(f"unknown block(s): {', '.join(unknown)}")
+
+    def sub(m: re.Match[str]) -> str:
+        name = m.group("name")
+        body = BLOCKS[name](ctx)
+        body = body if name in INLINE else f"\n{body}\n"
+        return f"{m.group(1)}{body}{m.group(4)}"
+
+    return MARKER.sub(sub, text)
+
+
+def _read(path: Path) -> tuple[str, str]:
+    raw = path.read_bytes().decode("utf-8")
+    eol = "\r\n" if "\r\n" in raw else "\n"
+    return raw.replace("\r\n", "\n"), eol
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--check", action="store_true", help="fail on drift instead of writing")
+    ap.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
+    args = ap.parse_args(argv)
+    root: Path = args.root
+    ctx = Context.load(root)
+    failed = False
+
+    problems = verify_snapshots(root, ctx.manifest, ctx.results)
+    for p in problems:
+        print(f"snapshot: {p}", file=sys.stderr)
+    if problems and args.check:
+        failed = True
+    elif not problems:
+        print(f"snapshots: {len(manifest_hashes(ctx.manifest))} files match manifest.json")
+
+    for rel in TARGETS:
+        path = root / rel
+        text, eol = _read(path)
+        try:
+            new = render_text(text, ctx)
+        except RenderError as exc:
+            print(f"{rel}: {exc}", file=sys.stderr)
+            failed = True
+            continue
+        if new == text:
+            print(f"{rel}: up to date")
+        elif args.check:
+            failed = True
+            print(f"{rel}: generated blocks are stale; run python scripts/render_tables.py")
+            sys.stdout.writelines(
+                difflib.unified_diff(
+                    text.splitlines(keepends=True),
+                    new.splitlines(keepends=True),
+                    f"a/{rel}",
+                    f"b/{rel}",
+                )
+            )
+        else:
+            path.write_bytes(new.replace("\n", eol).encode("utf-8"))
+            print(f"{rel}: updated")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

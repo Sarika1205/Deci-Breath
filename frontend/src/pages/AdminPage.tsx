@@ -6,8 +6,8 @@ import { patch } from "../lib/api";
 import { useFetch } from "../lib/useFetch";
 
 interface AUser { id: string; email: string; display_name: string; role: Role; organisation: string | null; email_verified: boolean }
-interface Req { id: string; user_id: string; email?: string; organisation: string; designation: string; note: string | null; created_at: string }
-interface Audit { id: number; at: string; actor: string | null; action: string; target: string | null; detail?: unknown }
+interface Req { at: string; user: AUser; organisation: string; designation: string; note: string | null; email_domain: string }
+interface Audit { id: number; at: string; actor_id: string | null; action: string; target_type: string | null; target_id: string | null; meta?: unknown }
 const ROLES: Role[] = ["citizen", "contributor", "official", "admin"];
 
 export default function AdminPage() {
@@ -40,13 +40,13 @@ export default function AdminPage() {
       </section>}
       {tab === "requests" && <section>
         {reqs.loading ? <Skeleton /> : !reqs.data?.length ? <Empty title="No pending requests" icon="check" /> : (
-          <ul className="list">{reqs.data.map((r) => <li key={r.id}><span><strong>{r.organisation}</strong> · {r.designation} {r.email && <span className="mono small">{r.email}</span>}<br /><span className="small muted">{r.note}</span></span>
-            <button className="btn" onClick={() => setRole({ id: r.user_id }, "official", r.organisation)}>Approve</button></li>)}</ul>)}
+          <ul className="list">{reqs.data.map((r) => <li key={`${r.user.id}-${r.at}`}><span><strong>{r.organisation}</strong> · {r.designation} <span className="mono small">{r.user.email}</span><br /><span className="small muted">{r.note}</span></span>
+            <button className="btn" onClick={() => setRole(r.user, "official", r.organisation)}>Approve</button></li>)}</ul>)}
       </section>}
       {tab === "audit" && <section>
         {audit.loading ? <Skeleton lines={8} /> : (
           <table className="data"><thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th></tr></thead>
-            <tbody>{audit.data?.map((a) => <tr key={a.id}><td className="mono">{a.at.slice(0, 19).replace("T", " ")}</td><td className="mono">{a.actor ?? "system"}</td><td>{a.action}</td><td className="mono">{a.target}</td></tr>)}</tbody></table>)}
+            <tbody>{audit.data?.map((a) => <tr key={a.id}><td className="mono">{a.at.slice(0, 19).replace("T", " ")}</td><td className="mono">{a.actor_id ?? "system"}</td><td>{a.action}</td><td className="mono">{a.target_type ? `${a.target_type}:${a.target_id ?? ""}` : ""}</td></tr>)}</tbody></table>)}
       </section>}
     </div>
   );

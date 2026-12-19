@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -49,6 +49,10 @@ class Settings(BaseSettings):
     overpass_url: str = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
     nominatim_url: str = "https://nominatim.openstreetmap.org"
     routing_url: str = "https://routing.openstreetmap.de/routed-foot"
+    # Deterministic offline stand-ins for Nominatim and OSRM, for CI and end-to-end tests only.
+    # Refused when ENV=prod.
+    geocoder: Literal["nominatim", "stub"] = "nominatim"
+    router: Literal["osrm", "stub"] = "osrm"
 
     # Storage
     data_dir: Path = Path("/data")
@@ -59,6 +63,12 @@ class Settings(BaseSettings):
     rate_write: tuple[int, int] = (30, 60)
     rate_public_api: tuple[int, int] = (60, 60)
     rate_anon: tuple[int, int] = (120, 60)
+
+    @model_validator(mode="after")
+    def _no_stubs_in_prod(self) -> "Settings":
+        if self.env == "prod" and (self.geocoder == "stub" or self.router == "stub"):
+            raise ValueError("GEOCODER/ROUTER=stub are for tests only and refused in production")
+        return self
 
     @property
     def is_prod(self) -> bool:

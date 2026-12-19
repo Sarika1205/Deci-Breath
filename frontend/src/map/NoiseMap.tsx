@@ -51,6 +51,8 @@ export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins =
     const map = new maplibregl.Map({
       container: el.current, style: paperStyle(dark), bounds: bbox, fitBoundsOptions: { padding: 20 },
       attributionControl: { compact: true }, maxPitch: 0, dragRotate: false,
+      // MapLibre labels its focusable canvas as the map region; give it our name so there is exactly one.
+      locale: { "Map.Title": label },
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "bottom-right");
@@ -108,6 +110,8 @@ export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins =
     // bbox is stable per city; theme recreates the map
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dark, city]);
+
+  useEffect(() => { mapRef.current?.getCanvas().setAttribute("aria-label", label); }, [label, loaded]);
 
   // contours: fetch band, morph from the previous grid over 700 ms
   useEffect(() => {
@@ -174,5 +178,5 @@ export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins =
     if (map && loaded && pins.length === 1) map.easeTo({ center: [pins[0].lon, pins[0].lat], zoom: Math.max(map.getZoom(), 14) });
   }, [pins, loaded]);
 
-  return <div ref={el} className="map" role="region" aria-label={label} tabIndex={0} />;
+  return <div ref={el} className="map" />;
 }

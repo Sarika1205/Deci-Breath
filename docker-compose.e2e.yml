@@ -1,0 +1,39 @@
+# End-to-end override: offline stubs for Nominatim/OSRM, mail into Mailpit, and an API that only
+# reports healthy once the Chennai model is built (so `docker compose up --wait` really waits).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait --wait-timeout 900 db redis mail api
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml exec -T api maunam seed-e2e
+#
+# Never use this file for anything public: stubs, relaxed rate limits and test-only email rules.
+services:
+  api:
+    environment:
+      ENV: test
+      GEOCODER: stub
+      ROUTER: stub
+      COOKIE_SECURE: "false"
+      PUBLIC_WEB_URL: http://localhost:5173
+      PUBLIC_API_URL: http://localhost:8000
+      CORS_ORIGINS: '["http://localhost:5173"]'
+      SMTP_HOST: mail
+      SMTP_PORT: "1025"
+      # Playwright signs in many times from one address across two device projects.
+      RATE_AUTH: "[1000, 60]"
+      RATE_WRITE: "[1000, 60]"
+      RATE_ANON: "[5000, 60]"
+    depends_on:
+      mail: { condition: service_started }
+    # No --reload: a file watcher has nothing to do in CI and can restart mid-test.
+    command: sh -c "alembic upgrade head && maunam bootstrap && uvicorn maunam.main:app --host 0.0.0.0 --port 8000"
+    healthcheck:
+      # Healthy only once the Chennai model exists (bootstrap runs before uvicorn starts).
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/cities/chennai/summary', timeout=5)"
+      interval: 10s
+      timeout: 8s
+      start_period: 900s
+      start_interval: 5s
+      retries: 3

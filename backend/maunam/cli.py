@@ -1,4 +1,4 @@
-"""Command line: `maunam fetch | load | pipeline | validate | bootstrap | create-user`."""
+"""Command line: `maunam fetch | load | pipeline | validate | bootstrap | create-user | seed-e2e`."""
 
 import argparse
 import json
@@ -29,6 +29,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_user.add_argument("--name", default="Administrator")
     p_user.add_argument("--organisation", default=None)
+
+    sub.add_parser(
+        "seed-e2e",
+        help="Dev/test only: seeded accounts, a built Chennai model and one open case (idempotent)",
+    )
 
     args = parser.parse_args(argv)
 
@@ -61,6 +66,10 @@ def main(argv: list[str] | None = None) -> int:
             getpass.getpass("Password: ") if sys.stdin.isatty() else sys.stdin.readline().strip()
         )
         create_user_cli(args.email, password, args.role, args.name, args.organisation)
+    elif args.cmd == "seed-e2e":
+        from maunam.seed_e2e import run as seed_e2e
+
+        print(json.dumps(seed_e2e(), indent=2, default=str))
     return 0
 
 

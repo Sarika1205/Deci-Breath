@@ -3,7 +3,8 @@ stay first-party and SameSite=Lax holds."""
 
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+import email_validator
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -25,6 +26,10 @@ from maunam.api.security import SecurityMiddleware
 from maunam.config import get_settings
 
 settings = get_settings()
+
+if settings.env == "test":
+    # Allow reserved *.test addresses (RFC 6761) for seeded e2e accounts. Never in dev or prod.
+    email_validator.TEST_ENVIRONMENT = True
 
 app = FastAPI(
     title="Maunam API",
@@ -78,12 +83,24 @@ def health() -> dict[str, str]:
 
 # ----------------------------------------------------------------- web app (production build)
 WEB_DIST = Path(__file__).resolve().parent.parent / "web"
-if WEB_DIST.exists():
-    app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
 
-    @app.get("/{path:path}", include_in_schema=False)
+
+def mount_web(target: FastAPI, dist: Path) -> None:
+    """Serve the built web app: static assets, then index.html for client-side routes.
+
+    Unknown /api/* paths stay JSON 404s so API clients never receive the HTML shell."""
+    dist = dist.resolve()
+    target.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+    @target.get("/{path:path}", include_in_schema=False)
     def spa(path: str) -> FileResponse:
-        candidate = (WEB_DIST / path).resolve()
-        if path and candidate.is_file() and WEB_DIST in candidate.parents:
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
+        candidate = (dist / path).resolve()
+        if path and candidate.is_file() and dist in candidate.parents:
             return FileResponse(candidate)
-        return FileResponse(WEB_DIST / "index.html")
+        return FileResponse(dist / "index.html")
+
+
+if WEB_DIST.exists():
+    mount_web(app, WEB_DIST)

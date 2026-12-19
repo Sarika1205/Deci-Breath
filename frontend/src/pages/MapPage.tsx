@@ -37,7 +37,7 @@ export default function MapPage() {
 
   return (
     <div className="mapview">
-      <NoiseMap city={city.id} bbox={city.bbox} band={band} layers={layers} dark={dark} label={t("nav.map")}
+      <NoiseMap city={city.id} bbox={city.bbox} band={band} layers={layers} dark={dark} label={t("map.region")}
         onBandMissing={setMissing} onFeature={setPicked}
         onPick={(lon, lat) => nav(`/report?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`)} />
 

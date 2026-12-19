@@ -1,41 +1,200 @@
 """Validation suite. Every number in docs/case-study.md and the README comes from here.
 
 1. Temporal hold-out — does each method's "this area exceeds the limit" claim, made from earlier
-   measurements, hold for later measurements by *different* phones?
+   measurements, hold for later measurements by *different* phones? A trivial "flag every
+   cell" predictor is reported alongside, because the base rate of exceedance is very high.
 2. Track-bootstrap stability — resample whole phone tracks; how much do the flags move?
 3. Crowd vs official — crowd-only GP surface vs CPCB station Leq (different years: indicative).
 4. Complaint cases — replay real NYC 311 noise complaints through the case-matching rule.
+5. Headline counts — cells over the limit, clusters vs hotspots, the top hotspot, and CPCB
+   stations over the limit, computed in the same run so the docs never quote a live database.
+
+Only the committed snapshots are used: crowd data is restricted to the NoiseCapture source
+(Maunam user contributions are excluded) and every snapshot file is checked against the
+sha256 in data/snapshots/manifest.json before anything runs. The output carries a
+`provenance` block (code version, package versions, seeds, snapshot hashes) so a result can
+be traced to exactly what produced it. `generated_at` is the only field that changes between
+identical runs.
 """
 
+import csv
 import gzip
+import hashlib
+import inspect
 import json
 import logging
+import os
+import platform
+import shutil
+import subprocess
 from datetime import UTC, datetime
+from importlib import metadata
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 from geoalchemy2.shape import to_shape
 from scipy.stats import spearmanr
-from shapely import points
+from shapely import STRtree, points
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 from sklearn.metrics import adjusted_rand_score
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session
 
 from maunam.cities import CITIES, CityDef
 from maunam.config import get_settings
 from maunam.db import new_session
+from maunam.legal import LIMITS, ZoneClass
 from maunam.ml import baseline, hotspots, interpolate
 from maunam.ml.grid import MetricGrid
 from maunam.ml.metrics import internal_metrics, jaccard, precision_recall
-from maunam.ml.pipeline import build_cells, detect, fit_surfaces, load_points, resolve_levels
-from maunam.models import Station, StationReading
+from maunam.ml.pipeline import TZ, build_cells, detect, fit_surfaces, resolve_levels
+from maunam.models import Poi, Station, StationReading
 from maunam.services.cases import CaseState, haversine_m, match_case
 
 log = logging.getLogger(__name__)
 BOOTSTRAPS = 12
+BOOTSTRAP_SEED = 42
 MARGIN = hotspots.HOTSPOT_MIN_EXCEEDANCE_DB
+SNAPSHOT_SOURCE = "noisecapture-india"
+CPCB_YEARS = (2019, 2020)
+PACKAGES = ("numpy", "scipy", "scikit-learn", "pandas", "shapely", "pyproj", "maunam")
+ROUTES_SCOPE = (
+    "along measured routes: only the 150 m cells that NoiseCapture phones passed through, "
+    "not a city-wide estimate"
+)
+
+
+# --- snapshots and provenance -----------------------------------------------------------------
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def manifest_hashes(manifest: dict[str, Any]) -> dict[str, str]:
+    """File name → sha256 as recorded in manifest.json (every section that records one)."""
+    out: dict[str, str] = {}
+    out.update(manifest.get("cpcb", {}).get("files", {}))
+    out.update(manifest.get("osm", {}).get("files", {}))
+    for key, val in manifest.get("noisecapture", {}).items():
+        if isinstance(val, dict) and "sha256" in val:
+            out[f"noisecapture_{key}.csv.gz"] = val["sha256"]
+    nyc = manifest.get("nyc311", {})
+    if "sha256" in nyc:
+        out["nyc311_noise_sample.csv.gz"] = nyc["sha256"]
+    return out
+
+
+def snapshot_files_used(snap: Path) -> list[str]:
+    """Every snapshot file `maunam load` and this suite read."""
+    names = ["cpcb_stations.csv", "cpcb_readings.csv", "nyc311_noise_sample.csv.gz"]
+    for city_id in CITIES:
+        names.append(f"noisecapture_{city_id}.csv.gz")
+        names += [
+            f"osm_{city_id}_{layer}.geojson"
+            for layer in ("pois", "roads", "landuse")
+            if (snap / f"osm_{city_id}_{layer}.geojson").exists()
+        ]
+    return sorted(names)
+
+
+def verify_snapshots(snap: Path, manifest: dict[str, Any]) -> dict[str, str]:
+    """sha256 of every snapshot file used; raises if any is missing from or differs from the
+    manifest, so a result can never be attributed to the wrong data."""
+    expected = manifest_hashes(manifest)
+    actual = {name: sha256_file(snap / name) for name in snapshot_files_used(snap)}
+    problems = [
+        f"{name}: manifest {expected.get(name, '<missing>')} vs file {digest}"
+        for name, digest in actual.items()
+        if expected.get(name) != digest
+    ]
+    if problems:
+        raise RuntimeError(
+            "snapshot files do not match data/snapshots/manifest.json:\n  " + "\n  ".join(problems)
+        )
+    return actual
+
+
+def _git_sha() -> tuple[str, str]:
+    env_sha = os.environ.get("GITHUB_SHA")
+    if env_sha:
+        return env_sha, "GITHUB_SHA"
+    git = shutil.which("git")
+    if git is None:
+        return "unknown", "git not available"
+    try:
+        proc = subprocess.run(  # noqa: S603 — fixed argv, no shell, no user input
+            [git, "rev-parse", "HEAD"],
+            cwd=Path(__file__).resolve().parent,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unknown", "git rev-parse failed"
+    return (proc.stdout.strip() or "unknown"), "git rev-parse HEAD"
+
+
+def _package_version(dist: str) -> str:
+    try:
+        return metadata.version(dist)
+    except metadata.PackageNotFoundError:
+        return "not installed"
+
+
+def provenance(snapshot_hashes: dict[str, str]) -> dict[str, Any]:
+    sha, sha_source = _git_sha()
+    return {
+        "code_version": {"git_sha": sha, "source": sha_source},
+        "python": platform.python_version(),
+        "packages": {p: _package_version(p) for p in PACKAGES},
+        "clustering_implementation": "sklearn.cluster.HDBSCAN",
+        "seeds": {
+            "bootstrap_track_resample": BOOTSTRAP_SEED,
+            "gp_fit": int(inspect.signature(interpolate.fit).parameters["seed"].default),
+        },
+        "bootstraps": BOOTSTRAPS,
+        "crowd_source": SNAPSHOT_SOURCE,
+        "snapshots": dict(sorted(snapshot_hashes.items())),
+        "snapshots_verified_against": "data/snapshots/manifest.json",
+    }
+
+
+def load_snapshot_points(db: Session, city_id: str) -> pd.DataFrame:
+    """Like pipeline.load_points, but NoiseCapture snapshot rows only (no Maunam user
+    contributions) and in a fixed order, so the result is reproducible from the snapshots."""
+    rows = db.execute(
+        text(
+            "SELECT ST_X(geom) AS lon, ST_Y(geom) AS lat, measured_at AS t, "
+            "laeq_db + calibration_offset_db AS laeq, track_ref AS track "
+            "FROM measurement WHERE city_id = :c AND source_id = :s "
+            "ORDER BY track_ref, measured_at, id"
+        ),
+        {"c": city_id, "s": SNAPSHOT_SOURCE},
+    ).all()
+    df = pd.DataFrame(rows, columns=["lon", "lat", "t", "laeq", "track"])
+    df["t"] = pd.to_datetime(df["t"], utc=True).dt.tz_convert(TZ)
+    return df
+
+
+def _check_loaded(city_id: str, pts: pd.DataFrame, manifest: dict[str, Any]) -> None:
+    kept = manifest.get("noisecapture", {}).get(city_id, {}).get("kept")
+    if kept is not None and len(pts) != int(kept):
+        raise RuntimeError(
+            f"{city_id}: database holds {len(pts)} NoiseCapture rows but the manifest says "
+            f"{kept} were kept; run `maunam load` against these snapshots first"
+        )
+
+
+# --- models -----------------------------------------------------------------------------------
 
 
 def _model(db: Any, city: CityDef, pts: pd.DataFrame, grid: MetricGrid) -> dict[str, Any]:
@@ -46,20 +205,21 @@ def _model(db: Any, city: CityDef, pts: pd.DataFrame, grid: MetricGrid) -> dict[
     usable, feats, labels, prob = detect(cells, params)
     summary = hotspots.summarise(usable, labels, prob)
     hot_clusters = (
-        set(summary.loc[hotspots.is_hotspot(summary), "cluster"].tolist())
+        sorted(set(summary.loc[hotspots.is_hotspot(summary), "cluster"].tolist()))
         if len(summary)
-        else set()
+        else []
     )
     footprints = [
         hotspots.footprint(usable.loc[labels == k, ["x", "y"]].to_numpy(), grid.cell_m)
         for k in hot_clusters
     ]
-    in_hot = np.isin(labels, list(hot_clusters))
+    in_hot = np.isin(labels, hot_clusters)
     return {
         "cells": cells,
         "usable": usable,
         "feats": feats,
         "labels": labels,
+        "summary": summary,
         "surfaces": surfaces,
         "hot_area": unary_union(footprints) if footprints else Polygon(),
         "hot_cells": set(usable.loc[in_hot, "cell_key"]),
@@ -72,7 +232,8 @@ def _truth(cells: pd.DataFrame) -> np.ndarray:
 
 
 def temporal_holdout(db: Any, city: CityDef, pts: pd.DataFrame, grid: MetricGrid) -> dict[str, Any]:
-    first_seen = pts.groupby("track")["t"].min().sort_values()
+    # groupby sorts by track, and a stable sort keeps that order among equal first-seen times
+    first_seen = pts.groupby("track")["t"].min().sort_values(kind="stable")
     cutoff = first_seen.iloc[len(first_seen) // 2]
     train_tracks = set(first_seen[first_seen < cutoff].index)
     train = pts[pts["track"].isin(train_tracks)]
@@ -88,7 +249,9 @@ def temporal_holdout(db: Any, city: CityDef, pts: pd.DataFrame, grid: MetricGrid
         else np.zeros(len(test_cells), bool)
     )
     pred_threshold = test_cells["cell_key"].isin(m["base_flag"]).to_numpy()
+    pred_all = np.ones(len(test_cells), dtype=bool)
     seen_in_train = test_cells["cell_key"].isin(set(m["cells"]["cell_key"])).to_numpy()
+    unseen = ~seen_in_train
 
     return {
         "cutoff": str(cutoff.date()),
@@ -97,22 +260,24 @@ def temporal_holdout(db: Any, city: CityDef, pts: pd.DataFrame, grid: MetricGrid
         "test_cells": len(test_cells),
         "test_cells_also_measured_in_train": int(seen_in_train.sum()),
         "base_rate_exceeding": round(float(truth.mean()), 3),
+        "base_rate_exceeding_on_unseen_cells": (
+            round(float(truth[unseen].mean()), 3) if unseen.any() else None
+        ),
         "clustering": precision_recall(pred_cluster, truth),
         "threshold": precision_recall(pred_threshold, truth),
-        "clustering_on_unseen_cells": precision_recall(
-            pred_cluster[~seen_in_train], truth[~seen_in_train]
-        ),
-        "threshold_on_unseen_cells": precision_recall(
-            pred_threshold[~seen_in_train], truth[~seen_in_train]
-        ),
+        # Trivial reference: flag every test cell. With a base rate near 0.9 this is hard to beat.
+        "flag_all": precision_recall(pred_all, truth),
+        "clustering_on_unseen_cells": precision_recall(pred_cluster[unseen], truth[unseen]),
+        "threshold_on_unseen_cells": precision_recall(pred_threshold[unseen], truth[unseen]),
+        "flag_all_on_unseen_cells": precision_recall(pred_all[unseen], truth[unseen]),
     }
 
 
 def bootstrap_stability(
     db: Any, city: CityDef, pts: pd.DataFrame, grid: MetricGrid, full: dict[str, Any]
 ) -> dict[str, Any]:
-    rng = np.random.default_rng(42)
-    tracks = pts["track"].unique()
+    rng = np.random.default_rng(BOOTSTRAP_SEED)
+    tracks = np.array(sorted(pts["track"].unique().tolist()), dtype=object)
     by_track = dict(list(pts.groupby("track")))
     j_cluster, j_threshold, aris = [], [], []
     full_labels = dict(zip(full["usable"]["cell_key"], full["labels"], strict=True))
@@ -172,6 +337,7 @@ def crowd_vs_official(
             Station.geom.is_not(None),
             StationReading.year == 2020,
         )
+        .order_by(Station.id, StationReading.period)
     ).all()
     pairs = []
     for name, geom, _year, period, official in rows:
@@ -189,7 +355,12 @@ def crowd_vs_official(
             }
         )
     conf = [p for p in pairs if p["confident"]]
-    out: dict[str, Any] = {"pairs": pairs, "n_confident": len(conf)}
+    out: dict[str, Any] = {
+        "pairs": pairs,
+        "n_confident": len(conf),
+        "min_confident_pairs": 3,
+        "calibration_estimated": len(conf) >= 3,
+    }
     if len(conf) >= 3:
         diff = np.array([p["crowd_gp"] - p["official"] for p in conf])
         rho = spearmanr([p["official"] for p in conf], [p["crowd_gp"] for p in conf]).statistic
@@ -201,12 +372,153 @@ def crowd_vs_official(
     return out
 
 
+# --- headline counts --------------------------------------------------------------------------
+
+
+def _limit(zone: str, period: str) -> float:
+    lim = LIMITS[ZoneClass(zone)]
+    return lim.day if period == "day" else lim.night
+
+
+def _top_hotspot(
+    db: Session, city: CityDef, grid: MetricGrid, full: dict[str, Any], hot: pd.DataFrame
+) -> dict[str, Any] | None:
+    """The hotspot the pipeline would rank first (same score, same sensitive-site count).
+    The street label comes from Nominatim in the live pipeline and is not computed here."""
+    if not len(hot):
+        return None
+    sensitive = (
+        db.execute(
+            select(Poi.geom).where(Poi.city_id == city.id, Poi.is_sensitive).order_by(Poi.id)
+        )
+        .scalars()
+        .all()
+    )
+    s_pts = [grid.wgs84_to_utm(to_shape(g)) for g in sensitive]
+    s_tree = STRtree(s_pts) if s_pts else None
+    usable, labels = full["usable"], full["labels"]
+    ranked: list[tuple[float, int, dict[str, Any]]] = []
+    for _, row in hot.iterrows():
+        k = int(row["cluster"])
+        members = usable[labels == k]
+        fp = hotspots.footprint(members[["x", "y"]].to_numpy(), grid.cell_m)
+        n_sensitive = len(s_tree.query(fp, predicate="intersects")) if s_tree else 0
+        n_night = int(members["laeq_night"].notna().sum())
+        centroid = grid.utm_to_wgs84(fp).centroid
+        priority = hotspots.score(row, n_sensitive)
+        ranked.append(
+            (
+                priority,
+                k,
+                {
+                    "cluster": k,
+                    "centroid_lat": round(float(centroid.y), 4),
+                    "centroid_lon": round(float(centroid.x), 4),
+                    "zone": str(row["zone"]),
+                    "laeq_day": float(row["laeq_day"]),
+                    "laeq_night": float(row["laeq_night"]),
+                    "exceed_day": float(row["exceed_day"]),
+                    "exceed_night": float(row["exceed_night"]),
+                    "n_cells": int(row["n_cells"]),
+                    "n_cells_measured_day": int(members["laeq_day"].notna().sum()),
+                    "n_cells_measured_night": n_night,
+                    "night_level_basis": (
+                        "measured"
+                        if n_night == len(members)
+                        else ("imputed" if n_night == 0 else "partly imputed")
+                    ),
+                    "n_tracks": int(row["n_tracks"]),
+                    "sensitive_sites": n_sensitive,
+                    "score": priority,
+                },
+            )
+        )
+    ranked.sort(key=lambda t: (-t[0], t[1]))
+    return ranked[0][2]
+
+
+def headline(
+    db: Session, city: CityDef, grid: MetricGrid, pts: pd.DataFrame, full: dict[str, Any]
+) -> dict[str, Any]:
+    """The counts the README and case study quote, from the same run as everything else.
+
+    A cell is over the limit when its *measured* Leq, rounded to 0.1 dB as stored, is strictly
+    greater than its zone's limit (the rule the /cities/{id}/summary endpoint uses). Cells whose
+    level for a period was filled in by the GP or the day–night offset are counted separately
+    and never mixed into the measured counts.
+    """
+    cells = full["cells"]
+    out: dict[str, Any] = {
+        "scope": ROUTES_SCOPE,
+        "rule": "measured cell Leq (0.1 dB) > zone limit; imputed levels counted separately",
+        "n_points": len(pts),
+        "n_tracks": int(pts["track"].nunique()),
+        "n_cells_measured": len(cells),
+    }
+    for period in ("day", "night"):
+        lim = cells["zone"].map(lambda z, p=period: _limit(z, p))
+        measured = cells[f"laeq_{period}"].round(1)
+        has = measured.notna()
+        over = has & (measured > lim)
+        level = cells[f"level_{period}"].round(1)
+        imputed = cells[f"imputed_{period}"].astype(bool) & level.notna()
+        n = int(has.sum())
+        out[period] = {
+            "n_measured_cells": n,
+            "n_over_limit": int(over.sum()),
+            "share_over_limit": round(int(over.sum()) / n, 3) if n else None,
+            "n_imputed_cells": int(imputed.sum()),
+            "n_imputed_over_limit": int((imputed & (level > lim)).sum()),
+        }
+    summary = full["summary"]
+    hot = summary[hotspots.is_hotspot(summary)] if len(summary) else summary
+    out["n_clusters"] = len(summary)
+    out["n_hotspots"] = len(hot)
+    out["hotspot_rule"] = f"cluster energetic mean ≥ {MARGIN:g} dB over its zone limit"
+    out["top_hotspot"] = _top_hotspot(db, city, grid, full, hot)
+    return out
+
+
+def cpcb_station_counts(snap: Path) -> dict[str, Any]:
+    """Stations over their limit per city, year and period, straight from the snapshot CSVs.
+    Both the strict rule (>, used everywhere in Maunam) and >= are reported, because a reading
+    can sit exactly on the limit (Hyderabad Jeedimetla, 2020 night, 70.0 dB)."""
+    with (snap / "cpcb_stations.csv").open(encoding="utf-8") as fh:
+        zone = {(r["city"], r["station"]): r["zone"] for r in csv.DictReader(fh)}
+    counts: dict[str, dict[str, dict[str, dict[str, int]]]] = {}
+    with (snap / "cpcb_readings.csv").open(encoding="utf-8") as fh:
+        for r in csv.DictReader(fh):
+            if int(r["year"]) not in CPCB_YEARS:
+                continue
+            limit = _limit(zone[(r["city"], r["station"])], r["period"])
+            value = float(r["leq_db"])
+            c = (
+                counts.setdefault(r["city"], {})
+                .setdefault(r["year"], {})
+                .setdefault(r["period"], {"n_stations": 0, "n_over": 0, "n_at_or_over": 0})
+            )
+            c["n_stations"] += 1
+            c["n_over"] += int(value > limit)
+            c["n_at_or_over"] += int(value >= limit)
+    return {
+        "rule": "n_over: annual Leq > limit (headline); n_at_or_over: Leq >= limit",
+        "limits": "Noise Rules 2000 limit for the station's published zone",
+        "cities": {
+            city: {year: dict(sorted(periods.items())) for year, periods in sorted(years.items())}
+            for city, years in sorted(counts.items())
+        },
+    }
+
+
+# --- complaints -------------------------------------------------------------------------------
+
+
 def nyc_case_replay() -> dict[str, Any]:
     path = get_settings().snapshot_dir / "nyc311_noise_sample.csv.gz"
     with gzip.open(path, "rt", encoding="utf-8") as fh:
         df = pd.read_csv(fh).dropna(subset=["latitude", "longitude"])
     df["created_date"] = pd.to_datetime(df["created_date"])
-    df = df.sort_values("created_date")
+    df = df.sort_values(["created_date", "unique_key"], kind="stable").reset_index(drop=True)
     cases: list[CaseState] = []
     members: dict[int, list[int]] = {}
     for idx, r in enumerate(df.itertuples(index=False)):
@@ -245,15 +557,21 @@ def nyc_case_replay() -> dict[str, Any]:
 
 
 def run_validation() -> dict[str, Any]:
+    settings = get_settings()
+    snap = settings.snapshot_dir
+    manifest: dict[str, Any] = json.loads((snap / "manifest.json").read_text("utf-8"))
+    snapshot_hashes = verify_snapshots(snap, manifest)
     results: dict[str, Any] = {
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "provenance": provenance(snapshot_hashes),
         "cities": {},
     }
     with new_session() as db:
         for city in CITIES.values():
             log.info("validating %s", city.id)
             grid = MetricGrid(city.utm_epsg)
-            pts = load_points(db, city.id)
+            pts = load_snapshot_points(db, city.id)
+            _check_loaded(city.id, pts, manifest)
             full = _model(db, city, pts, grid)
             results["cities"][city.id] = {
                 "internal": internal_metrics(full["feats"], full["labels"]),
@@ -266,9 +584,11 @@ def run_validation() -> dict[str, Any]:
                 "temporal_holdout": temporal_holdout(db, city, pts, grid),
                 "stability": bootstrap_stability(db, city, pts, grid, full),
                 "crowd_vs_official": crowd_vs_official(db, city, grid, full["surfaces"]),
+                "headline": headline(db, city, grid, pts, full),
             }
+    results["cpcb_stations"] = cpcb_station_counts(snap)
     results["nyc311_case_replay"] = nyc_case_replay()
-    out = get_settings().data_dir / "validation" / "results.json"
+    out = settings.data_dir / "validation" / "results.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(results, indent=2, default=str), encoding="utf-8")
+    out.write_text(json.dumps(results, indent=2, default=str) + "\n", encoding="utf-8")
     return results

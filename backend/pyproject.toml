@@ -74,3 +74,14 @@ exclude = ["alembic/", "tests/"]
 testpaths = ["tests"]
 addopts = "-q"
 filterwarnings = ["ignore::DeprecationWarning"]
+markers = ["db: needs the PostGIS test database (applied automatically from fixtures)"]
+
+[tool.coverage.run]
+source = ["maunam"]
+branch = false
+
+[tool.coverage.report]
+# Measured on CI before this gate was added; ratchet upwards, never down.
+fail_under = 68
+show_missing = true
+skip_covered = true

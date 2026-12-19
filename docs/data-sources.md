@@ -4,6 +4,10 @@ Checked from a residential connection in India on **19 December 2026**. The regi
 loads is `backend/maunam/ingest/sources.py`; snapshot checksums are in
 `data/snapshots/manifest.json`.
 
+Snapshot files are compared byte-for-byte with those checksums by `maunam validate` and by
+`python scripts/render_tables.py --check` (CI). `.gitattributes` keeps git from converting
+their line endings; the CPCB CSVs are written with CRLF.
+
 ## Used
 
 ### CPCB National Ambient Noise Monitoring Network (data.gov.in)
@@ -13,9 +17,10 @@ loads is `backend/maunam/ingest/sources.py`; snapshot checksums are in
   **10 rows per request** and returned **HTTP 429** during the first burst, so pulls are
   paginated and throttled. Direct CSV links (`/files/ogd20/…`) returned **HTTP 403**.
 - Caveats: names carry the zone as `(C)`/`(R)`/`(I)`/`(S)`, sometimes lower-case; spellings
-  vary across years ("Banglore", "Dolmur"). Four 2011–14 stations (Hyderabad/Paradise,
+  vary across years ("Banglore", "Dolmur"). Four 2015 stations (Hyderabad/Paradise,
   Kolkata/Tartala, Lucknow/VibhutiKhand, Mumbai/Ambassador Hotel) do not exist in 2019–20
-  and stay unmatched.
+  and stay unmatched, so `cpcb_readings.csv` has 2015 values for 66 stations (Hyderabad,
+  Kolkata, Lucknow and Mumbai have 9 each). All 35 stations of the 2011–14 table match.
 - No coordinates are published. Stations are geocoded with Nominatim from hand-written
   queries; Lucknow P.G.I. could not be placed.
 

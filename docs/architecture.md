@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-frontend/      React + Vite PWA, MapLibre GL, i18n (en, ta)
+frontend/      React + Vite PWA, MapLibre GL, English UI
 backend/
   maunam/
     ingest/    fetch → data/snapshots → load into PostGIS

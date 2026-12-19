@@ -74,13 +74,31 @@ adjacent flagged cells. No pooling, no noise rejection.
 1. **Temporal hold-out:** tracks are split at the median first-seen date. Both methods flag
    areas from the earlier half; the later half (different phones) is the truth. Reports
    precision, recall and F1, overall and on cells never measured in training, alongside the
-   base rate of exceedance.
+   base rate of exceedance and a trivial "flag every cell" reference. Because the base rate is
+   around 0.9, flag-all has the highest F1; the hotspot-vs-threshold comparison is about
+   extending to unmeasured streets, not about beating that reference.
 2. **Stability:** 12 bootstrap resamples of whole tracks. Reports Jaccard overlap of flagged
    cells for both methods, and ARI of cluster labels.
 3. **Crowd vs official:** the GP surface (crowd only) at each located CPCB station vs. its
-   2020 Leq. Reports bias, MAE and Spearman ρ.
+   2020 Leq. A pair counts only where the surface is confident (posterior σ ≤ 4.5 dB). Bias,
+   MAE and Spearman ρ are reported only when a city has at least 3 confident pairs. With the
+   current data neither city has any (`n_confident` = 0), so no calibration figures have been
+   reported; the unconfident pairs are listed in `results.json` for inspection only.
 4. **Complaints:** two weeks of Manhattan NYC 311 noise complaints replayed through the
    case-matching rule (same category, ≤150 m, ≤7 days).
+5. **Headline counts:** per city, cells with measurements, measured cells over the day and
+   night limits (measured Leq to 0.1 dB, strictly greater than the limit), imputed night
+   cells counted separately, HDBSCAN clusters vs hotspots (≥ 3 dB over), and the top-ranked
+   hotspot with whether its night level is measured or imputed. All are *along measured
+   routes*. CPCB stations over the limit are counted from the snapshot CSVs with both > and ≥
+   (one 2020 reading, Hyderabad Jeedimetla at night, equals its 70 dB limit).
+
+The suite uses only the committed snapshots: crowd data is restricted to the NoiseCapture
+source (app contributions are excluded, unlike the live pipeline), queries and sorts have a
+fixed order, and every snapshot file must match its sha256 in `data/snapshots/manifest.json`.
+`results.json` records a `provenance` block (git SHA, Python and package versions, seeds,
+snapshot hashes). The `results` workflow re-runs the suite on a fresh PostGIS in CI and
+uploads the regenerated file.
 
 ## 9. Confidence labels (address report)
 

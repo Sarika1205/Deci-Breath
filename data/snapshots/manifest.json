@@ -42,6 +42,22 @@
       "sha256": "583b94d93fb4e251b11aac2735c239b0921d7a46067735ad9ae69b77093862f1"
     }
   },
+  "osm": {
+    "retrieved_at": null,
+    "note": "Hashes added after the fact; the original fetch did not record a retrieval time. Bengaluru roads and land use are missing (Overpass timeouts).",
+    "features": {
+      "osm_bengaluru_pois.geojson": 8413,
+      "osm_chennai_landuse.geojson": 2148,
+      "osm_chennai_pois.geojson": 3242,
+      "osm_chennai_roads.geojson": 7570
+    },
+    "files": {
+      "osm_bengaluru_pois.geojson": "99ea795bb3e5768d9791076ccb90c5052e55b4740b005158bcdf0acedf7922d8",
+      "osm_chennai_landuse.geojson": "1f7d097b564da4e35ad3c77aa75ecd8cf9a84dfdb0280a18ffba3653f6d2b8bb",
+      "osm_chennai_pois.geojson": "3616d912432dcc846eb5b24c42108d9e785dbc3fec667d8da7ad34df95a7ac42",
+      "osm_chennai_roads.geojson": "8e79e67bbfaa03102c829e16c5d7bf997022833cfa1e89bbd46579ec279c85bf"
+    }
+  },
   "nyc311": {
     "retrieved_at": "2026-12-19T09:31:27+00:00",
     "rows": 8779,

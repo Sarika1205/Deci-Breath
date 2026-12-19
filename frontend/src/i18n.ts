@@ -12,6 +12,7 @@ const en = {
   zone: { residential: "Residential", commercial: "Commercial", industrial: "Industrial", silence: "Silence zone" },
   map: {
     title: "How loud is it here, at {{when}}?",
+    region: "Noise map",
     time: "Time of day",
     city: "City",
     layers: "Layers",
@@ -62,6 +63,7 @@ const en = {
     submit: "Send report", joined: "Added to case {{ref}} — {{n}} other people reported this too.", opened: "Opened case {{ref}}. We'll show its status in your account.",
     duplicate: "You already reported this today; we kept it on file but counted it once.",
     verify: "Confirm your email to file complaints.",
+    needAccount: "Sign in to report a noise problem.", filed: "Report sent", location: "Location",
   },
   cat: { traffic: "Traffic & horns", construction: "Construction", loudspeaker: "Loudspeaker", industrial: "Factory / generator", event: "Event / procession", commercial: "Shop / bar / restaurant", other: "Something else" },
   status: { new: "New", triaged: "Triaged", investigating: "Investigating", action_taken: "Action taken", resolved: "Resolved", rejected: "Rejected" },

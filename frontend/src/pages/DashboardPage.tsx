@@ -12,7 +12,7 @@ import { useFetch } from "../lib/useFetch";
 interface Overview { [k: string]: number | string | null }
 interface Hot { id: number; rank: number; label: string; zone: string; laeq_night: number; exceed_night: number; open_cases: number; complaints: number; provenance: string }
 interface Case { id: string; ref: string; category: string; status: string; priority: number; complaint_count: number; last_at: string; zone?: string }
-interface CaseDetail extends Case { allowed_next: string[]; complaints: { id: string; description: string; occurred_at: string }[]; events: { at: string; action: string; note: string | null }[] }
+interface CaseDetail extends Case { allowed_next: string[]; complaints: { id: string; description: string; occurred_at: string }[]; events: { at: string; from: string | null; to: string; note: string | null; by: string }[] }
 interface Trends { official_stations: { name: string; zone_class: string; year: number; period: string; leq_db: number }[]; crowd_monthly: { month: string; period: string; leq_db: number }[] }
 
 export default function DashboardPage() {
@@ -23,6 +23,7 @@ export default function DashboardPage() {
   const [status, setStatus] = useState("");
   const [sort, setSort] = useState("priority");
   const [open, setOpen] = useState<string | null>(null);
+  const [note, setNote] = useState("");
   const ok = atLeast(user, "official");
   const ov = useFetch<Overview>(ok ? `/dashboard/${city.id}/overview` : null);
   const hot = useFetch<Hot[]>(ok ? `/dashboard/${city.id}/hotspots` : null);
@@ -35,8 +36,8 @@ export default function DashboardPage() {
 
   const move = async (c: Case, next: string) => {
     try {
-      const r = await patch<{ previous: string }>(`/dashboard/cases/${c.id}`, { status: next });
-      cases.reload(); detail.reload();
+      const r = await patch<{ previous: string }>(`/dashboard/cases/${c.id}`, { status: next, note });
+      setNote(""); cases.reload(); detail.reload();
       toast(`${c.ref}: ${t(`status.${next}`)}`, async () => { await patch(`/dashboard/cases/${c.id}`, { status: r.previous, note: "Undo" }); cases.reload(); detail.reload(); });
     } catch (e) { toast((e as Error).message); }
   };
@@ -74,7 +75,7 @@ export default function DashboardPage() {
           <h2>Triage queue</h2>
           <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
             <select aria-label="Status filter" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="">All open</option>{["new", "acknowledged", "inspecting", "action_taken", "resolved", "rejected"].map((s) => <option key={s} value={s}>{t(`status.${s}`)}</option>)}
+              <option value="">All open</option>{["new", "triaged", "investigating", "action_taken", "resolved", "rejected"].map((s) => <option key={s} value={s}>{t(`status.${s}`)}</option>)}
             </select>
             <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value)}>
               <option value="priority">Priority</option><option value="recent">Most recent</option><option value="reports">Most reports</option>
@@ -89,12 +90,14 @@ export default function DashboardPage() {
         <div>
           {open && (detail.loading ? <Skeleton lines={6} /> : detail.data && <article className="card">
             <h3><span className="mono">{detail.data.ref}</span> · {t(`status.${detail.data.status}`)}</h3>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{detail.data.allowed_next.map((n) =>
+            <div className="field"><label htmlFor="case-note">Note for the case history (optional)</label>
+              <textarea id="case-note" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }} role="group" aria-label="Move case to">{detail.data.allowed_next.map((n) =>
               <button key={n} className="btn secondary" onClick={() => move(detail.data!, n)}>{t(`status.${n}`)}</button>)}</div>
             <h4>Complaints</h4>
             <ul className="list">{detail.data.complaints.map((c) => <li key={c.id}><span>{c.description}</span><span className="mono small">{c.occurred_at.slice(0, 16).replace("T", " ")}</span></li>)}</ul>
             <h4>History</h4>
-            <ul className="list">{detail.data.events.map((e, i) => <li key={i}><span>{e.action}{e.note ? ` — ${e.note}` : ""}</span><span className="mono small">{e.at.slice(0, 16).replace("T", " ")}</span></li>)}</ul>
+            <ul className="list">{detail.data.events.map((e, i) => <li key={i}><span>{e.from ? `${t(`status.${e.from}`)} → ` : ""}{t(`status.${e.to}`)}{e.note ? ` — ${e.note}` : ""}</span><span className="mono small">{e.at.slice(0, 16).replace("T", " ")}</span></li>)}</ul>
           </article>)}
           <h2>Night levels at CPCB stations <Badge kind="official" /></h2>
           {trends.loading ? <Skeleton /> : series.length ? <LineChart series={series} limit={45} /> : <Empty title="No station trend data" icon="station" />}

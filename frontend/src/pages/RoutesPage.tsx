@@ -45,7 +45,13 @@ export default function RoutesPage() {
   return (
     <div className="mapview">
       <NoiseMap city={city.id} bbox={city.bbox} band={when} dark={dark} pins={pins} routes={fc} label="Route map"
-        onPick={(lon, lat) => { if (!a || (a && b)) { setA([lon, lat]); setB(null); setRoutes(null); } else setB([lon, lat]); }} />
+        onPick={(lon, lat) => {
+          // Fill whichever end is missing (a report link pre-fills only "to"); a third tap starts over.
+          if (!a) setA([lon, lat]);
+          else if (!b) setB([lon, lat]);
+          else { setA([lon, lat]); setB(null); }
+          setRoutes(null);
+        }} />
       <section className="panel controls" aria-label={t("routes.title")}>
         <h2 style={{ fontSize: "1.2rem", margin: 0 }}>{t("routes.title")}</h2>
         <p className="small" style={{ margin: 0 }}>{t("routes.from")}: <span className="mono">{a ? `${a[1].toFixed(4)}, ${a[0].toFixed(4)}` : "—"}</span><br />
