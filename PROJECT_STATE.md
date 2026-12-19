@@ -91,6 +91,40 @@ Owner actions that will be needed (none done): review PRs #11–#15 and the v2 w
 register a data.gov.in API key for official CPCB readings; upload the social preview image;
 promote to production.
 
+### v2 status (2026-12-20, commit 910284f)
+
+All five workstreams are merged into `v2` (PRs #16 docs, #17 air, #18 India noise, #19 ops,
+#20 frontend; each was green on its own). CI on `v2` 910284f, all green:
+- backend: 371 passed, coverage 85 %; frontend: 27 unit tests; e2e: 67 passed, 1 skipped
+  (desktop-only test), including 8 runs against the real API with the committed India data.
+- Results (reproduce, docs-drift), Evaluation, Analysis, Field predictions, CodeQL: pass.
+- Perf (k6, GitHub runner, 4 vCPU, one uvicorn worker; 10 → 200 req/s over 180 s): 23,851
+  requests, 0.00 % errors, overall p95 15.0 ms, address report p95 20.5 ms. Earlier runs of the
+  same code gave p95 54–125 ms; runner noise is large. Not Render free-tier numbers (~0.1 CPU).
+
+Found and fixed during integration (the workstreams were built against a written contract):
+the frontend read `stats.cells` (API: `publishable_cells`, so every place showed 0 squares);
+`advice` is an object (rendering it as text would crash the page); CPCB station values are
+published sub-indices and are no longer shown as our AQI; a flaky India determinism test (zip
+timestamps).
+
+Coverage: 283 India places from 4,609 NoiseCapture tracks, 7,286 measured 150 m cells
+(tiers shown as Good / Some / Thin coverage); air at 1,217 modelled points (0.5° grid plus 67
+cities), refreshed every 6 h within Open-Meteo's free limits. See `docs/india-coverage.md`,
+`docs/air-quality.md`, `docs/operations.md`.
+
+Decisions for the owner:
+1. Ozone in the modelled AQI. A one-off call gave Mumbai 301 "Very poor" driven by modelled
+   ozone (8 h mean 211 µg/m³ vs the 208 edge). Options: (A) keep the official formula with a
+   caution (current); (B) exclude ozone from the headline modelled index and relabel it;
+   (C) show a category only when PM drives it.
+2. `TRUSTED_PROXIES` on Render (client-IP spoofing vs shared rate-limit buckets; see
+   `docs/operations.md`).
+3. Merge order: #11 (M1) → main, then #14/#12/#13, then #15 (v2); or review #15 as one.
+4. Production: Dockerfile now ships `data/air` and `data/india`; air needs ~3 min warm-up after
+   each cold start unless `AIR_CACHE_DIR` is on a persistent disk.
+5. Native-speaker review of the hi/ta/kn translations; IP India trademark check for "Anila".
+
 ## Risks
 
 1. Hotspot model does not beat the trivial "flag all" predictor at current base rates (M3).
