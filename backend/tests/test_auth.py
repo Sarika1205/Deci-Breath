@@ -65,16 +65,18 @@ def test_refresh_rotates_and_reuse_revokes_family(client: Any, make_user: Any) -
 
 def test_csrf_required_for_cookie_sessions(login: Any) -> None:
     client = login()
-    assert client.patch("/api/v1/me", json={"locale": "ta"}).status_code == 403
+    assert client.patch("/api/v1/me", json={"display_name": "Renamed"}).status_code == 403
     assert (
         client.patch(
-            "/api/v1/me", json={"locale": "ta"}, headers={"x-csrf-token": "nope"}
+            "/api/v1/me", json={"display_name": "Renamed"}, headers={"x-csrf-token": "nope"}
         ).status_code
         == 403
     )
     assert (
-        client.patch("/api/v1/me", json={"locale": "ta"}, headers=csrf(client)).json()["locale"]
-        == "ta"
+        client.patch("/api/v1/me", json={"display_name": "Renamed"}, headers=csrf(client)).json()[
+            "display_name"
+        ]
+        == "Renamed"
     )
 
 

@@ -21,7 +21,7 @@ const SourcesPage = lazy(() => import("./pages/SourcesPage"));
 const DesignSystemPage = lazy(() => import("./pages/DesignSystemPage"));
 
 export default function App() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [dark, toggleTheme] = useTheme();
   const { user } = useAuth();
   const links: [string, string, IconName, boolean?][] = [
@@ -46,9 +46,6 @@ export default function App() {
             ))}
           </nav>
           <div className="tools">
-            <button className="btn ghost" onClick={() => void i18n.changeLanguage(i18n.language === "ta" ? "en" : "ta")} aria-label="Change language">
-              <Icon name="globe" />{t("common.language")}
-            </button>
             <button className="btn ghost" onClick={toggleTheme} aria-label={t("common.theme")}><Icon name={dark ? "sun" : "moon"} /></button>
             <NavLink to={user ? "/account" : "/signin"} className="btn secondary"><Icon name="user" /><span className="nav-extra">{user ? user.display_name : t("nav.signin")}</span></NavLink>
           </div>

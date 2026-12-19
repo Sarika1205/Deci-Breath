@@ -59,7 +59,7 @@ class RegisterIn(Strict):
     email: EmailStr
     password: Password
     display_name: Name
-    locale: Literal["en", "ta"] = "en"
+    locale: Literal["en"] = "en"
 
 
 class LoginIn(Strict):

@@ -54,7 +54,6 @@ def cities(db: DB, response: Response) -> list[dict[str, Any]]:
             {
                 "id": c.id,
                 "name": c.name,
-                "name_ta": c.name_ta,
                 "state": c.state,
                 "bbox": c.bbox,
                 "model": None

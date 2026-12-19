@@ -2,14 +2,14 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { api } from "./api";
 
 export interface City {
-  id: string; name: string; name_ta: string; state: string; bbox: [number, number, number, number];
+  id: string; name: string; state: string; bbox: [number, number, number, number];
   model: null | { run_id: number; built_at: string; n_points: number; n_tracks: number; n_cells: number; n_hotspots: number; bands: string[]; date_range: [string, string] };
 }
 
 /** Shipped so the map can draw before the API answers; the API remains the source of truth. */
 const FALLBACK: City[] = [
-  { id: "chennai", name: "Chennai", name_ta: "சென்னை", state: "Tamil Nadu", bbox: [80.1, 12.85, 80.33, 13.2], model: null },
-  { id: "bengaluru", name: "Bengaluru", name_ta: "பெங்களூரு", state: "Karnataka", bbox: [77.45, 12.83, 77.78, 13.14], model: null },
+  { id: "chennai", name: "Chennai", state: "Tamil Nadu", bbox: [80.1, 12.85, 80.33, 13.2], model: null },
+  { id: "bengaluru", name: "Bengaluru", state: "Karnataka", bbox: [77.45, 12.83, 77.78, 13.14], model: null },
 ];
 
 interface CityState { cities: City[]; city: City; setCity: (id: string) => void }

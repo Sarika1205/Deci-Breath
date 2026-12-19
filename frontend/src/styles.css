@@ -22,8 +22,8 @@
   --iso-7: #6d5333;
   --iso-8: #4d3a24;
 
-  --serif: "Fraunces", "Noto Serif Tamil", Georgia, serif;
-  --sans: "Schibsted Grotesk", "Noto Sans Tamil", system-ui, sans-serif;
+  --serif: "Fraunces", Georgia, serif;
+  --sans: "Schibsted Grotesk", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
 
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
@@ -61,7 +61,6 @@ body {
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "ss01", "tnum";
 }
-:lang(ta) body, html[lang="ta"] body { line-height: 1.65; }
 h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.01em; line-height: 1.12; margin: 0 0 var(--s3); font-variation-settings: "opsz" 72, "SOFT" 50; }
 h1 { font-size: clamp(1.9rem, 4.6vw, 3rem); }
 h2 { font-size: clamp(1.35rem, 2.6vw, 1.75rem); }

@@ -10,7 +10,7 @@ type Mode = "signin" | "register" | "verify" | "forgot" | "reset";
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 export default function AuthPages({ mode }: { mode: Mode }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { setUser } = useAuth();
   const nav = useNavigate();
   const [params] = useSearchParams();
@@ -47,7 +47,7 @@ export default function AuthPages({ mode }: { mode: Mode }) {
     setBusy(true);
     try {
       if (mode === "signin") { setUser(await post<User>("/auth/login", { email, password })); nav(params.get("next") ?? "/"); }
-      else if (mode === "register") { setUser(await post<User>("/auth/register", { email, password, display_name: name, locale: i18n.language })); setDone(t("auth.unverified")); }
+      else if (mode === "register") { setUser(await post<User>("/auth/register", { email, password, display_name: name, locale: "en" })); setDone(t("auth.unverified")); }
       else if (mode === "forgot") { await post("/auth/password/forgot", { email }); setDone(t("auth.sent")); }
       else if (mode === "reset") { await post("/auth/password/reset", { token, password }); setDone("Password changed. Sign in with your new password."); }
     } catch (e) {

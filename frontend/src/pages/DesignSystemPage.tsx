@@ -23,7 +23,6 @@ export default function DesignSystemPage() {
       <p style={{ fontFamily: "var(--font-display)", fontSize: "2.4rem", margin: 0 }}>Fraunces — Night limit: 45 dB.</p>
       <p style={{ fontFamily: "var(--font-ui)" }}>Schibsted Grotesk — This area averages 61 dB(A) after 10 pm.</p>
       <p className="mono">IBM Plex Mono — 13.0418, 80.2337 · 61.4 dB</p>
-      <p lang="ta">Noto Sans Tamil — இரவு வரம்பு: 45 dB. இந்த பகுதி சராசரியாக 61.</p>
       <h2>Logo and icons</h2>
       <Logo size={48} />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(88px, 1fr))", gap: 12, marginTop: 12 }}>

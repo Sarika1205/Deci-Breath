@@ -21,7 +21,7 @@ router = APIRouter(prefix="/me", tags=["account"])
 
 class ProfileIn(Strict):
     display_name: Name | None = None
-    locale: Literal["en", "ta"] | None = None
+    locale: Literal["en"] | None = None
 
 
 @router.patch("", response_model=UserOut, dependencies=[WriteLimit])

@@ -1,4 +1,4 @@
-# Maunam · மௌனம்
+# Maunam
 
 **Open noise-pollution intelligence for Indian cities.** Maunam turns real, published noise
 measurements into plain answers for residents ("Night limit: 45 dB. This lane averages 61.")
