@@ -1,51 +1,117 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { Badge, Db, Segmented } from "../components/ui";
+import { AirDetail, AirLegend, AirList, AirStatus, PlaceDetail, PlaceList, PlaceSearch } from "../components/IndiaPanels";
 import { ThemeCtx, useCity } from "../lib/city";
 import { ISOPHONES } from "../lib/contours";
+import { useLowData } from "../lib/lowData";
+import { cellsToObjects, INDIA_BBOX, loadPlaces, modelledCityAt, optional, type AirGrid, type Cell, type Cells, type Optional, type Place, type PlaceList as PlaceListT } from "../lib/places";
 import { NoiseMap, type LayerKey, type PickedFeature } from "../map/NoiseMap";
 import { ISO_COLORS, ISO_COLORS_DARK } from "../map/style";
 
 const HOURS = ["00", "03", "06", "09", "12", "15", "18", "21"];
 type Mode = "day" | "night" | "hour";
+type MapLayer = "noise" | "air";
 const NIGHT_LIMIT: Record<string, number> = { residential: 45, commercial: 55, industrial: 70, silence: 40 };
 const DAY_LIMIT: Record<string, number> = { residential: 55, commercial: 65, industrial: 75, silence: 50 };
+type Focus = { key: string; bbox: [number, number, number, number] };
+type CellState = { status: "idle" | "loading" | "unavailable" } | { status: "ok"; cells: Cell[] };
+type Detail = { kind: "feature"; f: PickedFeature } | { kind: "place"; place: Place } | { kind: "air"; index: number } | null;
+
+const center = (b: [number, number, number, number]): [number, number] => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
 
 export default function MapPage() {
   const { t } = useTranslation();
   const dark = useContext(ThemeCtx);
+  const low = useLowData();
   const { city, cities, setCity } = useCity();
   const nav = useNavigate();
+  const [layer, setLayer] = useState<MapLayer>("noise");
   const [mode, setMode] = useState<Mode>("night");
   const [hour, setHour] = useState(7); // 21:00
   const [playing, setPlaying] = useState(false);
   const [missing, setMissing] = useState(false);
-  const [layers, setLayers] = useState<Record<LayerKey, boolean>>({ contours: true, hotspots: true, stations: true, sensitive: false, cases: false });
-  const [picked, setPicked] = useState<PickedFeature | null>(null);
+  const [layers, setLayers] = useState<Record<LayerKey | "places", boolean>>({ contours: true, hotspots: true, stations: true, sensitive: false, cases: false, places: true });
+  const [detail, setDetail] = useState<Detail>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const [listOpen, setListOpen] = useState(false);
+  const [mapWanted, setMapWanted] = useState(false);
+  const [places, setPlaces] = useState<Optional<PlaceListT> | null>(null);
+  const [air, setAir] = useState<Optional<AirGrid> | null>(null);
+  const [cells, setCells] = useState<CellState>({ status: "idle" });
   const band = mode === "hour" ? HOURS[hour] : mode;
+  const cellPeriod: "day" | "night" = mode === "hour" ? (hour >= 2 && hour <= 6 ? "day" : "night") : mode;
+  const showMap = !low.on || mapWanted;
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || low.on) return;
     const id = setInterval(() => setHour((h) => (h + 1) % 8), 1400);
     return () => clearInterval(id);
-  }, [playing]);
+  }, [playing, low.on]);
+
+  useEffect(() => { void loadPlaces().then(setPlaces); }, []);
+  useEffect(() => {
+    if (layer !== "air" || (air && air.kind === "ok")) return;
+    let live = true;
+    void optional<AirGrid>("/air/grid").then((r) => live && setAir(r));
+    return () => { live = false; };
+  }, [layer, air]);
+
+  const placeItems = useMemo(() => (places?.kind === "ok" ? places.data.items : []), [places]);
+  const airPoints = useMemo(() => (air?.kind === "ok" && Array.isArray(air.data.points) ? air.data.points : []), [air]);
+  const refBox = focus?.bbox ?? (layer === "air" ? INDIA_BBOX : city.bbox);
+  const ref = useMemo(() => center(refBox), [refBox]);
+
+  const loadCells = (p: Place) => {
+    setCells({ status: "loading" });
+    void optional<Cells>(`/places/${encodeURIComponent(p.id)}/cells`).then((r) =>
+      setCells(r.kind === "ok" && Array.isArray(r.data.rows) ? { status: "ok", cells: cellsToObjects(r.data) } : { status: "unavailable" }));
+  };
+  const selectPlace = (p: Place) => {
+    setLayer("noise");
+    setDetail({ kind: "place", place: p });
+    setFocus({ key: `place:${p.id}`, bbox: p.bbox });
+    setCells({ status: "idle" });
+    if (!low.on && (p.stats?.cells ?? 1) > 0) loadCells(p);
+  };
+  const switchLayer = (l: MapLayer) => {
+    setLayer(l);
+    setDetail(null);
+    if (l === "air") setFocus({ key: `india:${Date.now()}`, bbox: INDIA_BBOX });
+  };
+  const onFeature = (f: PickedFeature) => {
+    if (f.layer === "place") {
+      const p = placeItems.find((x) => x.id === f.props.id);
+      if (p) selectPlace(p);
+    } else if (f.layer === "air") setDetail({ kind: "air", index: Number(f.props.i) });
+    else setDetail({ kind: "feature", f });
+  };
+  const onPick = (lon: number, lat: number) => {
+    const q = `lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`;
+    nav(layer === "noise" && modelledCityAt(lon, lat) ? `/report?${q}` : `/here?${q}`);
+  };
 
   const ramp = dark ? ISO_COLORS_DARK : ISO_COLORS;
-  const toggles: [LayerKey, string][] = [["hotspots", "map.hotspots"], ["stations", "map.stations"], ["sensitive", "map.sensitive"], ["cases", "map.cases"]];
+  const toggles: [LayerKey | "places", string][] = [["places", "map.places"], ["hotspots", "map.hotspots"], ["stations", "map.stations"], ["sensitive", "map.sensitive"], ["cases", "map.cases"]];
+  const noiseLayers = layer === "noise" ? layers : { contours: false };
+  const selectedPlace = detail?.kind === "place" ? detail.place : null;
 
-  return (
-    <div className="mapview">
-      <NoiseMap city={city.id} bbox={city.bbox} band={band} layers={layers} dark={dark} label={t("map.region")}
-        onBandMissing={setMissing} onFeature={setPicked}
-        onPick={(lon, lat) => nav(`/report?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`)} />
+  const list = layer === "air"
+    ? <AirList grid={air} points={airPoints} from={ref} onSelect={(i) => { setDetail({ kind: "air", index: i }); if (showMap) setFocus({ key: `air:${i}`, bbox: around(airPoints[i].lon, airPoints[i].lat) }); }} />
+    : <PlaceList places={places} onSelect={selectPlace} />;
 
-      <section className="panel controls" aria-label={t("map.time")}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
-          <h2 style={{ fontSize: "1.2rem", margin: 0 }}>{t("map.title", { when: mode === "hour" ? `${HOURS[hour]}:00` : t(`common.${mode}`).toLowerCase() })}</h2>
+  const controls = (
+    <section className="panel controls" aria-label={t("map.layers")}>
+      <Segmented label={t("layer.label")} value={layer} onChange={switchLayer} options={[
+        { value: "noise", label: t("layer.noise"), icon: "contour" }, { value: "air", label: t("layer.air"), icon: "globe" },
+      ]} />
+      {layer === "noise" ? <>
+        <div className="row-between">
+          <h2 className="map-title">{t("map.title", { when: mode === "hour" ? `${HOURS[hour]}:00` : t(`common.${mode}`).toLowerCase() })}</h2>
           {cities.length > 1 && (
-            <select aria-label={t("map.city")} value={city.id} onChange={(e) => setCity(e.target.value)} style={{ width: "auto", minHeight: 36, padding: "4px 8px" }}>
+            <select aria-label={t("map.city")} value={city.id} onChange={(e) => { setCity(e.target.value); setFocus(null); setDetail(null); }} className="compact-select">
               {cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           )}
@@ -55,19 +121,20 @@ export default function MapPage() {
         ]} />
         {mode === "hour" && (
           <div className="slider-row">
-            <button className="btn ghost" aria-label={playing ? "Pause" : "Play through the day"} onClick={() => setPlaying(!playing)}>
+            {!low.on && <button className="btn ghost" aria-label={playing ? t("common.pause") : t("common.play")} onClick={() => setPlaying(!playing)}>
               <Icon name={playing ? "pause" : "play"} />
-            </button>
+            </button>}
             <input type="range" min={0} max={7} step={1} value={hour} aria-label={t("map.time")} aria-valuetext={`${HOURS[hour]}:00 to ${(Number(HOURS[hour]) + 3) % 24}:00`}
               onChange={(e) => { setHour(Number(e.target.value)); setPlaying(false); }} />
             <span className="clock" aria-hidden="true">{HOURS[hour]}:00</span>
           </div>
         )}
         {missing && <p className="small muted" role="status" style={{ margin: 0 }}>{t("map.noBand")}</p>}
-        <fieldset style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 6 }}>
+        <PlaceSearch places={places} onSelect={selectPlace} />
+        <fieldset className="layer-toggles">
           <legend className="eyebrow">{t("map.layers")}</legend>
           {toggles.map(([k, label]) => (
-            <label key={k} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: "0.9rem" }}>
+            <label key={k} className="check">
               <input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} />{t(label)}
             </label>
           ))}
@@ -75,21 +142,70 @@ export default function MapPage() {
         {city.model && <p className="small muted" style={{ margin: 0 }}>
           {t("map.tracks", { n: city.model.n_tracks })} · {city.model.date_range?.join(" → ")} · <Badge kind="crowd" />
         </p>}
-      </section>
+      </> : <>
+        <h2 className="map-title">{t("map.airTitle")}</h2>
+        <AirStatus grid={air} />
+      </>}
+      <div className="row-wrap">
+        <button className="btn secondary" aria-pressed={listOpen} onClick={() => setListOpen(!listOpen)}><Icon name="ledger" />{listOpen ? t("map.mapView") : t("map.listView")}</button>
+        {showMap && <button className="btn ghost" onClick={() => setFocus({ key: `india:${Date.now()}`, bbox: INDIA_BBOX })}><Icon name="map" />{t("map.india")}</button>}
+      </div>
+    </section>
+  );
 
-      <aside className="panel legend" aria-label={t("map.legend")}>
-        <span className="eyebrow">{t("map.legend")}</span>
-        <div className="ramp">{ramp.map((c) => <span key={c} style={{ background: c }} />)}</div>
-        <div className="ticks">{ISOPHONES.map((v) => <span key={v}>{v}</span>)}</div>
-        <div className="legend-notes">
-          <p className="small muted" style={{ margin: "6px 0 0", maxWidth: 220 }}>{t("map.uncertainFade")}</p>
-          <p className="small" style={{ margin: "4px 0 0" }}><span className="over">- - -</span> {t("map.hotspots")}</p>
-        </div>
-      </aside>
+  const legend = layer === "air" ? <AirLegend /> : (
+    <aside className="panel legend" aria-label={t("map.legend")}>
+      <span className="eyebrow">{t("map.legend")}</span>
+      <div className="ramp">{ramp.map((c) => <span key={c} style={{ background: c }} />)}</div>
+      <div className="ticks">{ISOPHONES.map((v) => <span key={v}>{v}</span>)}</div>
+      <div className="legend-notes">
+        <p className="small muted" style={{ margin: "6px 0 0", maxWidth: 220 }}>{t("map.uncertainFade")}</p>
+        <p className="small" style={{ margin: "4px 0 0" }}><span className="over">- - -</span> {t("map.hotspots")}</p>
+      </div>
+    </aside>
+  );
 
-      {picked && <FeaturePanel f={picked} onClose={() => setPicked(null)} />}
+  const detailPanel = detail === null ? null
+    : detail.kind === "feature" ? <FeaturePanel f={detail.f} onClose={() => setDetail(null)} />
+    : detail.kind === "place" ? <PlaceDetail place={detail.place} cells={cells} period={cellPeriod} onClose={() => setDetail(null)} onLoadCells={() => loadCells(detail.place)}
+        onOpenCity={(id) => { setCity(id); setFocus(null); setDetail(null); }} />
+    : air?.kind === "ok" && airPoints[detail.index] ? <AirDetail grid={air.data} point={airPoints[detail.index]} onClose={() => setDetail(null)} /> : null;
+
+  if (!showMap) {
+    // Low-bandwidth: MapLibre and tiles are not downloaded until asked for; the list carries the same data.
+    return (
+      <div className="page mapless">
+        {controls}
+        <p className="small muted" role="note">{t("map.mapOff")}</p>
+        <button className="btn" onClick={() => setMapWanted(true)}><Icon name="map" />{t("map.showMap")}</button>
+        {detailPanel}
+        {list}
+      </div>
+    );
+  }
+
+  return (
+    <div className="mapview">
+      <NoiseMap city={city.id} bbox={city.bbox} band={band} layers={noiseLayers} dark={dark}
+        label={layer === "air" ? t("map.airRegion") : t("map.region")}
+        places={layer === "noise" && layers.places ? placeItems : undefined}
+        cells={layer === "noise" && cells.status === "ok" && selectedPlace ? cells.cells : undefined} cellPeriod={cellPeriod}
+        air={layer === "air" ? airPoints : undefined} focus={focus} still={low.on}
+        onBandMissing={setMissing} onFeature={onFeature} onPick={onPick} />
+      {controls}
+      {legend}
+      {listOpen && <section className="panel listpanel" aria-label={layer === "air" ? t("air.listTitle") : t("place.list")}>
+        <button className="btn ghost close" onClick={() => setListOpen(false)} aria-label={t("common.close")}><Icon name="close" /></button>
+        {list}
+      </section>}
+      {detailPanel}
     </div>
   );
+}
+
+/** A small box around a point (about ±0.6°), for fitting the map to an air grid point. */
+function around(lon: number, lat: number): [number, number, number, number] {
+  return [lon - 0.6, lat - 0.6, lon + 0.6, lat + 0.6];
 }
 
 function FeaturePanel({ f, onClose }: { f: PickedFeature; onClose: () => void }) {

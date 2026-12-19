@@ -14,15 +14,18 @@ import App from "./App";
 import { AuthProvider } from "./auth";
 import { ToastProvider } from "./components/ui";
 import { CityProvider } from "./lib/city";
+import { LowDataProvider } from "./lib/lowData";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
         <CityProvider>
-          <ToastProvider>
-            <App />
-          </ToastProvider>
+          <LowDataProvider>
+            <ToastProvider>
+              <App />
+            </ToastProvider>
+          </LowDataProvider>
         </CityProvider>
       </AuthProvider>
     </BrowserRouter>
