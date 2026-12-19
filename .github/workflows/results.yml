@@ -33,6 +33,7 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://maunam:maunam@localhost:5433/maunam
       DATA_DIR: ${{ github.workspace }}/data
+      MAUNAM_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

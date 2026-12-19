@@ -124,9 +124,12 @@ def verify_snapshots(snap: Path, manifest: dict[str, Any]) -> dict[str, str]:
 
 
 def _git_sha() -> tuple[str, str]:
-    env_sha = os.environ.get("GITHUB_SHA")
-    if env_sha:
-        return env_sha, "GITHUB_SHA"
+    # MAUNAM_GIT_SHA is the commit actually checked out (on pull_request events GITHUB_SHA
+    # is GitHub's temporary merge commit, which nobody can check out later).
+    for var in ("MAUNAM_GIT_SHA", "GITHUB_SHA"):
+        env_sha = os.environ.get(var)
+        if env_sha:
+            return env_sha, var
     git = shutil.which("git")
     if git is None:
         return "unknown", "git not available"
