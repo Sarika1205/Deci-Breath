@@ -1,0 +1,40 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Fraunces;font-weight:600;src:url(../../frontend/node_modules/@fontsource/fraunces/files/fraunces-latin-600-normal.woff2)}
+@font-face{font-family:Grotesk;font-weight:400;src:url(../../frontend/node_modules/@fontsource/schibsted-grotesk/files/schibsted-grotesk-latin-400-normal.woff2)}
+@font-face{font-family:Plex;font-weight:500;src:url(../../frontend/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2)}
+@font-face{font-family:Tamil;font-weight:600;src:url(../../frontend/node_modules/@fontsource/noto-sans-tamil/files/noto-sans-tamil-tamil-600-normal.woff2)}
+html,body{margin:0;width:1280px;height:640px;overflow:hidden;background:#f4efe4;color:#1d1b16}
+svg{position:absolute;inset:0}
+.t{position:absolute;left:88px}
+.k{font:500 15px Plex;letter-spacing:.14em;text-transform:uppercase;color:#6b6458;top:84px}
+h1{font:600 132px/1 Fraunces;margin:0;top:128px;letter-spacing:-.02em}
+.ta{font:600 40px Tamil;top:276px;color:#6b6458}
+.q{font:400 30px/1.35 Grotesk;top:372px;width:600px}
+.q b{font:500 30px Plex;color:#d9411e}
+.f{font:500 15px Plex;letter-spacing:.08em;color:#6b6458;bottom:70px}
+.rule{position:absolute;left:88px;top:352px;width:64px;height:3px;background:#1d1b16}
+</style></head><body>
+<svg width="1280" height="640" id="s"></svg>
+<div class="t k">Noise Pollution Rules, 2000 · Chennai · Bengaluru</div>
+<h1 class="t">Maunam</h1>
+<div class="t ta">மௌனம்</div>
+<div class="rule"></div>
+<div class="t q">Every one of Chennai’s 10 official stations broke its legal night limit in 2020. The worst, by <b>+32.8 dB</b>.</div>
+<div class="t f">OPEN DATA · CPCB · NOISECAPTURE · OPENSTREETMAP · HDBSCAN · KRIGING</div>
+<script>
+const s=document.getElementById('s'),NS='http://www.w3.org/2000/svg';
+function ring(cx,cy,r,ph,amp){let d='';for(let i=0;i<=180;i++){const a=i/180*Math.PI*2;
+const rr=r*(1+amp*Math.sin(3*a+ph)+amp*.6*Math.sin(5*a-ph*1.7)+amp*.3*Math.cos(2*a+ph*.5));
+d+=(i?'L':'M')+(cx+rr*Math.cos(a)*1.25).toFixed(1)+' '+(cy+rr*Math.sin(a)).toFixed(1)}return d+'Z'}
+const cx=990,cy=330,levels=[45,50,55,60,65,70,75,80];
+levels.forEach((L,i)=>{const r=330-i*38,p=document.createElementNS(NS,'path');
+p.setAttribute('d',ring(cx+i*6,cy-i*4,r,i*.55,.07+i*.004));p.setAttribute('fill','none');
+const hot=L>=75;p.setAttribute('stroke',hot?'#d9411e':'#1d1b16');p.setAttribute('stroke-opacity',hot?1:.18+i*.06);
+p.setAttribute('stroke-width',hot?2.4:1.2);s.appendChild(p);
+const t=document.createElementNS(NS,'text');t.setAttribute('x',cx+i*6+r*1.25*Math.cos(-.5)-8);t.setAttribute('y',cy-i*4+r*Math.sin(-.5)*1.08);
+t.setAttribute('font-family','Plex');t.setAttribute('font-size','13');t.setAttribute('fill',hot?'#d9411e':'#6b6458');
+t.setAttribute('paint-order','stroke');t.setAttribute('stroke','#f4efe4');t.setAttribute('stroke-width','5');t.textContent=L+' dB';const tx=+t.getAttribute('x');if((i%2===0||hot)&&tx<1210)s.appendChild(t)});
+const bg=document.createElementNS(NS,'rect');bg.setAttribute('width','720');bg.setAttribute('height','640');bg.setAttribute('fill','url(#g)');
+s.insertAdjacentHTML('afterbegin','<defs><linearGradient id="g"><stop offset="0.75" stop-color="#f4efe4"/><stop offset="1" stop-color="#f4efe4" stop-opacity="0"/></linearGradient></defs>');
+s.appendChild(bg);
+</script></body></html>
