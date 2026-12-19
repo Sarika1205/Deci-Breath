@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1.7
+# Production image: one process serves the API and the built web app (first-party cookies).
+FROM node:22-alpine AS web
+WORKDIR /web
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.12-slim AS prod
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    ENV=prod DATA_DIR=/data
+WORKDIR /app
+RUN useradd --create-home --uid 10001 maunam
+COPY backend/pyproject.toml ./
+COPY backend/maunam ./maunam
+COPY backend/alembic ./alembic
+COPY backend/alembic.ini ./
+RUN pip install . && mkdir -p /data/uploads /data/raw
+COPY --from=web /web/dist ./web
+COPY data/snapshots /data/snapshots
+RUN chown -R maunam /data
+USER maunam
+EXPOSE 8000
+# Managed Postgres hands out postgresql://…; SQLAlchemy needs the psycopg driver named.
+CMD ["sh", "-c", "export DATABASE_URL=$(echo \"$DATABASE_URL\" | sed 's#^postgres\\(ql\\)\\?://#postgresql+psycopg://#') && alembic upgrade head && maunam bootstrap && exec uvicorn maunam.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

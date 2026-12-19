@@ -1,0 +1,11 @@
+.git
+.cache_raw
+data/raw
+data/uploads
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+backend/.venv
