@@ -3,16 +3,19 @@ computed along crowd-sampled routes generalise to the whole city?
 
 The headline counts in data/validation/results.json describe only the 150 m cells that
 NoiseCapture phones passed through. Phones go where people walk, which is not a random sample
-of the city. This module compares the sampled cells with every cell in the city bbox on
+of the city. This module compares the sampled cells with every cell in the city bbox (a lon/lat
+rectangle, not a municipal boundary) on
 covariates we can compute everywhere (distance to the nearest major OSM road, the class of that
 road, OSM land use, the legal zone, POI density), then re-estimates the share of cells over the
 day (and, with a loud warning, night) limit three ways:
 
 1. naive: share over among sampled cells (must equal the headline);
-2. post-stratified by road-distance band × land use, reporting strata with no sampled cell as
-   unestimable instead of extrapolating into them;
+2. post-stratified by road-distance band × land use, reporting strata with fewer than
+   MIN_STRATUM_N sampled cells as unestimable instead of extrapolating into them (plus a variant
+   that collapses thin strata into adjacent bands);
 3. inverse-propensity weighting with a logistic model P(sampled | covariates), fitted here with
-   Newton–Raphson (IRLS) in numpy, weights trimmed at their 99th percentile.
+   Newton–Raphson (IRLS) in numpy, weights trimmed at their 99th percentile (untrimmed also
+   reported).
 
 Uncertainty comes from a track-cluster bootstrap: whole phone tracks are resampled with
 replacement and the sampled-cell set and cell levels are rebuilt from the resampled tracks.
@@ -68,7 +71,14 @@ TRIM_PERCENTILE = 99.0
 RIDGE = 1.0  # L2 penalty on standardised, non-intercept logistic coefficients
 POI_RADIUS_M = 500.0
 SENSITIVITY_DROP = (1, 3, 5)
-THIN_STRATUM = 5  # strata with fewer sampled cells than this are reported as thinly supported
+# A post-stratum (or collapsed group) needs at least this many sampled cells to be estimable.
+# Thinner strata are treated exactly like strata with no sampled cell: left out of the estimate
+# and covered only by the bounds. One sampled cell must not stand for a quarter of the bbox.
+MIN_STRATUM_N = 5
+# Calibration sensitivity: every measured level shifted by these amounts (dB) before the
+# over-limit test (phones are uncalibrated and often read high).
+CALIBRATION_SHIFTS_DB = (-3.0, -5.0, -10.0)
+WILSON_Z = 1.959963984540054
 PACKAGES = ("numpy", "scipy", "pandas", "shapely", "pyproj", "maunam")
 PERIODS = ("day", "night")
 
@@ -105,7 +115,15 @@ NIGHT_WARNING = (
 ASSUMPTION = (
     "Missing at random given the covariates: within a stratum (post-stratification) or at a "
     "given propensity (IPW), unsampled cells are assumed to exceed their limit as often as "
-    "sampled ones. Nothing in the data can confirm this."
+    "sampled ones. Nothing in the data can confirm this. Sampled cells are streets (the roads "
+    "snapshot holds only major roads, so a cell far from a major road can still sit on a busy "
+    "minor street), and phones may be switched on where it is noticeably loud; both would make "
+    "every reweighted figure here an upper bound for the bbox rather than a city rate."
+)
+OUTCOME_NOTE = (
+    "Each sampled cell's level is mostly a single short phone pass (see outcome_support), not a "
+    "06-22 h (day) or 22-06 h (night) LAeq. Bootstrap CIs cover track sampling only: they "
+    "exclude microphone calibration error and how representative a short pass is of the period."
 )
 
 
@@ -412,6 +430,7 @@ class TrackCells:
 
     tracks: NDArray[np.str_]
     samples: NDArray[np.int64]
+    period_samples: NDArray[np.int64]  # (n_tracks, 2): samples per track by day (0) / night (1)
     track: NDArray[np.int64]
     cell: NDArray[np.int64]
     period: NDArray[np.int64]
@@ -422,6 +441,15 @@ def track_cells(prepared: pd.DataFrame, cell_index: dict[str, int]) -> TrackCell
     tracks = np.array(sorted(prepared["track"].unique().tolist()), dtype=str)
     tid = {t: k for k, t in enumerate(tracks.tolist())}
     samples = prepared.groupby("track").size().reindex(tracks).to_numpy().astype(np.int64)
+    period_samples = (
+        prepared.groupby(["track", "period"])
+        .size()
+        .unstack("period")
+        .reindex(index=tracks, columns=list(PERIODS))
+        .fillna(0)
+        .to_numpy()
+        .astype(np.int64)
+    )
     p = prepared.assign(
         e=np.power(10.0, prepared["laeq"].to_numpy() / 10.0),
         key=[
@@ -432,6 +460,7 @@ def track_cells(prepared: pd.DataFrame, cell_index: dict[str, int]) -> TrackCell
     return TrackCells(
         tracks=tracks,
         samples=samples,
+        period_samples=period_samples,
         track=g["track"].map(tid).to_numpy().astype(np.int64),
         cell=g["key"].map(cell_index).to_numpy().astype(np.int64),
         period=(g["period"] == "night").to_numpy().astype(np.int64),
@@ -464,14 +493,36 @@ def naive_share(sampled: NDArray[np.bool_], over: NDArray[np.bool_]) -> float:
     return float(over[sampled].mean()) if sampled.any() else float("nan")
 
 
+def kish_ess(sizes: NDArray[np.float64] | NDArray[np.int64]) -> float:
+    """Kish effective number of clusters: (Σ s)² / Σ s², s = each cluster's size (here: a
+    track's number of samples, or of sampled cells). Equals the number of clusters when they
+    are all the same size and approaches 1 when one cluster dominates."""
+    s = np.asarray(sizes, dtype=float)
+    s = s[s > 0]
+    return float(s.sum() ** 2 / (s**2).sum()) if len(s) else float("nan")
+
+
+def wilson(p: float, n_eff: float, z: float = WILSON_Z) -> tuple[float, float]:
+    """Wilson score interval for a proportion p observed on an effective sample size n_eff."""
+    if not (n_eff > 0 and np.isfinite(p)):
+        return float("nan"), float("nan")
+    z2 = z * z
+    denom = 1.0 + z2 / n_eff
+    centre = (p + z2 / (2.0 * n_eff)) / denom
+    half = z * np.sqrt(p * (1.0 - p) / n_eff + z2 / (4.0 * n_eff**2)) / denom
+    return float(max(0.0, centre - half)), float(min(1.0, centre + half))
+
+
 @dataclass
 class PostStrat:
     estimate: float
-    unestimable_share: float
-    thin_share: float
+    unestimable_share: float  # population share in strata left out (no or too few sampled cells)
+    unsampled_share: float  # population share in strata with no sampled cell at all
     bounds: tuple[float, float]
     n_strata: int
     n_estimable: int
+    estimable: NDArray[np.bool_]
+    failed: bool  # a stratum of a fixed estimable set had no sampled cell
     table: list[dict[str, Any]]
 
 
@@ -480,23 +531,41 @@ def post_stratify(
     labels: list[str],
     sampled: NDArray[np.bool_],
     over: NDArray[np.bool_],
+    min_n: int = MIN_STRATUM_N,
+    estimable: NDArray[np.bool_] | None = None,
 ) -> PostStrat:
-    """Σ_h N_h·ȳ_h / Σ_h N_h over strata with ≥ 1 sampled cell (weights N_h/N ÷ n_h/n).
+    """Σ_h N_h·ȳ_h / Σ_h N_h over the estimable strata (weights (N_h/N_est) ÷ (n_h/n_est)).
 
-    Strata with no sampled cell are not extrapolated into: the estimate refers to the estimable
-    part of the population, and `bounds` widens it to the whole population by assuming 0% or
-    100% over in the unestimable strata (worst-case bounds).
+    By default a stratum is estimable when it has at least `min_n` sampled cells. Passing
+    `estimable` fixes the set instead (the bootstrap holds it at the full-data set so every
+    replicate estimates the same quantity); if a stratum in that fixed set has no sampled cell
+    the estimate is undefined and `failed` is set.
+
+    Unestimable strata are not extrapolated into: the estimate refers to the estimable part of
+    the population, and `bounds` widens it to the whole population by setting the unestimable
+    strata to 0% or 100% over. The bounds assume MAR inside the estimable strata and carry no
+    sampling error.
     """
     k = len(labels)
     big_n = np.bincount(strata, minlength=k).astype(float)
     n = np.bincount(strata[sampled], minlength=k).astype(float)
     y = np.bincount(strata[sampled], weights=over[sampled].astype(float), minlength=k)
-    ok = n > 0
+    ok = (n >= min_n) if estimable is None else np.asarray(estimable, dtype=bool).copy()
+    failed = bool((n[ok] == 0).any())
     total = big_n.sum()
+    pop_ok, n_ok = big_n[ok].sum(), n[ok].sum()
     unest = float(big_n[~ok].sum() / total) if total else float("nan")
-    est = float((big_n[ok] * (y[ok] / n[ok])).sum() / big_n[ok].sum()) if ok.any() else float("nan")
-    thin = float(big_n[ok & (n < THIN_STRATUM)].sum() / total) if total else float("nan")
-    lo = est * (1 - unest)
+    unsampled = float(big_n[n == 0].sum() / total) if total else float("nan")
+    est = (
+        float((big_n[ok] * (y[ok] / n[ok])).sum() / pop_ok)
+        if ok.any() and not failed and pop_ok > 0
+        else float("nan")
+    )
+    if ok.any():
+        lo = est * (1 - unest)
+        bounds = (lo, lo + unest)
+    else:  # nothing estimable: the bounds are the trivial [0, 1]
+        bounds = (0.0, 1.0)
     table = [
         {
             "stratum": labels[h],
@@ -505,12 +574,67 @@ def post_stratify(
             "sampled_cells": int(n[h]),
             "sampled_over": int(y[h]),
             "share_over": round(float(y[h] / n[h]), 4) if n[h] else None,
-            "weight": round(float((big_n[h] / total) / (n[h] / n.sum())), 3) if n[h] else None,
+            "estimable": bool(ok[h]),
+            # (share of the estimable population) ÷ (share of the estimable sample)
+            "weight": (
+                round(float((big_n[h] / pop_ok) / (n[h] / n_ok)), 3) if ok[h] and n[h] else None
+            ),
         }
         for h in range(k)
         if big_n[h] > 0 or n[h] > 0
     ]
-    return PostStrat(est, unest, thin, (lo, lo + unest), k, int(ok.sum()), table)
+    return PostStrat(est, unest, unsampled, bounds, k, int(ok.sum()), ok, failed, table)
+
+
+def collapse_strata(
+    n_h: NDArray[np.int64] | NDArray[np.float64],
+    shape: tuple[int, int],
+    labels: list[str],
+    min_n: int = MIN_STRATUM_N,
+) -> tuple[NDArray[np.int64], list[str]]:
+    """Merge thin strata into adjacent bands of the first (ordered) dimension.
+
+    Strata are coded a·n_b + b, with a an ordered band (road distance or POI density) and b a
+    category. Within each b, bands are walked in order and grouped until a group holds
+    ≥ `min_n` sampled cells; a short tail joins the previous group. A category whose bands
+    together hold fewer than `min_n` sampled cells stays one group, which is then unestimable.
+    Returns (group id per stratum, group labels).
+    """
+    n_a, n_b = shape
+    group = np.empty(n_a * n_b, dtype=np.int64)
+    glabels: list[str] = []
+    for b in range(n_b):
+        closed: list[list[int]] = []
+        cur: list[int] = []
+        acc = 0.0
+        for a in range(n_a):
+            cur.append(a)
+            acc += float(n_h[a * n_b + b])
+            if acc >= min_n:
+                closed.append(cur)
+                cur, acc = [], 0.0
+        if cur:
+            if closed:
+                closed[-1].extend(cur)
+            else:
+                closed.append(cur)
+        for members in closed:
+            for a in members:
+                group[a * n_b + b] = len(glabels)
+            bands = [labels[a * n_b + b].split(" × ", 1)[0] for a in members]
+            cat = labels[members[0] * n_b + b].split(" × ", 1)[1]
+            glabels.append(f"{' + '.join(bands)} × {cat}")
+    return group, glabels
+
+
+@dataclass
+class Plan:
+    """The full-data stratification a bootstrap replicate must reuse (fixed estimand)."""
+
+    estimable: NDArray[np.bool_]
+    groups: NDArray[np.int64]
+    group_labels: list[str]
+    group_estimable: NDArray[np.bool_]
 
 
 def fit_logistic(
@@ -540,11 +664,14 @@ def fit_logistic(
 @dataclass
 class Ipw:
     estimate: float
+    estimate_untrimmed: float
     propensity: NDArray[np.float64]
     cap: float
     n_trimmed: int
     ess: float
+    ess_untrimmed: float
     max_weight: float
+    max_weight_untrimmed: float
     converged: bool
     beta: NDArray[np.float64]
 
@@ -566,11 +693,14 @@ def ipw_share(
     y = over[sampled].astype(float)
     return Ipw(
         estimate=float((wt * y).sum() / wt.sum()),
+        estimate_untrimmed=float((w * y).sum() / w.sum()),
         propensity=p,
         cap=cap,
         n_trimmed=int((w > cap).sum()),
         ess=float(wt.sum() ** 2 / (wt**2).sum()),
+        ess_untrimmed=float(w.sum() ** 2 / (w**2).sum()),
         max_weight=float(wt.max()),
+        max_weight_untrimmed=float(w.max()),
         converged=conv,
         beta=beta,
     )
@@ -605,22 +735,46 @@ def design_matrix(
     return np.column_stack(mats), names
 
 
-def strata_codes(cov: pd.DataFrame, has_roads: bool) -> tuple[NDArray[np.int64], list[str], str]:
+def _codes(values: pd.Series, order: list[str], name: str) -> NDArray[np.int64]:
+    """Category → index in `order`; any value outside it (NaN, None, 'unavailable') is an error
+    rather than a silently wrong stratum code."""
+    mapped = values.map({v: k for k, v in enumerate(order)})
+    bad = mapped.isna()
+    if bad.any():
+        seen = sorted({str(v) for v in values[bad].tolist()})
+        raise ValueError(f"{name}: {int(bad.sum())} cell(s) with values outside {order}: {seen}")
+    return mapped.to_numpy().astype(np.int64)
+
+
+def strata_codes(
+    cov: pd.DataFrame, has_roads: bool, has_landuse: bool = True
+) -> tuple[NDArray[np.int64], list[str], str, tuple[int, int]]:
+    """Post-stratum code a·n_b + b per cell, with a an ordered band and b a category.
+
+    Roads and land use: road-distance band × land use. Roads without land use: road-distance
+    band × silence zone (land use would be 'unavailable' everywhere). No roads: POI-density band
+    × silence zone. Returns (codes, labels, description, (n_a, n_b)).
+    """
+    silence = (["False", "True"], ["other zone", "silence zone"])
     if has_roads:
-        a, b, desc = "road_band", "landuse", "road-distance band × OSM land use"
-        la = [lbl for lbl, _, _ in ROAD_BANDS]
-        lb = list(LANDUSE_CLASSES)
-        shown = [f"{x} m" for x in la], lb
+        a, la = "road_band", [lbl for lbl, _, _ in ROAD_BANDS]
+        shown_a = [f"{x} m" for x in la]
+        if has_landuse:
+            b, lb, shown_b = "landuse", list(LANDUSE_CLASSES), list(LANDUSE_CLASSES)
+            desc = "road-distance band × OSM land use"
+        else:
+            b, (lb, shown_b) = "silence", silence
+            desc = "road-distance band × silence zone"
     else:
-        a, b, desc = "poi_band", "silence", "POI-density band × silence zone"
-        la = [lbl for lbl, _, _ in POI_BANDS]
-        lb = ["False", "True"]
-        shown = [f"{x} POIs" for x in la], ["other zone", "silence zone"]
-    ia = cov[a].astype(str).map({v: k for k, v in enumerate(la)}).to_numpy()
-    ib = cov[b].astype(str).map({v: k for k, v in enumerate(lb)}).to_numpy()
+        a, la = "poi_band", [lbl for lbl, _, _ in POI_BANDS]
+        shown_a = [f"{x} POIs" for x in la]
+        b, (lb, shown_b) = "silence", silence
+        desc = "POI-density band × silence zone"
+    ia = _codes(cov[a].map(lambda v: None if pd.isna(v) else str(v)), la, a)
+    ib = _codes(cov[b].map(lambda v: None if pd.isna(v) else str(v)), lb, b)
     codes = (ia * len(lb) + ib).astype(np.int64)
-    labels = [f"{x} × {y}" for x in shown[0] for y in shown[1]]
-    return codes, labels, desc
+    labels = [f"{x} × {y}" for x in shown_a for y in shown_b]
+    return codes, labels, desc, (len(la), len(lb))
 
 
 # --- per-city analysis --------------------------------------------------------------------------
@@ -688,43 +842,109 @@ class CityData:
     strata: NDArray[np.int64]
     strata_labels: list[str]
     strata_desc: str
+    strata_shape: tuple[int, int]
 
 
-def estimate_once(cd: CityData, mult: NDArray[np.int64]) -> dict[str, dict[str, float]]:
+IPW_OK, IPW_FAILED, IPW_NOT_CONVERGED = 0, 1, 2
+BOOT_KEYS = (
+    "naive",
+    "post_stratified",
+    "post_stratified_collapsed",
+    "ipw",
+    "ipw_untrimmed",
+    "n_sampled",
+    "ps_failed",
+    "psc_failed",
+    "ipw_status",
+)
+
+
+def make_plan(cd: CityData, sampled: NDArray[np.bool_], min_n: int = MIN_STRATUM_N) -> Plan:
+    """Estimable strata (≥ min_n sampled cells) and the collapsed grouping for one sample."""
+    n_h = np.bincount(cd.strata[sampled], minlength=len(cd.strata_labels))
+    groups, glabels = collapse_strata(n_h, cd.strata_shape, cd.strata_labels, min_n)
+    g_n = np.bincount(groups, weights=n_h.astype(float), minlength=len(glabels))
+    return Plan(n_h >= min_n, groups, glabels, g_n >= min_n)
+
+
+def period_levels(
+    cd: CityData, mult: NDArray[np.int64]
+) -> tuple[tuple[str, NDArray[np.float64]], ...]:
     day, night = cell_levels(cd.tc, mult, len(cd.cov))
+    return (("day", day), ("night", night))
+
+
+def estimate_once(
+    cd: CityData,
+    mult: NDArray[np.int64],
+    plans: dict[str, Plan] | None = None,
+    shift_db: float = 0.0,
+) -> dict[str, dict[str, float]]:
+    """All estimators on one (re)sample. `plans` fixes the stratification (bootstrap: the
+    full-data plan); without it the plan is derived from this sample. `shift_db` is added to
+    every measured level before the over-limit test (calibration sensitivity)."""
     out: dict[str, dict[str, float]] = {}
-    for period, lvl in (("day", day), ("night", night)):
+    for period, lvl in period_levels(cd, mult):
         sampled = ~np.isnan(lvl)
-        over = over_limit(np.nan_to_num(lvl, nan=-np.inf), cd.limits[period]) & sampled
-        ps = post_stratify(cd.strata, cd.strata_labels, sampled, over)
-        try:
-            ipw = ipw_share(cd.design, sampled, over).estimate if sampled.sum() >= 2 else np.nan
-        except np.linalg.LinAlgError:
-            ipw = np.nan
+        over = over_limit(np.nan_to_num(lvl + shift_db, nan=-np.inf), cd.limits[period]) & sampled
+        plan = plans[period] if plans is not None else make_plan(cd, sampled)
+        ps = post_stratify(cd.strata, cd.strata_labels, sampled, over, estimable=plan.estimable)
+        psc = post_stratify(
+            plan.groups[cd.strata],
+            plan.group_labels,
+            sampled,
+            over,
+            estimable=plan.group_estimable,
+        )
+        ipw, ipw_u, status = float("nan"), float("nan"), IPW_FAILED
+        if sampled.sum() >= 2:
+            try:
+                fit = ipw_share(cd.design, sampled, over)
+            except np.linalg.LinAlgError:
+                fit = None
+            if fit is not None:
+                if fit.converged and np.isfinite(fit.estimate):
+                    ipw, ipw_u, status = fit.estimate, fit.estimate_untrimmed, IPW_OK
+                else:
+                    status = IPW_NOT_CONVERGED
         out[period] = {
             "n_sampled": float(sampled.sum()),
             "n_over": float(over.sum()),
             "naive": naive_share(sampled, over),
             "post_stratified": ps.estimate,
             "unestimable_share": ps.unestimable_share,
+            "post_stratified_collapsed": psc.estimate,
+            "ps_failed": float(ps.failed),
+            "psc_failed": float(psc.failed),
             "ipw": float(ipw),
+            "ipw_untrimmed": float(ipw_u),
+            "ipw_status": float(status),
         }
     return out
+
+
+def full_data_plans(cd: CityData) -> dict[str, Plan]:
+    ones = np.ones(len(cd.tc.tracks), dtype=np.int64)
+    return {p: make_plan(cd, ~np.isnan(lvl)) for p, lvl in period_levels(cd, ones)}
 
 
 def bootstrap(cd: CityData, n_boot: int, seed: int) -> dict[str, dict[str, list[float]]]:
     """Track-cluster bootstrap: draw len(tracks) tracks with replacement; each drawn track enters
     with its multiplicity (see TrackCells). Tracks are taken in sorted-id order, so the draw
-    depends only on the seed."""
+    depends only on the seed.
+
+    The post-stratified estimand is held fixed: every replicate uses the full-data set of
+    estimable strata (and the full-data collapsed grouping). A replicate in which one of those
+    strata has no sampled cell is a failed replicate for that estimator (NaN, counted), and the
+    CI is conditional on success. IPW replicates whose fit fails or does not converge are
+    likewise NaN and counted."""
     rng = np.random.default_rng(seed)
     t = len(cd.tc.tracks)
-    acc: dict[str, dict[str, list[float]]] = {
-        p: {k: [] for k in ("naive", "post_stratified", "unestimable_share", "ipw", "n_sampled")}
-        for p in PERIODS
-    }
+    plans = full_data_plans(cd)
+    acc: dict[str, dict[str, list[float]]] = {p: {k: [] for k in BOOT_KEYS} for p in PERIODS}
     for _ in range(n_boot):
         mult = np.bincount(rng.integers(0, t, size=t), minlength=t).astype(np.int64)
-        est = estimate_once(cd, mult)
+        est = estimate_once(cd, mult, plans)
         for p in PERIODS:
             for k in acc[p]:
                 acc[p][k].append(est[p][k])
@@ -775,21 +995,29 @@ def prepare_city(snap: Path, city: CityDef) -> tuple[CityData, dict[str, Any], L
         for p in PERIODS
     }
     design, names = design_matrix(cov, layers.has_roads, layers.has_landuse)
-    codes, labels, desc = strata_codes(cov, layers.has_roads)
-    cd = CityData(city, cov, tc, limits, design, names, codes, labels, desc)
+    codes, labels, desc, shape = strata_codes(cov, layers.has_roads, layers.has_landuse)
+    cd = CityData(city, cov, tc, limits, design, names, codes, labels, desc, shape)
 
     population = {
+        "name": "cells in the bbox",
         "definition": (
             "every 150 m cell of the pipeline grid (ml/grid.py, EPSG:"
-            f"{city.utm_epsg}) whose centre lies inside the city bbox {list(city.bbox)}"
+            f"{city.utm_epsg}) whose centre lies inside the city's lon/lat bbox "
+            f"{list(city.bbox)}"
             + (
-                ", minus cells east of the easternmost mapped OSM feature (road vertex, land-use "
-                f"vertex or POI) within ±{SEA_WINDOW_ROWS * grid.cell_m:g} m of latitude, plus "
-                f"{SEA_MARGIN_CELLS} cell (treated as Bay of Bengal)"
+                "; minus cells whose centre lies more than "
+                f"{SEA_MARGIN_CELLS} cell ({SEA_MARGIN_CELLS * grid.cell_m:g} m) east of the "
+                "easternmost mapped OSM feature (road vertex, land-use vertex or POI) within "
+                f"±{SEA_WINDOW_ROWS * grid.cell_m:g} m of its latitude (treated as Bay of Bengal)"
                 if city.id in COAST_EAST
                 else "; no cells excluded (inland city)"
             )
             + "; measured cells are always kept"
+        ),
+        "not_a_city_boundary": (
+            "the bbox is a lon/lat rectangle, not a municipal boundary: it includes peri-urban "
+            "land, lakes, tanks and rivers. No water layer is in the committed snapshots, so "
+            "inland water is not masked"
         ),
         "n_cells_bbox": n_bbox,
         "n_excluded_as_sea": len(sea_keys - measured_keys),
@@ -798,7 +1026,51 @@ def prepare_city(snap: Path, city: CityDef) -> tuple[CityData, dict[str, Any], L
         "n_cells": len(cov),
         "area_km2": round(len(cov) * grid.cell_m**2 / 1e6, 1),
     }
-    return cd, {"population": population, "cells": cells, "pts": pts}, layers
+    support = outcome_support(prepared, index)
+    return (
+        cd,
+        {"population": population, "cells": cells, "pts": pts, "support": support},
+        layers,
+    )
+
+
+def outcome_support(prepared: pd.DataFrame, index: dict[str, int]) -> dict[str, Any]:
+    """What a sampled cell's period level rests on: tracks, samples and recording time.
+
+    Recording time of a (track, cell, period) pass = last minus first sample time; a cell's
+    time is the sum over its passes (passes of one track on different days are counted as
+    the span between them, so this is an upper bound for multi-day passes of one track)."""
+    p = prepared.assign(
+        key=[
+            f"{a}:{b}" for a, b in zip(prepared["i"].tolist(), prepared["j"].tolist(), strict=True)
+        ]
+    )
+    p = p[p["key"].isin(list(index))]
+    per_pass = p.groupby(["key", "period", "track"], sort=True).agg(
+        n=("laeq", "size"), t0=("t", "min"), t1=("t", "max")
+    )
+    per_pass["sec"] = (per_pass["t1"] - per_pass["t0"]).dt.total_seconds()
+    per_cell = per_pass.groupby(level=["key", "period"]).agg(
+        tracks=("n", "size"), samples=("n", "sum"), seconds=("sec", "sum")
+    )
+    out: dict[str, Any] = {}
+    for period in PERIODS:
+        c = (
+            per_cell.xs(period, level="period")
+            if period in per_cell.index.get_level_values("period")
+            else per_cell.iloc[0:0]
+        )
+        out[period] = {
+            "n_cells": len(c),
+            "single_track_share": _r(float((c["tracks"] == 1).mean())) if len(c) else None,
+            "median_tracks": _r(float(c["tracks"].median()), 1) if len(c) else None,
+            "median_samples": _r(float(c["samples"].median()), 1) if len(c) else None,
+            "median_recording_seconds": _r(float(c["seconds"].median()), 1) if len(c) else None,
+            "p90_recording_seconds": (
+                _r(float(np.percentile(c["seconds"], 90)), 1) if len(c) else None
+            ),
+        }
+    return out
 
 
 def reproduce(
@@ -861,6 +1133,109 @@ def reproduce(
     return out
 
 
+def _boot_summary(b: dict[str, list[float]]) -> dict[str, Any]:
+    status = np.asarray(b["ipw_status"])
+    return {
+        "replicates": len(b["naive"]),
+        "post_stratified_failed": int(np.sum(b["ps_failed"])),
+        "post_stratified_collapsed_failed": int(np.sum(b["psc_failed"])),
+        "ipw_fit_failed": int((status == IPW_FAILED).sum()),
+        "ipw_not_converged": int((status == IPW_NOT_CONVERGED).sum()),
+        "valid": {
+            k: int(np.isfinite(np.asarray(b[k])).sum())
+            for k in (
+                "naive",
+                "post_stratified",
+                "post_stratified_collapsed",
+                "ipw",
+                "ipw_untrimmed",
+            )
+        },
+        "sampled_cells_range": [int(np.min(b["n_sampled"])), int(np.max(b["n_sampled"]))],
+        "ci_conditional_on": (
+            "successful replicates: post-stratified replicates fail when a stratum of the "
+            "full-data estimable set has no sampled cell; IPW replicates fail when the logistic "
+            "fit is singular or does not converge"
+        ),
+    }
+
+
+def _bounds(ps: PostStrat) -> list[float | None]:
+    return [_r(ps.bounds[0]), _r(ps.bounds[1])]
+
+
+BOUNDS_NOTE = (
+    "bounds over unestimable strata: those strata set to 0% / 100% over; missing at random is "
+    "still assumed inside the estimable strata, and the bounds exclude sampling error"
+)
+CI_NOTE = (
+    "2.5th-97.5th percentile of the track-cluster bootstrap. Few effective tracks and a share "
+    "near 100% make percentile intervals likely too narrow; an upper end of 100% means the "
+    "bootstrap cannot exclude every cell being over, not that every cell is over"
+)
+
+
+def _naive_block(
+    lvl: NDArray[np.float64],
+    sampled: NDArray[np.bool_],
+    over: NDArray[np.bool_],
+    limits: NDArray[np.float64],
+    boot_naive: list[float],
+) -> dict[str, Any]:
+    n = int(sampled.sum())
+    p = naive_share(sampled, over)
+    margin = np.round(lvl[sampled], 1) - limits[sampled]
+    v = np.asarray([x for x in boot_naive if np.isfinite(x)])
+    binom_var = p * (1.0 - p) / n if n else float("nan")
+    deff = float(np.var(v, ddof=1) / binom_var) if len(v) > 1 and binom_var > 0 else float("nan")
+    n_eff = n / deff if np.isfinite(deff) and deff > 0 else float("nan")
+    lo, hi = wilson(p, n_eff)
+    return {
+        "estimate": _r(p),
+        "ci95": _ci(boot_naive),
+        "ci95_note": CI_NOTE,
+        "scope": "sampled cells only (along measured routes); equals the headline share",
+        "n_not_over": n - int(over.sum()),
+        "median_margin_over_limit_db": _r(float(np.median(margin)), 1) if n else None,
+        "design_effect_bootstrap": _r(deff, 2),
+        "effective_n_cells": _r(n_eff, 1),
+        "wilson95_design_effect_adjusted": [_r(lo), _r(hi)],
+        "wilson_note": (
+            "Wilson score interval on n / design effect, design effect = bootstrap variance of "
+            "the naive share ÷ p(1-p)/n; undefined when p is 0 or 1"
+        ),
+    }
+
+
+def _track_support(tc: TrackCells, period_index: int) -> dict[str, Any]:
+    samples = tc.period_samples[:, period_index]
+    cells = np.bincount(tc.track[tc.period == period_index], minlength=len(tc.tracks))
+    return {
+        "n_tracks": int((samples > 0).sum()),
+        "kish_ess_tracks_by_samples": _r(kish_ess(samples), 1),
+        "kish_ess_tracks_by_cells": _r(kish_ess(cells), 1),
+        "definition": (
+            "Kish effective number of tracks (Σ s)² / Σ s², s = a track's share of the period's "
+            "samples (by_samples) or of its sampled cells (by_cells); the bootstrap resamples "
+            "tracks, so this, not the cell count, bounds how much information the CIs rest on"
+        ),
+    }
+
+
+def _levels_by_band(
+    cov: pd.DataFrame, lvl: NDArray[np.float64], sampled: NDArray[np.bool_]
+) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    bands = cov["road_band"].to_numpy()
+    for label, _, _ in ROAD_BANDS:
+        m = sampled & (bands == label)
+        out[label] = {
+            "n_sampled_cells": int(m.sum()),
+            "median_laeq_db": _r(float(np.median(np.round(lvl[m], 1))), 1) if m.any() else None,
+        }
+    return out
+
+
 def analyse_city(
     snap: Path, city: CityDef, expected: dict[str, Any] | None, n_boot: int, seed: int
 ) -> dict[str, Any]:
@@ -870,6 +1245,7 @@ def analyse_city(
     ones = np.ones(len(cd.tc.tracks), dtype=np.int64)
     day, night = cell_levels(cd.tc, ones, len(cov))
     sampled_any = ~np.isnan(day) | ~np.isnan(night)
+    plans = full_data_plans(cd)
 
     log.info(
         "%s: %d population cells, %d sampled; bootstrap %d",
@@ -882,43 +1258,72 @@ def analyse_city(
 
     estimates: dict[str, Any] = {}
     overlap: dict[str, Any] = {}
-    for period, lvl in (("day", day), ("night", night)):
+    for pi, (period, lvl) in enumerate((("day", day), ("night", night))):
         sampled = ~np.isnan(lvl)
         over = over_limit(np.nan_to_num(lvl, nan=-np.inf), cd.limits[period]) & sampled
+        plan = plans[period]
         ps = post_stratify(cd.strata, cd.strata_labels, sampled, over)
+        psc = post_stratify(
+            plan.groups[cd.strata],
+            plan.group_labels,
+            sampled,
+            over,
+            estimable=plan.group_estimable,
+        )
         ipw = ipw_share(cd.design, sampled, over)
         b = boot[period]
-        estimable_full = {r["stratum"] for r in ps.table if r["sampled_cells"]}
         estimates[period] = {
             "n_sampled_cells": int(sampled.sum()),
             "n_over_limit": int(over.sum()),
-            "naive": {
-                "estimate": _r(naive_share(sampled, over)),
-                "ci95": _ci(b["naive"]),
-                "scope": "sampled cells only (along measured routes); equals the headline share",
-            },
+            "naive": _naive_block(lvl, sampled, over, cd.limits[period], b["naive"]),
+            "tracks": _track_support(cd.tc, pi),
             "post_stratified": {
                 "estimate": _r(ps.estimate),
                 "ci95": _ci(b["post_stratified"]),
                 "strata": cd.strata_desc,
                 "n_strata": ps.n_strata,
                 "n_strata_estimable": ps.n_estimable,
+                "min_sampled_cells_per_stratum": MIN_STRATUM_N,
                 "unestimable_population_share": _r(ps.unestimable_share),
-                "thin_population_share": _r(ps.thin_share),
-                "thin_rule": f"population share in estimable strata with < {THIN_STRATUM} sampled cells",
-                "unestimable_population_share_bootstrap_mean": _r(
-                    float(np.nanmean(b["unestimable_share"]))
+                "unsampled_population_share": _r(ps.unsampled_share),
+                "unestimable_rule": (
+                    f"strata with fewer than {MIN_STRATUM_N} sampled cells (including none) are "
+                    "left out of the estimate and covered only by the bounds"
                 ),
-                "scope": "the estimable part of the population (strata with ≥ 1 sampled cell)",
-                "worst_case_bounds_whole_population": [_r(ps.bounds[0]), _r(ps.bounds[1])],
+                "scope": (
+                    f"cells in the bbox that lie in strata with ≥ {MIN_STRATUM_N} sampled cells"
+                ),
+                "bounds_over_unestimable_strata": _bounds(ps),
+                "bounds_note": BOUNDS_NOTE,
                 "table": ps.table,
-                "estimable_strata_full_sample": len(estimable_full),
+                "collapsed": {
+                    "estimate": _r(psc.estimate),
+                    "ci95": _ci(b["post_stratified_collapsed"]),
+                    "rule": (
+                        "within each category, thin strata are merged with adjacent bands (in "
+                        f"band order) until each group has ≥ {MIN_STRATUM_N} sampled cells; a "
+                        "short tail joins the previous group; a category with fewer than "
+                        f"{MIN_STRATUM_N} sampled cells in all bands stays unestimable. Merging "
+                        "assumes adjacent bands share an over-limit rate"
+                    ),
+                    "n_groups": psc.n_strata,
+                    "n_groups_estimable": psc.n_estimable,
+                    "unestimable_population_share": _r(psc.unestimable_share),
+                    "bounds_over_unestimable_strata": _bounds(psc),
+                    "groups": psc.table,
+                },
             },
             "ipw": {
                 "estimate": _r(ipw.estimate),
                 "ci95": _ci(b["ipw"]),
+                "estimate_untrimmed": _r(ipw.estimate_untrimmed),
+                "ci95_untrimmed": _ci(b["ipw_untrimmed"]),
                 "model": "logistic P(sampled | covariates), Newton–Raphson, ridge "
                 f"{RIDGE:g} on standardised non-intercept coefficients",
+                "ridge_note": (
+                    f"a ridge of {RIDGE:g} on standardised coefficients with tens of thousands "
+                    "of cells is effectively unpenalised; it only keeps rare categories finite"
+                ),
                 "covariates": cd.design_names[1:],
                 "coefficients_standardised": {
                     n: _r(float(v), 3) for n, v in zip(cd.design_names, ipw.beta, strict=True)
@@ -928,17 +1333,12 @@ def analyse_city(
                 "weight_cap": _r(ipw.cap, 1),
                 "n_weights_trimmed": ipw.n_trimmed,
                 "max_weight_after_trim": _r(ipw.max_weight, 1),
+                "max_weight_untrimmed": _r(ipw.max_weight_untrimmed, 1),
                 "effective_sample_size": _r(ipw.ess, 1),
-                "scope": "whole population, extrapolating through the logistic model",
+                "effective_sample_size_untrimmed": _r(ipw.ess_untrimmed, 1),
+                "scope": "all cells in the bbox, extrapolating through the logistic model",
             },
-            "bootstrap_valid_replicates": {
-                k: int(np.isfinite(np.asarray(b[k])).sum())
-                for k in ("naive", "post_stratified", "ipw")
-            },
-            "bootstrap_sampled_cells_range": [
-                int(np.min(b["n_sampled"])),
-                int(np.max(b["n_sampled"])),
-            ],
+            "bootstrap": _boot_summary(b),
         }
         if period == "night":
             estimates[period]["warning"] = NIGHT_WARNING
@@ -948,7 +1348,26 @@ def analyse_city(
             "propensity_sampled": _quantiles(p[sampled]),
             "propensity_unsampled": _quantiles(p[~sampled]),
             "population_share_below_min_sampled_propensity": _r(float((p < min_sampled).mean())),
-            "population_share_in_strata_without_sampled_cells": _r(ps.unestimable_share),
+            "population_share_in_unestimable_strata": _r(ps.unestimable_share),
+            "population_share_in_strata_without_sampled_cells": _r(ps.unsampled_share),
+        }
+
+    calibration: dict[str, Any] = {}
+    for shift in CALIBRATION_SHIFTS_DB:
+        est = estimate_once(cd, ones, plans, shift_db=shift)
+        calibration[f"{shift:+g} dB"] = {
+            "shift_db": shift,
+            **{
+                p: {
+                    "n_over_limit": int(est[p]["n_over"]),
+                    "naive": _r(est[p]["naive"]),
+                    "post_stratified": _r(est[p]["post_stratified"]),
+                    "post_stratified_collapsed": _r(est[p]["post_stratified_collapsed"]),
+                    "ipw": _r(est[p]["ipw"]),
+                    "ipw_untrimmed": _r(est[p]["ipw_untrimmed"]),
+                }
+                for p in PERIODS
+            },
         }
 
     sensitivity: dict[str, Any] = {}
@@ -995,8 +1414,13 @@ def analyse_city(
         "reproduction": reproduce(cd, cells, pts, expected),
         "cleaning_idempotent": cleaning_is_idempotent(snap / f"noisecapture_{city.id}.csv.gz"),
         "covariates": compare_covariates(cov, sampled_any, layers),
+        "outcome_support": extra["support"],
+        "sampled_day_level_by_road_band": (
+            _levels_by_band(cov, day, ~np.isnan(day)) if layers.has_roads else None
+        ),
         "estimates": estimates,
         "overlap": overlap,
+        "calibration_sensitivity": calibration,
         "sensitivity": sensitivity,
         "n_tracks": len(cd.tc.tracks),
     }
@@ -1022,14 +1446,31 @@ def run(data_dir: Path, n_boot: int = N_BOOTSTRAP, seed: int = BOOTSTRAP_SEED) -
             "crowd_source": "noisecapture-india (committed snapshot CSVs; no app contributions)",
         },
         "method": {
-            "outcome": "cell over its zone's limit: measured Leq (0.1 dB) > limit, imputed levels never used",
+            "outcome": (
+                "cell over its zone's limit: measured Leq (0.1 dB) > limit, imputed levels never "
+                "used"
+            ),
+            "outcome_note": OUTCOME_NOTE,
             "assumption": ASSUMPTION,
+            "population": "cells in the bbox (a lon/lat rectangle, not a municipal boundary)",
             "bootstrap": (
                 "track-cluster bootstrap: resample all tracks with replacement, rebuild sampled "
                 "cells and their levels from the resampled tracks; a track drawn m times enters "
                 "each cell's track-weighted Leq with weight m (equivalent to m separate groups) "
                 "and is never given a new id or counted as m distinct tracks; 95% CI = 2.5th and "
-                "97.5th percentiles; the same seed is used for each city"
+                "97.5th percentiles; the same seed is used for each city. Post-stratification "
+                "holds the full-data estimable strata (and collapsed groups) fixed in every "
+                "replicate; a replicate where one of them has no sampled cell is counted as failed "
+                "and the CI is conditional on the successful replicates. IPW replicates whose fit "
+                "fails or does not converge are counted and excluded likewise"
+            ),
+            "ci_note": CI_NOTE,
+            "min_sampled_cells_per_stratum": MIN_STRATUM_N,
+            "calibration_shifts_db": list(CALIBRATION_SHIFTS_DB),
+            "determinism": (
+                "output is identical across runs at a fixed commit and environment; provenance "
+                "embeds the git SHA (MAUNAM_GIT_SHA if set, else git rev-parse HEAD), Python and "
+                "package versions, which change with them"
             ),
             "road_bands_m": [lbl for lbl, _, _ in ROAD_BANDS],
             "poi_radius_m": POI_RADIUS_M,

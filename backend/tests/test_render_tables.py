@@ -115,6 +115,7 @@ def _tmp_repo(tmp_path: Path) -> Path:
     (snap / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     (tmp_path / "README.md").write_text(DOC, encoding="utf-8")
     shutil.copyfile(tmp_path / "README.md", tmp_path / "docs" / "case-study.md")
+    shutil.copyfile(tmp_path / "README.md", tmp_path / "docs" / "selection-bias.md")
     return tmp_path
 
 
@@ -158,3 +159,36 @@ def test_preserves_crlf_line_endings(tmp_path: Path) -> None:
     raw = readme.read_bytes()
     assert b"\r\n" in raw
     assert b"\n" not in raw.replace(b"\r\n", b"")
+
+
+# --- selection bias blocks ------------------------------------------------------------------------
+
+
+def test_bias_blocks_render_pending_without_selection_bias_json() -> None:
+    ctx = _ctx(RESULTS_OLD)
+    for name in ("bias-headline", "bias-estimates", "bias-support", "bias-calibration"):
+        assert rt.BLOCKS[name](ctx) == rt.BIAS_PENDING
+
+
+def test_bias_null_estimates_read_not_estimable() -> None:
+    assert rt.est({"estimate": None, "ci95": [None, None]}) == rt.NOT_ESTIMABLE
+    assert rt.span([None, None]) == rt.NOT_ESTIMABLE
+    assert rt.span([0.8, 0.9]) == "80.0% – 90.0%"
+    assert rt.pct(None, rt.NOT_ESTIMABLE) == rt.NOT_ESTIMABLE
+
+
+def test_bias_headline_carries_the_framing_and_caveats() -> None:
+    ctx = rt.Context.load(REPO)
+    if ctx.bias is None:
+        pytest.skip("selection_bias.json not generated")
+    out = rt.BLOCKS["bias-headline"](ctx)
+    assert "Reweighted to the city" not in out
+    assert rt.REWEIGHTED in out
+    assert rt.BOUNDS_LABEL in out
+    assert "likely upper bounds" in out
+    assert "cannot exclude every cell being over" in out
+    assert "single short phone pass" in out
+    d = ctx.bias["cities"]["chennai"]["estimates"]["day"]
+    assert f"{d['naive']['n_not_over']} of {d['n_sampled_cells']}" in out
+    k = ctx.bias["method"]["min_sampled_cells_per_stratum"]
+    assert f"< {k} sampled cells (unestimable)" in out
