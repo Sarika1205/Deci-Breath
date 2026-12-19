@@ -125,6 +125,7 @@ class Params:
     min_readings: int = 18
     min_sessions: int = 3
     min_linearity_range_db: float = 10.0
+    min_linearity_points: int = 4
     env_spread_flag_db: float = 2.0
     n_boot: int = 2000
     seed: int = 20270101
@@ -135,15 +136,26 @@ def model_key(make: str, model: str) -> str:
 
 
 def _ci_t(x: np.ndarray) -> list[float] | None:
+    t = _t_interval(x)
+    return None if t is None else t["ci95"]
+
+
+def _t_interval(x: np.ndarray) -> dict[str, Any] | None:
+    """Mean, standard error and two-sided 95% Student-t interval with df = len(x) − 1."""
     if len(x) < 2:
         return None
-    half = float(stats.t.ppf(0.975, len(x) - 1) * np.std(x, ddof=1) / math.sqrt(len(x)))
+    df = len(x) - 1
     m = float(np.mean(x))
-    return [round(m - half, 2), round(m + half, 2)]
+    se = float(np.std(x, ddof=1) / math.sqrt(len(x)))
+    half = float(stats.t.ppf(0.975, df)) * se
+    return {"mean": m, "se": se, "df": df, "ci95": [round(m - half, 2), round(m + half, 2)]}
 
 
 def _ci_boot_sessions(d: pd.DataFrame, rng: np.random.Generator, n_boot: int) -> list[float] | None:
-    """Cluster bootstrap: resample whole sessions, pool their readings, take the mean."""
+    """Secondary interval: percentile cluster bootstrap (resample whole sessions, pool their
+    readings, take the mean). With 3–6 sessions it is too narrow — it uses the spread of only k
+    resampled clusters and normal-like percentiles instead of a t quantile with k − 1 df; see
+    test_t_over_session_means_covers_and_bootstrap_undercovers."""
     groups = [g["diff"].to_numpy() for _, g in d.groupby("session_id")]
     k = len(groups)
     if k < 3:
@@ -157,19 +169,41 @@ def _ci_boot_sessions(d: pd.DataFrame, rng: np.random.Generator, n_boot: int) ->
 
 
 def _linearity(d: pd.DataFrame, p: Params) -> dict[str, Any]:
-    x, y = d["phone_raw_db"].to_numpy(), d["slm_laeq_db"].to_numpy()
+    """Regress session-mean SLM level on session-mean phone level (one point per session).
+
+    Readings within a session share the session's conditions, so they are not independent;
+    an ordinary least-squares fit over readings understates the slope's standard error and
+    flags non-linearity far more often than 5% when the phone is in fact linear. Session means
+    are the independent units: the slope CI uses Student t with df = n_sessions − 2.
+    """
+    sess = d.groupby("session_id").agg(
+        x=("phone_raw_db", "mean"), y=("slm_laeq_db", "mean"), env=("environment", "first")
+    )
+    x, y = sess["x"].to_numpy(dtype=float), sess["y"].to_numpy(dtype=float)
     rng_db = float(x.max() - x.min()) if len(x) else 0.0
-    out: dict[str, Any] = {"phone_range_db": round(rng_db, 1), "n": len(x)}
-    if len(x) < 4 or d["environment"].nunique() < 2 or rng_db < p.min_linearity_range_db:
+    out: dict[str, Any] = {
+        "unit": "session means",
+        "n_points": len(x),
+        "n_readings": len(d),
+        "phone_range_db": round(rng_db, 1),
+    }
+    if (
+        len(x) < p.min_linearity_points
+        or sess["env"].nunique() < 2
+        or rng_db < p.min_linearity_range_db
+    ):
         out["assessed"] = False
         out["reason"] = (
-            f"needs ≥ 2 environments and ≥ {p.min_linearity_range_db:g} dB of level range"
+            f"needs ≥ {p.min_linearity_points} sessions in ≥ 2 environments and "
+            f"≥ {p.min_linearity_range_db:g} dB of level range between session means"
         )
         return out
     fit = stats.linregress(x, y)
-    half = float(stats.t.ppf(0.975, len(x) - 2) * fit.stderr)
+    df = len(x) - 2
+    half = float(stats.t.ppf(0.975, df) * fit.stderr)
     out.update(
         assessed=True,
+        df=df,
         slope=round(float(fit.slope), 3),
         slope_ci95=[round(float(fit.slope) - half, 3), round(float(fit.slope) + half, 3)],
         intercept_db=round(float(fit.intercept), 2),
@@ -268,20 +302,20 @@ def compute(
     for key, g in use.groupby("model_key"):
         diff = g["diff"].to_numpy()
         n, k = len(diff), g["session_id"].nunique()
-        mean = float(diff.mean())
         sd = float(diff.std(ddof=1)) if n >= 2 else None
+        # Sessions are the independent units (shared place, sound field, phone position and
+        # meter check), so the estimate and its interval are built from session means.
         sess_means = g.groupby("session_id")["diff"].mean().to_numpy()
+        t_sess = _t_interval(sess_means)
+        mean = float(sess_means.mean())
         ci_boot = _ci_boot_sessions(g, rng, p.n_boot)
-        ci_ts = _ci_t(sess_means)
         ci_tr = _ci_t(diff)
         ci: list[float] | None
-        if ci_boot is not None:
-            ci, basis = ci_boot, "bootstrap over sessions"
-        elif ci_ts is not None:
-            ci, basis = ci_ts, "t over session means"
+        se: float | None
+        if t_sess is not None:
+            ci, se, basis = t_sess["ci95"], t_sess["se"], "t over session means (df = k − 1)"
         else:
-            ci, basis = ci_tr, "t over readings (assumes independence; optimistic)"
-        se = (ci[1] - ci[0]) / (2 * 1.96) if ci else None
+            ci, se, basis = None, None, "not estimable: needs ≥ 2 usable sessions"
         per_env = {
             env: {
                 "n": len(e),
@@ -293,6 +327,23 @@ def compute(
         }
         env_means = [float(e["diff"].mean()) for _, e in g.groupby("environment")]
         dev_means = g.groupby("device_id")["diff"].mean()
+        n_dev = len(dev_means)
+        unit_sd: float | None = None
+        single: float | None = None
+        if n_dev >= 2:
+            unit_sd = float(dev_means.std(ddof=1))
+            resid = g["diff"] - g["device_id"].map(dev_means)
+            within = math.sqrt(float((resid**2).sum()) / (n - n_dev)) if n > n_dev else float("nan")
+            if se is not None and math.isfinite(within):
+                single = math.sqrt(within**2 + unit_sd**2 + se**2)
+            single_basis = "√(within-device SD² + unit-to-unit SD² + SE²)"
+        else:
+            if sd is not None and se is not None:
+                single = math.hypot(sd, se)
+            single_basis = (
+                "√(SD² + SE²); unit-to-unit spread unknown (only 1 unit measured) and not "
+                "included — a different phone of this model may be further off"
+            )
         lin = _linearity(g, p)
 
         reasons: list[str] = []
@@ -307,7 +358,9 @@ def compute(
         if len(env_means) >= 2 and max(env_means) - min(env_means) > p.env_spread_flag_db:
             flags.append(f"offset varies by > {p.env_spread_flag_db:g} dB between environments")
         if lin.get("assessed") and not lin["single_offset_adequate"]:
-            flags.append("slope CI excludes 1: one constant offset does not fit all levels")
+            flags.append(
+                "slope CI (session means) excludes 1: one constant offset does not fit all levels"
+            )
         if abs(mean) > APP_OFFSET_CLAMP_DB:
             flags.append(f"|offset| > {APP_OFFSET_CLAMP_DB:g} dB: beyond what the app accepts")
 
@@ -323,19 +376,25 @@ def compute(
                 "n_sessions": k,
                 "n_devices": int(g["device_id"].nunique()),
                 "offset_db": round(mean, 2),
+                "offset_basis": "mean of session means",
+                "offset_pooled_readings_db": round(float(diff.mean()), 2),
                 "sd_db": None if sd is None else round(sd, 2),
+                "se_db": None if se is None else round(se, 3),
                 "ci95_db": ci,
                 "ci95_basis": basis,
-                "ci95_t_readings_db": ci_tr,
-                "ci95_t_sessions_db": ci_ts,
+                "ci95_t_sessions_db": ci,
                 "ci95_bootstrap_sessions_db": ci_boot,
-                # Error of one corrected 30-s reading: reading scatter plus offset uncertainty.
-                "single_reading_sd_db": (
-                    None if sd is None or se is None else round(math.hypot(sd, se), 2)
-                ),
-                "unit_to_unit_sd_db": (
-                    round(float(dev_means.std(ddof=1)), 2) if len(dev_means) >= 2 else None
-                ),
+                "ci95_bootstrap_note": "secondary: percentile bootstrap over sessions; "
+                "under-covers with few sessions",
+                "ci95_t_readings_db": ci_tr,
+                "ci95_t_readings_note": "assumes independent readings; optimistic",
+                # Error of one corrected 30-s reading from a phone of this model.
+                "single_reading_sd_db": None if single is None else round(single, 2),
+                "single_reading_sd_basis": single_basis,
+                "single_reading_sd_meaning": "± is 1 SD: about 68% of corrected readings fall "
+                "within it if errors are roughly Gaussian; it is not a 95% interval",
+                "unit_to_unit_sd_db": None if unit_sd is None else round(unit_sd, 2),
+                "unit_to_unit": "measured" if unit_sd is not None else "unknown (1 unit)",
                 "per_environment": per_env,
                 "linearity": lin,
             }

@@ -19,6 +19,7 @@ from maunam.field import campaign as cp
 from maunam.field._schema import SchemaError
 
 IST = ZoneInfo("Asia/Kolkata")
+FROZEN = "2027-01-01T00:00:00+00:00"  # synthetic "predictions frozen" time, before every visit
 REPO = Path(__file__).resolve().parents[2]
 ENV_LEVEL = {"quiet_indoor": 40.0, "moderate": 60.0, "loud_roadside": 75.0}
 
@@ -132,7 +133,8 @@ def test_known_offsets_are_recovered(tmp_path: Path) -> None:
         assert m["offset_db"] == pytest.approx(off, abs=0.4)
         lo, hi = m["ci95_db"]
         assert lo <= off <= hi
-        assert m["ci95_basis"] == "bootstrap over sessions"
+        assert m["ci95_basis"] == "t over session means (df = k − 1)"
+        assert m["ci95_bootstrap_sessions_db"] is not None  # secondary, still reported
         assert m["sd_db"] == pytest.approx(0.8, abs=0.3)
         assert m["status"] == "ok"
         assert m["linearity"]["single_offset_adequate"]
@@ -319,6 +321,7 @@ def _visit(
         "windscreen": "yes",
         "wind_ms": 1.0,
         "rain": "none",
+        "road_dry": "yes",
         "dominant_sources": "traffic",
         "operator": "TT",
         "valid": "yes",
@@ -353,6 +356,7 @@ def synthetic_campaign(
                     "pred_hi90_db": round(p + 3.3, 2),
                     "lat": 13.0,
                     "lon": 80.2,
+                    "retrieved_at": FROZEN,
                 }
             )
     return _write(tmp / "field_visits.csv", visits), _write(tmp / "predictions.csv", preds)
@@ -362,7 +366,7 @@ def test_evaluation_recovers_known_bias(tmp_path: Path) -> None:
     v, p = synthetic_campaign(tmp_path, bias=3.0)
     res = cp.evaluate(v, p, None, None)
     for period in ("day", "night"):
-        m = res["by_period"][period]
+        m = res["by_period"][period]["api"]
         assert m["n_sites"] == 30
         assert m["bias_db"] == pytest.approx(3.0, abs=0.7)
         lo, hi = m["ci95"]["bias"]
@@ -371,7 +375,7 @@ def test_evaluation_recovers_known_bias(tmp_path: Path) -> None:
         assert 0 <= m["coverage90"]["rate"] <= 1
     assert res["repeat_visit_sd_db"]["pooled"] == pytest.approx(1.5, abs=0.6)
     unbiased = cp.evaluate(*synthetic_campaign(tmp_path, bias=0.0, seed=3), None, None)
-    assert unbiased["by_period"]["day"]["coverage90"]["rate"] > 0.6
+    assert unbiased["by_period"]["day"]["api"]["coverage90"]["rate"] > 0.6
 
 
 def test_short_and_bad_visits_are_excluded(tmp_path: Path) -> None:
@@ -406,3 +410,407 @@ def test_report_parsing_builds_gaussian_interval() -> None:
     assert rows[0]["pred_lo90_db"] == pytest.approx(66.7, abs=0.05)
     assert rows[0]["pred_hi90_db"] == pytest.approx(73.3, abs=0.05)
     assert rows[1]["pred_db"] is None and rows[1]["pred_lo90_db"] is None
+
+
+# ----------------------------------------------------------------------------- calibration statistics
+
+
+def _clustered_readings(
+    rng: np.random.Generator, k: int, m: int, sigma_b: float, sigma_w: float, offset: float
+) -> pd.DataFrame:
+    """SLM − phone differences: offset + session effect + reading noise (synthetic)."""
+    u = rng.normal(0, sigma_b, k)
+    return pd.DataFrame(
+        {
+            "session_id": np.repeat([f"S{i}" for i in range(k)], m),
+            "diff": offset + np.repeat(u, m) + rng.normal(0, sigma_w, k * m),
+        }
+    )
+
+
+def test_t_over_session_means_covers_and_bootstrap_undercovers() -> None:
+    """Seeded simulation, 4 sessions × 6 readings, between- and within-session SD 1 dB.
+
+    The primary interval (t over session means, df = k − 1) should cover the true offset about
+    95% of the time. The percentile cluster bootstrap, kept as a secondary number, covers far
+    less with so few sessions (about 0.8 here) — which is why it is no longer primary."""
+    rng = np.random.default_rng(12345)
+    truth, reps = 5.0, 1000
+    hit_t = hit_boot = 0
+    for _ in range(reps):
+        d = _clustered_readings(rng, k=4, m=6, sigma_b=1.0, sigma_w=1.0, offset=truth)
+        t = cal._t_interval(d.groupby("session_id")["diff"].mean().to_numpy())
+        assert t is not None and t["df"] == 3
+        hit_t += t["ci95"][0] <= truth <= t["ci95"][1]
+        b = cal._ci_boot_sessions(d, rng, 500)
+        assert b is not None
+        hit_boot += b[0] <= truth <= b[1]
+    cov_t, cov_boot = hit_t / reps, hit_boot / reps
+    assert 0.93 <= cov_t <= 0.97
+    assert cov_boot < 0.90
+    assert cov_boot < cov_t - 0.05
+
+
+def test_offset_se_and_interval_come_from_session_means(tmp_path: Path) -> None:
+    r, s, d = synthetic_study(tmp_path, {"A10": 4.0})
+    m = cal.build_table(r, s, d)["models"][0]
+    rd = pd.read_csv(r)
+    diff = rd["slm_laeq_db"] - rd["phone_laeq_db"]
+    means = diff.groupby(rd["session_id"]).mean().to_numpy()
+    se = means.std(ddof=1) / np.sqrt(len(means))
+    half = stats_t_975(len(means) - 1) * se
+    assert m["offset_db"] == pytest.approx(means.mean(), abs=0.01)
+    assert m["se_db"] == pytest.approx(se, abs=0.001)
+    assert m["ci95_db"] == pytest.approx([means.mean() - half, means.mean() + half], abs=0.01)
+    # one unit of the model: unit-to-unit spread unknown, and said so
+    assert m["unit_to_unit_sd_db"] is None and m["unit_to_unit"] == "unknown (1 unit)"
+    assert "unknown" in m["single_reading_sd_basis"]
+    assert "1 SD" in m["single_reading_sd_meaning"]
+
+
+def stats_t_975(df: int) -> float:
+    from scipy import stats
+
+    return float(stats.t.ppf(0.975, df))
+
+
+def test_two_units_add_unit_to_unit_spread(tmp_path: Path) -> None:
+    r, s, d = synthetic_study(tmp_path, {"A10": 4.0, "A10-second-unit": 6.0})
+    dev = pd.read_csv(d, dtype=str, keep_default_na=False)
+    dev["model"] = "A10"  # two physical phones of the same model, 2 dB apart (synthetic)
+    dev.to_csv(d, index=False)
+    m = cal.build_table(r, s, d)["models"][0]
+    assert m["n_devices"] == 2 and m["unit_to_unit"] == "measured"
+    assert m["unit_to_unit_sd_db"] == pytest.approx(np.sqrt(2.0), abs=0.5)
+    assert m["single_reading_sd_db"] >= m["unit_to_unit_sd_db"]
+    assert "unit-to-unit" in m["single_reading_sd_basis"]
+
+
+def test_single_session_has_no_primary_interval(tmp_path: Path) -> None:
+    r, s, d = synthetic_study(tmp_path, {"A10": 3.0}, sessions_per_env=1)
+    rd = pd.read_csv(r)
+    rd[rd["session_id"] == "S01"].to_csv(r, index=False)
+    m = cal.build_table(r, s, d)["models"][0]
+    assert m["ci95_db"] is None and m["se_db"] is None
+    assert m["single_reading_sd_db"] is None
+    assert m["status"] == "provisional"
+
+
+def test_linearity_false_alarm_rate_is_nominal() -> None:
+    """Seeded simulation of a perfectly linear phone (slope 1) with session effects.
+
+    Regressing session means (df = n − 2) flags non-linearity about 5% of the time; the old
+    OLS over clustered readings flagged it far more often."""
+    rng = np.random.default_rng(777)
+    p = cal.Params()
+    reps, alarms, alarms_readings = 1000, 0, 0
+    envs = list(ENV_LEVEL.items()) * 2  # 6 sessions, 2 per environment
+    for _ in range(reps):
+        rows = []
+        for k, (env, base) in enumerate(envs):
+            u = rng.normal(0, 1.0)
+            slm = base + rng.normal(0, 3, 6)
+            phone = slm - 4.0 - u + rng.normal(0, 1.0, 6)
+            rows += [
+                {"session_id": f"S{k}", "environment": env, "slm_laeq_db": a, "phone_raw_db": b}
+                for a, b in zip(slm, phone, strict=True)
+            ]
+        d = pd.DataFrame(rows)
+        lin = cal._linearity(d, p)
+        assert lin["assessed"] and lin["df"] == 4 and lin["unit"] == "session means"
+        alarms += not lin["single_offset_adequate"]
+        old = stats_linregress(d["phone_raw_db"], d["slm_laeq_db"])
+        alarms_readings += not (old[0] <= 1.0 <= old[1])
+    assert 0.025 <= alarms / reps <= 0.08
+    assert alarms_readings / reps > 0.12  # the clustered-OLS check it replaces
+
+
+def stats_linregress(x: pd.Series, y: pd.Series) -> tuple[float, float]:
+    from scipy import stats
+
+    fit = stats.linregress(x, y)
+    half = float(stats.t.ppf(0.975, len(x) - 2) * fit.stderr)
+    return float(fit.slope) - half, float(fit.slope) + half
+
+
+# ----------------------------------------------------------------------------- evaluation (fixes)
+
+
+def test_zero_valid_visits_returns_empty_results(tmp_path: Path) -> None:
+    v, p = synthetic_campaign(tmp_path, bias=0.0, n_sites=3)
+    pd.read_csv(v).assign(rain="rain").to_csv(v, index=False)
+    res = cp.evaluate(v, p, None, None)
+    assert res["n_visits_used"] == 0
+    assert res["by_period"] == {} and res["by_stratum"] == {} and res["site_periods"] == []
+    assert any("no valid visits" in w for w in res["warnings"])
+    assert list(cp.site_period_levels(pd.DataFrame()).columns) == list(cp.SITE_PERIOD_COLUMNS)
+
+
+def test_predictions_must_be_frozen_before_the_first_visit(tmp_path: Path) -> None:
+    v, p = synthetic_campaign(tmp_path, bias=0.0, n_sites=3)
+    late = pd.read_csv(p)
+    late.loc[0, "retrieved_at"] = "2027-01-10T12:00:00+05:30"  # after the first visit
+    late.to_csv(p, index=False)
+    with pytest.raises(SchemaError, match="frozen before fieldwork"):
+        cp.evaluate(v, p, None, None)
+    pd.read_csv(p).drop(columns=["retrieved_at"]).to_csv(p, index=False)
+    with pytest.raises(SchemaError, match="retrieved_at"):
+        cp.evaluate(v, p, None, None)
+
+
+def test_period_uses_indian_local_time_whatever_the_offset(tmp_path: Path) -> None:
+    v, p = synthetic_campaign(tmp_path, bias=0.0, n_sites=2)
+    df = pd.read_csv(v)
+    # 17:00 UTC = 22:30 IST: a night visit, even though the UTC clock says afternoon
+    start = datetime(2027, 1, 12, 17, 0, tzinfo=ZoneInfo("UTC"))
+    extra = _visit("X1", "CHE-01", start, 20, 60.0, period="night")
+    pd.concat([df, pd.DataFrame([extra])]).to_csv(v, index=False)
+    res = cp.evaluate(v, p, None, None)
+    assert res["n_visits_used"] == len(df) + 1
+    bad = _visit("X2", "CHE-01", start, 20, 60.0, period="day")
+    pd.concat([df, pd.DataFrame([bad])]).to_csv(v, index=False)
+    with pytest.raises(SchemaError, match="IST"):
+        cp.evaluate(v, p, None, None)
+
+
+def test_wet_road_excluded_and_unmeasured_wind_counted(tmp_path: Path) -> None:
+    v, p = synthetic_campaign(tmp_path, bias=0.0, n_sites=4)
+    df = pd.read_csv(v)
+    df.loc[0, "road_dry"] = "no"
+    df.loc[1, "wind_ms"] = np.nan
+    df.to_csv(v, index=False)
+    res = cp.evaluate(v, p, None, None)
+    assert res["excluded_visits"] == {"wet road surface": 1}
+    assert res["n_visits_used_wind_not_measured"] == 1
+
+
+def _plan_for(sites: list[str], basis: str, zone: str = "residential") -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "site_id": sites,
+            "stratum": "no_data|" + zone,
+            "zone": zone,
+            "zone_basis": basis,
+            "lat": 13.0,
+            "lon": 80.2,
+        }
+    )
+
+
+def test_exceedance_skips_assumed_zones_unless_observed(tmp_path: Path) -> None:
+    v, p = synthetic_campaign(tmp_path, bias=0.0, n_sites=6)
+    sites = [f"CHE-{k:02d}" for k in range(1, 7)]
+    plan = tmp_path / "plan.csv"
+    _plan_for(sites, "assumed").to_csv(plan, index=False)
+    res = cp.evaluate(v, p, plan, None)
+    ex = res["by_period"]["day"]["api"]["exceedance_agreement"]
+    assert ex["n"] == 0 and ex["n_excluded_assumed_zone"] == 6
+    assert "both_exceed" not in ex
+    fs = pd.DataFrame(
+        {
+            "site_id": sites[:2],
+            "lat": 13.0,
+            "lon": 80.2,
+            "gps_accuracy_m": 5,
+            "location_desc": "synthetic",
+            "reflect_m": 2,
+            "road_dist_observed_m": 30,
+            "zone_observed": "commercial",
+            "permission": "not_needed",
+            "photo_refs": "",
+            "notes": "",
+        }
+    )
+    fs_path = tmp_path / "field_sites.csv"
+    fs.to_csv(fs_path, index=False)
+    res = cp.evaluate(v, p, plan, fs_path)
+    ex = res["by_period"]["day"]["api"]["exceedance_agreement"]
+    assert ex["n"] == 2 and ex["n_excluded_assumed_zone"] == 4
+    assert sum(ex[k] for k in ("both_exceed", "model_only", "measured_only", "neither")) == 2
+    assert "indicative" in ex["caveat"] and "16 h" not in json.dumps(res)
+
+
+def _offline_rows(sites: pd.DataFrame) -> pd.DataFrame:
+    """Synthetic predictor: mean 60/50 dB, latent SD 2 / 5 dB, nugget variance 4 dB²."""
+
+    def make(level: float, latent: float):  # type: ignore[no-untyped-def]
+        def fn(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+            lat = np.full(len(x), latent)
+            return np.full(len(x), level), lat, np.sqrt(lat**2 + 4.0)
+
+        return fn
+
+    grid = cp.MetricGrid(CITIES["chennai"].utm_epsg)
+    return cp.offline_prediction_rows(
+        sites,
+        grid,
+        {"day": make(60.0, 2.0), "night": make(50.0, 5.0)},
+        4.5,
+        {"day": {"kernel": "synthetic"}, "night": {"kernel": "synthetic"}},
+        {"snapshot_sha256": "0" * 64, "git_sha": "abc", "retrieved_at": FROZEN},
+    )
+
+
+def test_offline_rows_flag_masking_and_load_as_predictions(tmp_path: Path) -> None:
+    sites = pd.DataFrame(
+        {"site_id": ["CHE-01", "CHE-02"], "lat": [13.05, 13.06], "lon": [80.24, 80.25]}
+    )
+    rows = _offline_rows(sites)
+    assert len(rows) == 4
+    day = rows[rows["period"] == "day"].iloc[0]
+    night = rows[rows["period"] == "night"].iloc[0]
+    assert day["pred_sd_db"] == pytest.approx(np.sqrt(8.0), abs=0.01)
+    assert day["latent_sd_db"] == 2.0 and day["masked"] == "no"
+    assert (
+        night["pred_sd_db"] == pytest.approx(np.sqrt(29.0), abs=0.01) and night["masked"] == "yes"
+    )
+    assert night["pred_db"] == 50.0  # unmasked: the level is kept even where the app hides it
+    assert day["pred_hi90_db"] - day["pred_lo90_db"] == pytest.approx(
+        2 * cp.Z90 * np.sqrt(8.0), abs=0.02
+    )
+    assert {"snapshot_sha256", "git_sha", "retrieved_at", "kernel", "mask_sd_db"} <= set(rows)
+    assert cp.masked_summary(rows) == {"day": "0 of 2", "night": "2 of 2"}
+    path = tmp_path / "predictions_offline.csv"
+    rows.to_csv(path, index=False)
+    loaded = load_predictions(path)
+    assert set(loaded["masked"]) == {"yes", "no"}
+
+
+def load_predictions(path: Path) -> pd.DataFrame:
+    from maunam.field._schema import load
+
+    return load(path, cp.PREDICTION_COLUMNS)
+
+
+def test_evaluate_scores_masked_api_and_unmasked_offline(tmp_path: Path) -> None:
+    v, p = synthetic_campaign(tmp_path, bias=0.0, n_sites=6)
+    api = pd.read_csv(p)
+    api.loc[api["period"] == "night", ["pred_db", "pred_lo90_db", "pred_hi90_db"]] = np.nan
+    api.to_csv(p, index=False)  # the app masked every night value
+    sites = pd.DataFrame(
+        {"site_id": [f"CHE-{k:02d}" for k in range(1, 7)], "lat": 13.0, "lon": 80.2}
+    )
+    off = tmp_path / "predictions_offline.csv"
+    _offline_rows(sites).to_csv(off, index=False)
+    res = cp.evaluate(v, p, None, None, predictions_offline_path=off)
+    night = res["by_period"]["night"]
+    assert night["api"]["n_with_prediction"] == 0 and night["api"]["share_masked"] == 1.0
+    assert night["offline_unmasked"]["n_with_prediction"] == 6
+    assert night["offline_unmasked"]["n_app_would_mask"] == 6
+    cov = night["offline_unmasked"]["coverage90"]
+    assert cov["n"] == 6 and "predictive SD" in cov["interval"]
+    assert res["by_stratum"]["all"]["day"]["offline_unmasked"]["n_sites"] == 6
+    sp = res["site_periods"][0]
+    assert {"api_pred_db", "offline_pred_db", "offline_app_would_mask"} <= set(sp)
+    assert "offline_unmasked" in res["prediction_sets"]
+
+
+def test_field_sites_override_plan_coordinates(tmp_path: Path) -> None:
+    plan = tmp_path / "site_plan.csv"
+    pd.DataFrame(
+        {
+            "site_id": ["CHE-01", "CHE-02"],
+            "role": "cpcb",
+            "lat": [13.07, 13.08],
+            "lon": [80.26, 80.27],
+        }
+    ).to_csv(plan, index=False)
+    fs = tmp_path / "field_sites.csv"
+    pd.DataFrame({"site_id": ["CHE-01"], "lat": [13.0712], "lon": [80.2611]}).to_csv(
+        fs, index=False
+    )
+    sites = cp.load_sites(plan, fs)
+    one = sites.set_index("site_id")
+    assert (one.loc["CHE-01", "lat"], one.loc["CHE-01", "lon"]) == (13.0712, 80.2611)
+    assert one.loc["CHE-01", "coord_source"] == "field_sites (recorded GPS)"
+    assert one.loc["CHE-02", "coord_source"] == "site_plan"
+    assert (
+        cp.load_sites(plan, tmp_path / "absent.csv")["coord_source"].tolist() == ["site_plan"] * 2
+    )
+    pd.DataFrame({"site_id": ["CHE-99"], "lat": [13.0], "lon": [80.2]}).to_csv(fs, index=False)
+    with pytest.raises(SchemaError, match="CHE-99"):
+        cp.load_sites(plan, fs)
+
+
+def test_git_sha_prefers_ci_variables(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MAUNAM_GIT_SHA", "deadbeef")
+    monkeypatch.setenv("GITHUB_SHA", "merge-commit")
+    assert cp.git_sha() == ("deadbeef", "MAUNAM_GIT_SHA")
+    monkeypatch.delenv("MAUNAM_GIT_SHA")
+    assert cp.git_sha() == ("merge-commit", "GITHUB_SHA")
+
+
+@pytest.mark.skipif(
+    not (REPO / "data/snapshots/osm_chennai_roads.geojson").exists(), reason="no snapshots"
+)
+def test_committed_plan_has_a_reserve_for_every_stratified_site() -> None:
+    plan = pd.read_csv(REPO / "data/field/site_plan.csv", dtype={"site_id": str})
+    primaries = set(plan.loc[plan["role"] == "primary", "site_id"])
+    assert primaries == set(plan.loc[plan["role"] == "reserve", "replaces"])
+    fallback = plan[plan["notes"].fillna("").str.startswith("Fallback reserve")]
+    assert set(fallback["replaces"]) == {"CHE-13", "CHE-14"}
+    assert (fallback["zone"] == "industrial").all()
+
+
+def test_data_dictionary_and_templates_match_the_specs() -> None:
+    from maunam.field import dictionary
+
+    assert dictionary.stale() == []
+
+
+# ----------------------------------------------------------------------------- GP (needs sklearn)
+
+
+def _sklearn_usable() -> bool:
+    """scikit-learn installed *and* loadable (some locked-down machines block its DLLs)."""
+    try:
+        from sklearn.gaussian_process import GaussianProcessRegressor
+
+        GaussianProcessRegressor().fit([[0.0], [1.0]], [0.0, 1.0])
+    except ImportError:
+        return False
+    return True
+
+
+needs_sklearn = pytest.mark.skipif(not _sklearn_usable(), reason="scikit-learn not usable here")
+
+
+@needs_sklearn
+def test_gp_predictor_separates_latent_and_predictive_sd() -> None:
+    from maunam.ml import interpolate
+
+    rng = np.random.default_rng(3)
+    x, y = rng.uniform(0, 5000, 60), rng.uniform(0, 5000, 60)
+    level = 60 + 5 * np.sin(x / 1500) + rng.normal(0, 2, 60)
+    surf = interpolate.fit(interpolate.Observations.crowd(x, y, level, np.full(60, 3.0)))
+    xs, ys = np.array([2500.0, 50_000.0]), np.array([2500.0, 50_000.0])
+    mean, latent, pred = cp.gp_predictor(surf)(xs, ys)
+    m_ref, sd_ref = surf.predict(xs, ys)
+    np.testing.assert_allclose(mean, m_ref)
+    np.testing.assert_allclose(pred, sd_ref)  # predictive SD is what the app reports
+    nugget = cp._white_noise_variance(surf.gp.kernel_)
+    assert nugget > 0
+    np.testing.assert_allclose(pred**2 - latent**2, nugget, rtol=1e-6)
+    assert pred[1] > pred[0]  # far from the data: wider
+
+
+@pytest.mark.skipif(
+    not (REPO / "data/snapshots/noisecapture_chennai.csv.gz").exists(), reason="no snapshots"
+)
+@needs_sklearn
+def test_predict_offline_on_the_committed_snapshot() -> None:
+    from maunam.ml import interpolate
+
+    sites = cp.load_sites(REPO / "data/field/site_plan.csv")
+    rows, info = cp.predict_offline(REPO / "data", CITIES["chennai"], sites)
+    assert len(rows) == 2 * len(sites)
+    manifest = json.loads((REPO / "data/snapshots/manifest.json").read_text(encoding="utf-8"))
+    assert info["snapshot_sha256"] == manifest["noisecapture"]["chennai"]["sha256"]
+    have = rows[rows["pred_db"].notna()]
+    assert len(have) and set(have["masked"]) <= {"yes", "no"}
+    clear = have[(have["pred_sd_db"] - interpolate.MASK_STD_DB).abs() > 0.01]  # 2-dp rounding
+    assert (clear["masked"] == "yes").tolist() == (
+        clear["pred_sd_db"] > interpolate.MASK_STD_DB
+    ).tolist()
+    assert (have["latent_sd_db"] <= have["pred_sd_db"] + 1e-9).all()
+    assert rows["retrieved_at"].notna().all() and rows["git_sha"].notna().all()

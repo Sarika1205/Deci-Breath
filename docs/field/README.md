@@ -60,25 +60,38 @@ Column definitions: [data-dictionary.md](data-dictionary.md). Printable sheet:
 
 ## 4. Do — M5b campaign
 
-1. **Before any visit**, freeze the model's predictions and commit them:
+1. **Before any visit**, freeze the model's predictions and commit them — full steps in
+   [field-campaign-protocol.md §1.3](field-campaign-protocol.md):
+   1. Scout the five "near CPCB monitor" sites (CHE-01 … CHE-05), find each actual monitor and
+      record its GPS position in `data/field/field_sites.csv` (copy the template first).
+   2. Export what the app shows:
 
-   ```
-   cd backend
-   python -m maunam.field.campaign predict --sites ../data/field/site_plan.csv \
-       --out ../data/field/predictions.csv
-   ```
+      ```
+      cd backend
+      python -m maunam.field.campaign predict --sites ../data/field/site_plan.csv \
+          --field-sites ../data/field/field_sites.csv --out ../data/field/predictions.csv
+      ```
+
+   3. Export the unmasked model: run the GitHub workflow "Field predictions (offline,
+      unmasked)" and save the `field-predictions` artifact's CSV as
+      `data/field/predictions_offline.csv` (or run `python -m maunam.field.campaign
+      predict-offline …` where scikit-learn is available).
+   4. Commit both CSVs, and write the "how many sites are masked" line in the protocol from the
+      export's summary.
 
    (The site plan `data/field/site_plan.csv` is already generated: Chennai, 36 sites, seed 1,
    plus reserves. Do not edit it; use a site's `…R` reserve if it is impossible.)
 2. Open `site_plan.csv` in a spreadsheet or load the lat/lon into a map app; plan routes so each
    site gets day and night visits on different days.
-3. Copy `templates/field_sites.csv` and `templates/field_visits.csv` to `data/field/` and fill
-   them in. Photos go in `data/field/photos/` named `<site_id>-<n>.jpg` (no faces, no plates).
+3. Fill in `data/field/field_sites.csv` (started in step 1) and a copy of
+   `templates/field_visits.csv` in `data/field/`. Photos go in `data/field/photos/` named `<site_id>-<n>.jpg` (no faces, no plates).
 4. Run the evaluation any time to check the sheets; final run when the campaign is done:
 
    ```
    python -m maunam.field.campaign evaluate --visits ../data/field/field_visits.csv \
-       --predictions ../data/field/predictions.csv --plan ../data/field/site_plan.csv \
+       --predictions ../data/field/predictions.csv \
+       --predictions-offline ../data/field/predictions_offline.csv \
+       --plan ../data/field/site_plan.csv \
        --sites ../data/field/field_sites.csv --out ../data/field/field_results.json
    ```
 
@@ -90,7 +103,8 @@ Column definitions: [data-dictionary.md](data-dictionary.md). Printable sheet:
 data/field/
   templates/                     blank sheets (header only) — copy, don't edit
   site_plan.csv                  generated plan (committed)
-  predictions.csv                frozen model output (you generate, commit before visits)
+  predictions.csv                frozen app output, masked (you generate, commit before visits)
+  predictions_offline.csv        frozen unmasked GP output (CI artifact, commit before visits)
   device_registry.csv            ┐
   calibration_sessions.csv       ├ M5a, you fill in
   calibration_readings.csv       ┘

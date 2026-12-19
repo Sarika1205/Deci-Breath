@@ -118,9 +118,10 @@ their own microphone/circuit noise; the per-environment offsets will show whethe
      a normal contribution; that is fine but unnecessary).
 5. Change phone, repeat step 4. Keep the phone order different in each session.
 6. **Calibration check after:** record `slm_check_after_db`.
-   If `|after − before| > 0.5 dB` the session is excluded automatically. 0.5 dB is the usual
-   acceptance tolerance in environmental-noise practice — verify against the standard or
-   guidance you will cite (e.g. ISO 1996-2) and your meter's manual.
+   If `|after − before| > 0.5 dB` the session is excluded automatically. **0.5 dB is this
+   project's choice**, not a value quoted from a standard. Before you cite any standard for it,
+   check the tolerance against that standard's text and your meter's manual (verify against
+   source).
 
 Time per session with 5 phones: about 5 min setup + 5 × 6 × ~1 min + 5 min checks ≈ **45 min**.
 Whole study: 6 sessions ≈ **4.5 h of measuring**, plus travel.
@@ -155,13 +156,16 @@ For each phone model (make + model; several units of the same model are pooled):
 
 | output | meaning |
 |---|---|
-| `offset_db` | mean of SLM − phone over all usable readings |
-| `sd_db` | standard deviation of the differences = scatter of one 30 s reading after correction |
-| `ci95_db`, `ci95_basis` | 95% confidence interval of the offset. Primary: **cluster bootstrap over sessions** (≥ 3 sessions); else t over session means (2 sessions); else t over readings (marked optimistic). All three are also given separately. |
-| `single_reading_sd_db` | √(sd² + SE²): expected error of one corrected reading, including the uncertainty of the offset itself. This is what the app should show as "±". |
-| `unit_to_unit_sd_db` | SD of per-device mean offsets when ≥ 2 units of the model were measured |
+| `offset_db` | mean of the **session means** of SLM − phone (sessions are the independent units); `offset_pooled_readings_db` is the plain mean over readings, for reference |
+| `sd_db` | standard deviation of the differences over readings = scatter of one 30 s reading after correction |
+| `se_db` | standard error of `offset_db` = SD of the k session means ÷ √k |
+| `ci95_db`, `ci95_basis` | **Primary** 95% interval: Student t over the session means, `offset_db ± t(0.975, k − 1) × se_db`. Needs ≥ 2 usable sessions; with 1 session it is empty ("not estimable"). |
+| `ci95_bootstrap_sessions_db` | **Secondary**, labelled as such: percentile cluster bootstrap over sessions (≥ 3 sessions). With 3–6 sessions it is too narrow — in the seeded simulation in `test_t_over_session_means_covers_and_bootstrap_undercovers` (4 sessions) it covers the true offset about 80% of the time against about 95% for the t-interval. Do not quote it as the CI. |
+| `ci95_t_readings_db` | t over individual readings; treats correlated readings as independent, so it is optimistic. For reference only. |
+| `single_reading_sd_db` | expected error of one corrected 30 s reading from a phone of this model: √(within-device SD² + unit-to-unit SD² + SE²) when ≥ 2 units were measured; √(sd² + SE²) when only 1 unit was, and then `single_reading_sd_basis` says the unit-to-unit spread is **unknown and not included**. The "±" the app shows is this number and means **1 SD (about 68% of readings within it if errors are roughly Gaussian), not a 95% interval**. |
+| `unit_to_unit_sd_db`, `unit_to_unit` | SD of per-device mean offsets when ≥ 2 units of the model were measured; otherwise empty and `unit_to_unit = "unknown (1 unit)"` |
 | `per_environment` | offset, SD, n, mean SLM level per environment |
-| `linearity` | regression SLM = a + b·phone with 95% CI on the slope b; `single_offset_adequate` is true when the CI contains 1. Needs ≥ 2 environments and ≥ 10 dB of level range. |
+| `linearity` | regression of **session-mean** SLM level on **session-mean** phone level (one point per session), 95% CI on the slope with t at df = n_sessions − 2; `single_offset_adequate` is true when the CI contains 1. Needs ≥ 4 sessions in ≥ 2 environments and ≥ 10 dB of range between session means. |
 | `status` | `ok`, or `provisional` with reasons: fewer than 18 usable readings, fewer than 3 sessions, or an environment missing |
 | `flags` | offset differs by > 2 dB between environments; slope CI excludes 1; \|offset\| > 20 dB (beyond what the app accepts) |
 
@@ -169,12 +173,17 @@ Also written: the SHA-256 of each input file, the parameters, every session's dr
 exclusion reason, counts of excluded readings by reason, and a `table_version`
 (`cal-YYYYMMDD-<hash of inputs>`).
 
-Why sessions are the bootstrap unit: readings within one session share the same place, sound
-field, phone position and meter check, so they are not independent. Resampling whole sessions
-keeps that dependence and gives an honest interval; a t-interval over readings would be too
-narrow.
+Why sessions are the unit: readings within one session share the same place, sound field,
+phone position and meter check, so they are not independent. The offset's interval and the
+linearity check therefore use one number per session. A t-interval with k − 1 degrees of freedom
+over the k session means has close to nominal 95% coverage even with 3–6 sessions (about 0.96
+in the seeded simulation in `backend/tests/test_field.py`); a t-interval over readings, and the
+percentile bootstrap over so few sessions, are both too narrow. The same applies to the slope:
+in the seeded simulation of a perfectly linear phone, ordinary least squares over the clustered
+readings flagged non-linearity in about 35% of runs, the session-mean regression in about 5%.
+These simulation figures describe the method on synthetic data, not any phone.
 
-Caveat on the slope: the phone reading also has noise, which pulls a least-squares slope
+Caveat on the slope: the phone session mean also has noise, which pulls a least-squares slope
 slightly towards 0 (regression dilution). With a ~35 dB level range and ~1–2 dB scatter the
 effect is small, but a slope only just outside its CI should be read with that in mind.
 
@@ -187,9 +196,11 @@ and within-session spread σ_w. With *k* sessions and *m* readings per session p
 SE(offset) ≈ √( σ_b² / k + σ_w² / (k·m) )
 ```
 
-We want the 95% CI half-width to be about 1 dB or better, i.e. SE ≲ 0.5 dB. The spreads are
-unknown until you measure; as an **illustration only** (not data): if σ_b = σ_w = 1 dB, then
-k = 6, m = 6 gives SE ≈ √(1/6 + 1/36) ≈ 0.44 dB. Note that adding readings within a session
+The 95% half-width is t(0.975, k − 1) × SE: the t quantile is 4.30 for k = 3 sessions, 2.78
+for k = 5 and 2.57 for k = 6, so few sessions cost twice — a larger SE *and* a larger multiplier.
+The spreads are unknown until you measure; as an **illustration only** (not data): if
+σ_b = σ_w = 1 dB, then k = 6, m = 6 gives SE ≈ √(1/6 + 1/36) ≈ 0.44 dB and a half-width of about
+2.57 × 0.44 ≈ 1.1 dB; with k = 3 the same spreads give about 4.30 × 0.62 ≈ 2.7 dB. Note that adding readings within a session
 (larger *m*) barely helps once σ_b dominates — **more sessions help more than more readings**.
 That is why the design is 6 sessions × 6 readings, and why the script refuses to call a model
 `ok` with fewer than 3 sessions or 18 readings. After the first two sessions, run the script:
@@ -200,4 +211,6 @@ if the session-to-session spread is larger than expected, add sessions rather th
 - Commit the filled sheets under `data/field/` and the generated
   `data/field/calibration_table.json`.
 - The app integration is designed in `docs/field/calibration-in-app.md` (M6).
-- Report per model: offset ± CI, single-reading SD, status, flags. Report exclusions honestly.
+- Report per model: offset with its t-interval (state k and df), single-reading SD (state that
+  ± is 1 SD and whether unit-to-unit spread was measured), status, flags. Report exclusions
+  honestly.

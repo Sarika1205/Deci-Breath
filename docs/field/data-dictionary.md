@@ -1,8 +1,9 @@
 # Field data dictionary
 
-Generated from the column specs in `backend/maunam/field/calibration.py` and `campaign.py`, so
-the code and this page cannot disagree. Blank templates (header only) are in
-`data/field/templates/`. Copy a template to `data/field/<name>.csv` and fill it in.
+Generated from the column specs in `backend/maunam/field/calibration.py` and `campaign.py` by
+`python -m maunam.field.dictionary --write`, so the code and this page cannot disagree (a test
+checks it). Blank templates (header only) are in `data/field/templates/`. Copy a template to
+`data/field/<name>.csv` and fill it in.
 
 General rules:
 
@@ -82,7 +83,7 @@ One row per 30 s app recording with the SLM LAeq over the same window. Key: sess
 
 ## `field_sites.csv`
 
-One row per campaign site as actually established (where the SLM stood).
+One row per campaign site as actually established (where the SLM stood). Rows for sites near CPCB monitors are filled in on a scouting visit *before* predictions are frozen, so the predictions use the monitor's true position.
 
 | column | required | type | unit | allowed / range | meaning |
 |---|---|---|---|---|---|
@@ -93,7 +94,7 @@ One row per campaign site as actually established (where the SLM stood).
 | `location_desc` | yes | str |  |  | e.g. 'footpath outside bus stop, east side' |
 | `reflect_m` | yes | float | m | 0 – 100 | Distance to nearest wall/vehicle |
 | `road_dist_observed_m` | no | float | m | 0 – 2000 |  |
-| `zone_observed` | no | enum |  | silence / residential / commercial / industrial | Your judgement on site; the analysis uses the plan's zone |
+| `zone_observed` | no | enum |  | silence / residential / commercial / industrial | Your judgement on site. Used for the exceedance comparison where given; otherwise the plan's zone is used unless it was only assumed |
 | `permission` | yes | enum |  | not_needed / obtained / refused |  |
 | `photo_refs` | no | str |  |  | File names; no identifiable faces |
 | `notes` | no | str |  |  |  |
@@ -104,7 +105,7 @@ One row per SLM measurement visit (≥ 15 min, entirely in one legal period).
 
 | column | required | type | unit | allowed / range | meaning |
 |---|---|---|---|---|---|
-| `visit_id` | yes | str |  |  | e.g. CHN-04-D1 (site, D/N, visit number) |
+| `visit_id` | yes | str |  |  | e.g. CHE-04-D1 (site, D/N, visit number) |
 | `site_id` | yes | str |  |  |  |
 | `start_local` | yes | datetime |  | ISO 8601 with offset, e.g. 2027-01-09T07:30:00+05:30 | SLM start, local time with offset |
 | `end_local` | yes | datetime |  | ISO 8601 with offset, e.g. 2027-01-09T07:30:00+05:30 | SLM stop |
@@ -121,24 +122,28 @@ One row per SLM measurement visit (≥ 15 min, entirely in one legal period).
 | `cal_after_db` | yes | float | dB | 80 – 130 |  |
 | `height_m` | yes | float | m | 0.5 – 3.0 | Microphone height, target 1.2–1.5 |
 | `windscreen` | yes | enum |  | yes / no |  |
-| `wind_ms` | no | float | m/s | 0 – 40 |  |
+| `wind_ms` | no | float | m/s | 0 – 40 | Leave empty if not measured; the results count such visits |
 | `rain` | yes | enum |  | none / drizzle / rain |  |
+| `road_dry` | yes | enum |  | yes / no | Road surface dry (wet roads add tyre noise); no = excluded |
 | `dominant_sources` | no | str |  |  | Semicolon list: traffic; horns; construction; people; music; aircraft; rail; religious; industry; generator; animals; other |
 | `operator` | yes | str |  |  | Initials |
 | `valid` | yes | enum |  | yes / no | no = interrupted, meter moved, etc. |
 | `notes` | no | str |  |  |  |
 
-## `predictions.csv`
+## `predictions.csv` / `predictions_offline.csv`
 
-Written by `campaign predict` — do not type by hand. Extra columns (limit_db, confidence, retrieved_at, source) are kept for the record.
+Written by `campaign predict` (the app's masked values) and `campaign predict-offline` (unmasked GP posterior) — do not type by hand. Extra columns (limit_db, confidence, coord_source, source, and for the offline export kernel, n_train, prior_mean_db, mask_sd_db, snapshot_file, snapshot_sha256, git_sha, sklearn_version) are kept for the record.
 
 | column | required | type | unit | allowed / range | meaning |
 |---|---|---|---|---|---|
 | `site_id` | yes | str |  |  |  |
 | `period` | yes | enum |  | day / night |  |
-| `pred_db` | no | float | dB(A) | 0 – 150 |  |
-| `pred_sd_db` | no | float | dB | 0 – 50 |  |
+| `pred_db` | no | float | dB(A) | 0 – 150 | Model level. API export: empty where the app masks it; offline: unmasked GP mean |
+| `pred_sd_db` | no | float | dB | 0 – 50 | Predictive SD: GP latent SD plus the fitted white-noise (nugget) term — the app's 'uncertainty'. Coverage is scored with this |
 | `pred_lo90_db` | no | float | dB(A) | 0 – 150 |  |
 | `pred_hi90_db` | no | float | dB(A) | 0 – 150 |  |
 | `lat` | no | float |  | -90 – 90 |  |
 | `lon` | no | float |  | -180 – 180 |  |
+| `retrieved_at` | yes | datetime |  | ISO 8601 with offset, e.g. 2027-01-09T07:30:00+05:30 | When the prediction was frozen; must be earlier than the first visit |
+| `latent_sd_db` | no | float | dB | 0 – 50 | Offline export only: SD of the smooth GP surface, without the nugget |
+| `masked` | no | enum |  | yes / no | Offline export only: yes where the app would mask (predictive SD > 4.5 dB) |

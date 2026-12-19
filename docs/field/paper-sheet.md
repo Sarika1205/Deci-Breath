@@ -7,7 +7,7 @@ Initials only. No faces in photos.
 **Calibrator** model ____________ level ____ dB  **Windscreen** ☐ on
 
 **SLM check before** ______ dB at __:__ **after** ______ dB at __:__  (|after − before| ≤ 0.5)
-**Weather** rain ☐none ☐drizzle ☐rain  wind ____ m/s  temp ____ °C
+**Weather** rain ☐none ☐drizzle ☐rain  road surface ☐dry ☐wet  wind ____ m/s (☐ not measured — leave blank, don't guess)  temp ____ °C
 
 ---
 
@@ -41,13 +41,19 @@ Phone offset in app = **0** ☐ checked. Height 1.2–1.5 m ☐  Phone mic 10–
 |---|---|---|---|
 | Site ID (from plan; reserve = …R) | | | |
 | Visit ID (site-D/N-n) | | | |
+| **Date** (yyyy-mm-dd) | | | |
 | GPS lat / lon | | | |
 | GPS accuracy (m) | | | |
+| Location description (e.g. footpath outside bus stop, east side) | | | |
+| Zone observed (silence / residential / commercial / industrial) | | | |
+| Distance to nearest major road, observed (m) | | | |
 | Start / end (hh:mm) — one period only (day 06–22, night 22–06) | | | |
 | LAeq at 10 min | | | |
 | **LAeq final** (≥ 15 min; run 30 min if differs from 10-min by > 1 dB) | | | |
 | LAFmax / LA10 / LA90 | | | |
 | Mic height (m) / distance to reflecting surface (m) | | | |
+| Rain (none / drizzle / rain) · road dry y/n · wind m/s or "not measured" | | | |
+| SLM check before / after (dB) | | | |
 | Dominant sources (traffic; horns; construction; people; music; aircraft; rail; religious; industry; generator; animals; other) | | | |
 | Permission (not needed / obtained / refused) | | | |
 | Photo file names | | | |
