@@ -105,13 +105,23 @@ def features() -> dict[str, list[dict[str, Any]]]:
     }
 
 
+def _entry(name: str) -> zipfile.ZipInfo:
+    # Fixed timestamp: writestr(name, ...) stamps the current time, so two builds a second apart
+    # would hash differently (seen as a flaky determinism test in CI).
+    info = zipfile.ZipInfo(name, date_time=(2025, 7, 14, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    return info
+
+
 def make_zip(path: Path) -> Path:
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as z:
         for key, feats in features().items():
             doc = {"type": "FeatureCollection", "features": feats}
-            z.writestr(f"India_{key}.points.geojson", json.dumps(doc))
-            z.writestr(f"India_{key}.tracks.geojson", '{"type":"FeatureCollection","features":[]}')
-        z.writestr("README.html", "<html>synthetic</html>")
+            z.writestr(_entry(f"India_{key}.points.geojson"), json.dumps(doc))
+            z.writestr(
+                _entry(f"India_{key}.tracks.geojson"), '{"type":"FeatureCollection","features":[]}'
+            )
+        z.writestr(_entry("README.html"), "<html>synthetic</html>")
     return path
 
 
