@@ -1,6 +1,6 @@
 # Project state
 
-Last updated: 2026-12-20. Working branch: `m1-reconcile`.
+Last updated: 2026-12-20. Integration branch: `v2` (draft PR #15), stacked on `m1-reconcile` (PR #11).
 
 This file records what is done, what is next and what is risky. Numbers quoted here must come from
 `data/validation/results.json`, `data/snapshots/manifest.json` or a CI log linked below.
@@ -10,11 +10,11 @@ This file records what is done, what is next and what is risky. Numbers quoted h
 | # | Milestone | Status |
 |---|---|---|
 | M1 | Number reconciliation, green CI, scripted README tables, ≥ 15 e2e journeys | done, awaiting review (PR #11) |
-| M2 | Selection-bias analysis and bias-aware headline estimates | in progress (own branch) |
-| M3 | Stronger baselines, spatial-block CV, uncertainty calibration | in progress (own branch) |
-| M4 | Live deployment hardening, scheduled ingestion, city onboarding | not started |
-| M5 | Phone calibration study and ground-truth field campaign (needs field data) | protocols in progress; data collection needs you |
-| M6 | UX, i18n, accessibility, privacy/DPDP review, abuse protection | not started |
+| M2 | Selection-bias analysis and bias-aware headline estimates | done, awaiting review (PR #14; merged into `v2`) |
+| M3 | Stronger baselines, spatial-block CV, uncertainty calibration | done, awaiting review (PR #12; merged into `v2`) |
+| M4 | Live deployment hardening, scheduled ingestion, city onboarding | in progress as part of v2 (India-wide registry, ops workstream) |
+| M5 | Phone calibration study and ground-truth field campaign (needs field data) | protocols and tooling done (PR #13; merged into `v2`); data collection needs you |
+| M6 | UX, i18n, accessibility, privacy/DPDP review, abuse protection | in progress as part of v2 (frontend and docs workstreams) |
 | M7 | Real stakeholder pilot, open dataset with DOI, methods write-up | not started |
 
 ## Audit baseline (before M1, 2026-12-19)
@@ -64,6 +64,33 @@ What changed:
 
 Not done in M1 (by design): any change to the model or headline method (M2/M3).
 
+## v2 ("Anila": air + noise for India) — in progress
+
+The owner asked (2026-12-20) for an all-India release that adds air quality under a new umbrella
+name. Working name **Anila** (अनिल, "air"); **Maunam** stays the noise layer. The name lives in one
+config file; an IP India trademark check is still needed before a formal launch. The repository
+and package are not renamed (Vercel and Render integrations depend on them).
+
+Base: `v2` = `m1-reconcile` + M2 + M3 + M5 (conflicts in `scripts/render_tables.py`, its tests and
+`docs/methodology.md` resolved by hand; render check, ruff, mypy and the locally runnable tests
+pass). Five workstreams, each on its own branch with a draft PR into `v2`:
+
+| WS | Branch | Scope |
+|---|---|---|
+| A | `v2-india-noise` | NoiseCapture India export (ODbL, dump of Jul 2025) → place registry with tiers (modelled / measured / sparse), committed artifacts, `/api/v1/places` |
+| B | `v2-air` | All-India modelled air quality (Open-Meteo / CAMS, ~45 km, keyless), optional CPCB measured layer (needs a data.gov.in key), Indian NAQI computed by us, `/api/v1/air/*` |
+| C | `v2-frontend` | Anila brand, air layer, India search, "is it healthy / too loud here?", low-bandwidth mode, hi / ta / kn (machine-assisted), list views, code splitting |
+| D | `v2-ops` | No sklearn on the request path, DB indexes, pool, caching headers, observability, pagination, k6 load test with real p95 |
+| E | `v2-docs` | README v2, data-collection strategy, ADRs, threat model, privacy / governance, brand assets, changelog |
+
+Decisions taken without the owner (reversible): static committed artifacts instead of a GitHub
+Pages data plane (no new accounts needed); air refreshed in-process from the keyless source;
+the live site's bootstrap behaviour is unchanged; nothing is merged to `main` or deployed.
+
+Owner actions that will be needed (none done): review PRs #11–#15 and the v2 workstream PRs;
+register a data.gov.in API key for official CPCB readings; upload the social preview image;
+promote to production.
+
 ## Risks
 
 1. Hotspot model does not beat the trivial "flag all" predictor at current base rates (M3).
@@ -73,3 +100,7 @@ Not done in M1 (by design): any change to the model or headline method (M2/M3).
 4. Evidence packs lack report ID, versions, integrity hash and legal citation (M6/§8E).
 5. Backend cannot be tested on the maintainer's machine; CI is the only test environment.
 6. Live demo: Bengaluru returns 503 and the API cold-starts in ~60 s on the free tier (M4).
+7. Air layer is modelled (~45 km), not measured; the CPCB measured layer needs a key and keeps no
+   history upstream. NAQI from modelled concentrations is indicative, not the CPCB bulletin.
+8. India-wide noise outside Chennai and Bengaluru is sparse, uncalibrated, daytime-heavy crowd data
+   with no zoning, so no legal-limit claims are made there.
