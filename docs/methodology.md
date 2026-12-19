@@ -121,6 +121,7 @@ first re-deriving the `results.json` headline counts and failing if they differ.
 lacks OSM roads and land use, so it is reweighted on POI density and the silence zone only.
 Assumptions (missing at random given the covariates), limitations and results:
 [selection-bias.md](selection-bias.md).
+
 ## 8b. Model evaluation (`python -m maunam.analysis.evaluation`)
 
 A separate, database-free evaluation (milestone M3) scores models on cells they did not see,
