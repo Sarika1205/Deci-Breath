@@ -1,0 +1,85 @@
+"""Runtime configuration. Every secret comes from the environment; nothing is hard-coded."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    env: Literal["dev", "test", "prod"] = "dev"
+    database_url: str = "postgresql+psycopg://maunam:maunam@localhost:5433/maunam"
+    redis_url: str | None = "redis://localhost:6380/0"
+
+    # Auth
+    jwt_secret: SecretStr = Field(default=SecretStr("dev-only-change-me-dev-only-change-me"))
+    jwt_issuer: str = "maunam"
+    access_token_minutes: int = 10
+    refresh_token_days: int = 30
+    email_token_hours: int = 24
+    reset_token_minutes: int = 30
+
+    # Web
+    public_web_url: str = "http://localhost:5173"
+    public_api_url: str = "http://localhost:8000"
+    cors_origins: list[str] = ["http://localhost:5173"]
+    cookie_secure: bool = True
+    cookie_domain: str | None = None
+    trusted_proxies: int = 0
+
+    # Google OAuth (optional — the button hides itself when unset)
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+
+    # Mail
+    smtp_host: str | None = None
+    smtp_port: int = 1025
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str = "Maunam <no-reply@maunam.local>"
+    smtp_starttls: bool = False
+
+    # External services (all public, all cached, all identified politely)
+    http_user_agent: str = "Maunam/0.1 (+https://github.com/Sarika1205/Urban-Noise-Pollution-Zone-Detection-using-Unsupervised-Learning)"
+    datagov_api_key: SecretStr | None = None
+    overpass_url: str = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
+    nominatim_url: str = "https://nominatim.openstreetmap.org"
+    routing_url: str = "https://routing.openstreetmap.de/routed-foot"
+
+    # Storage
+    data_dir: Path = Path("/data")
+    upload_max_bytes: int = 6 * 1024 * 1024
+
+    # Rate limits (requests / window seconds)
+    rate_auth: tuple[int, int] = (10, 60)
+    rate_write: tuple[int, int] = (30, 60)
+    rate_public_api: tuple[int, int] = (60, 60)
+    rate_anon: tuple[int, int] = (120, 60)
+
+    @property
+    def is_prod(self) -> bool:
+        return self.env == "prod"
+
+    @property
+    def raw_dir(self) -> Path:
+        return self.data_dir / "raw"
+
+    @property
+    def snapshot_dir(self) -> Path:
+        return self.data_dir / "snapshots"
+
+    @property
+    def upload_dir(self) -> Path:
+        return self.data_dir / "uploads"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    settings = Settings()
+    if settings.is_prod and "dev-only" in settings.jwt_secret.get_secret_value():
+        raise RuntimeError("JWT_SECRET must be set in production")
+    return settings
