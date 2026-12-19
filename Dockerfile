@@ -19,6 +19,14 @@ COPY backend/alembic.ini ./
 RUN pip install . && mkdir -p /data/uploads /data/raw
 COPY --from=web /web/dist ./web
 COPY data/snapshots /data/snapshots
+# v2 data read at runtime: data/air (air sampling points; maunam.air finds $DATA_DIR/air) and
+# data/india (India-wide noise artifacts; places finds <root>/data/india = /data/india here).
+# Copied only if present, so the image also builds from branches that predate them.
+RUN --mount=type=bind,source=data,target=/tmp/repo-data \
+    for d in air india; do \
+      if [ -d "/tmp/repo-data/$d" ]; then cp -r "/tmp/repo-data/$d" "/data/$d"; fi; \
+    done
+ENV MAUNAM_INDIA_DATA=/data/india
 RUN chown -R maunam /data
 USER maunam
 EXPOSE 8000

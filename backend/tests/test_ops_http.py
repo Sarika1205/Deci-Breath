@@ -331,3 +331,30 @@ def test_client_ip_from_the_right_of_forwarded_for() -> None:
     assert r.json() == {"ip": "198.51.100.7"}
     off = TestClient(ClientIpMiddleware(app, hops=0))
     assert off.get("/ip", headers={"X-Forwarded-For": "6.6.6.6"}).json() == {"ip": "testclient"}
+
+
+def test_rendered_cache_builds_once_and_stays_bounded() -> None:
+    from maunam.api.http_cache import RenderedCache, cached_json
+
+    cache = RenderedCache(max_bytes=200)
+    calls: list[int] = []
+
+    def build() -> dict[str, Any]:
+        calls.append(1)
+        return {"n": len(calls), "pad": "x" * 50}
+
+    first = cache.get_or_build(("a", 1), build)
+    assert cache.get_or_build(("a", 1), build) == first and len(calls) == 1
+    assert cache.get_or_build(("a", 2), build) != first  # a new run is a new key
+    for i in range(10):
+        cache.get_or_build(("b", i), build)
+    assert cache._size <= 200
+
+    resp = Response()
+    resp.headers["Cache-Control"] = "public, max-age=300"
+    resp.headers["X-RateLimit-Remaining"] = "7"
+    out = cached_json(resp, ("c", 1), lambda: {"ok": True})
+    assert out.body == b'{"ok":true}'
+    assert out.headers["x-ratelimit-remaining"] == "7"
+    assert out.headers["cache-control"] == "public, max-age=300"
+    assert out.headers["etag"].startswith('W/"')

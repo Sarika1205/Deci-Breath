@@ -5,13 +5,14 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select, text
+from sqlalchemy.orm import Session
 
-from maunam.api.http_cache import public_cache
+from maunam.api.http_cache import cached_json, public_cache
 from maunam.auth.deps import DB, ReadLimit
-from maunam.cities import CITIES, CPCB_CITIES
+from maunam.cities import CITIES, CPCB_CITIES, CityDef
 from maunam.legal import LIMITS, ZoneClass
 from maunam.ml.raster import BANDS
-from maunam.models import DataSource
+from maunam.models import DataSource, PipelineRun
 from maunam.services.runs import city_or_404, current_run, surface
 
 router = APIRouter(tags=["map"], dependencies=[ReadLimit])
@@ -22,6 +23,12 @@ def _cache(response: Response, seconds: int = 300) -> None:
     # Model outputs change only when a pipeline run completes; ETags (added by the HTTP cache
     # middleware) make revalidation after max-age cheap.
     public_cache(response, max_age=seconds, swr=3600)
+
+
+def _key(what: str, run: PipelineRun) -> tuple[str, str, int, str]:
+    """Map payloads are a pure function of the city's current run. started_at is in the key
+    because ids restart when a database is rebuilt (and between tests)."""
+    return (what, run.city_id, run.id, run.started_at.isoformat())
 
 
 def _fc(rows: list[Any]) -> dict[str, Any]:
@@ -82,10 +89,14 @@ def cities(db: DB, response: Response) -> list[dict[str, Any]]:
 
 
 @router.get("/cities/{city_id}/summary")
-def summary(city_id: str, db: DB, response: Response) -> dict[str, Any]:
+def summary(city_id: str, db: DB, response: Response) -> Response:
     city = city_or_404(city_id)
     run = current_run(db, city.id)
     _cache(response)
+    return cached_json(response, _key("summary", run), lambda: _summary(db, city, run))
+
+
+def _summary(db: Session, city: CityDef, run: PipelineRun) -> dict[str, Any]:
     row = (
         db.execute(
             text("""
@@ -124,18 +135,21 @@ def summary(city_id: str, db: DB, response: Response) -> dict[str, Any]:
 
 
 @router.get("/cities/{city_id}/surface/{band}")
-def surface_band(city_id: str, band: Band, db: DB, response: Response) -> dict[str, Any]:
+def surface_band(city_id: str, band: Band, db: DB, response: Response) -> Response:
     city = city_or_404(city_id)
     run = current_run(db, city.id)
-    r = surface(db, run.id, band)
-    if r is None:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND,
-            "Not enough measurements at this time of day to draw a surface.",
-        )
+
+    def build() -> dict[str, Any]:
+        r = surface(db, run.id, band)
+        if r is None:  # raised before anything is cached, so it is re-checked every time
+            raise HTTPException(
+                status.HTTP_404_NOT_FOUND,
+                "Not enough measurements at this time of day to draw a surface.",
+            )
+        return {"band": band, "run_id": run.id, "provenance": "crowd", **r}
+
     _cache(response)
-    response.headers["ETag"] = f'W/"run{run.id}-{band}"'  # weak: gzip may re-encode
-    return {"band": band, "run_id": run.id, "provenance": "crowd", **r}
+    return cached_json(response, _key(f"surface:{band}", run), build)
 
 
 @router.get("/cities/{city_id}/bands")
@@ -147,10 +161,14 @@ def bands(city_id: str, db: DB) -> dict[str, Any]:
 
 
 @router.get("/cities/{city_id}/hotspots")
-def hotspots(city_id: str, db: DB, response: Response) -> dict[str, Any]:
+def hotspots(city_id: str, db: DB, response: Response) -> Response:
     city = city_or_404(city_id)
     run = current_run(db, city.id)
     _cache(response)
+    return cached_json(response, _key("hotspots", run), lambda: _hotspots(db, run))
+
+
+def _hotspots(db: Session, run: PipelineRun) -> dict[str, Any]:
     rows = (
         db.execute(
             text("""
@@ -167,10 +185,14 @@ def hotspots(city_id: str, db: DB, response: Response) -> dict[str, Any]:
 
 
 @router.get("/cities/{city_id}/cells")
-def cells(city_id: str, db: DB, response: Response) -> dict[str, Any]:
+def cells(city_id: str, db: DB, response: Response) -> Response:
     city = city_or_404(city_id)
     run = current_run(db, city.id)
     _cache(response)
+    return cached_json(response, _key("cells", run), lambda: _cells(db, run))
+
+
+def _cells(db: Session, run: PipelineRun) -> dict[str, Any]:
     rows = (
         db.execute(
             text("""
@@ -217,11 +239,15 @@ def unlocated_stations(db: DB) -> list[dict[str, Any]]:
 
 
 @router.get("/cities/{city_id}/sensitive-alerts")
-def sensitive_alerts(city_id: str, db: DB, response: Response) -> dict[str, Any]:
+def sensitive_alerts(city_id: str, db: DB, response: Response) -> Response:
     """Schools, colleges, hospitals and courts that sit inside a hotspot or a cell over the silence limit."""
     city = city_or_404(city_id)
     run = current_run(db, city.id)
     _cache(response)
+    return cached_json(response, _key("sensitive", run), lambda: _sensitive(db, city, run))
+
+
+def _sensitive(db: Session, city: CityDef, run: PipelineRun) -> dict[str, Any]:
     rows = (
         db.execute(
             text("""

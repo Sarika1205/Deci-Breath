@@ -17,6 +17,9 @@ browser ──► Vercel (static web app, PWA)
             Postgres + PostGIS (Render free, or Neon)     Redis, optional (Render Key Value or Upstash)
 ```
 
+The image carries the data the app reads at runtime: `data/snapshots`, `data/air` (air sampling
+points) and `data/india` (India-wide noise artifacts), all under `/data` (`DATA_DIR`).
+
 On start the container (`Dockerfile` CMD) rewrites `postgres://` URLs to `postgresql+psycopg://`,
 runs `alembic upgrade head`, starts the bootstrap in the background, then `exec`s uvicorn.
 
@@ -47,7 +50,7 @@ Deploy-specific values are listed in `render.yaml`; `sync: false` means you set 
 | `DB_POOL_RECYCLE_S` | 300 | Connections older than this are replaced (Neon and proxies drop idle ones) |
 | `DB_CONNECT_TIMEOUT_S` | 10 | libpq connect timeout |
 | `DB_STATEMENT_TIMEOUT_MS` | 15000 | Web process only; `0` disables it. The `maunam` CLI always runs without it |
-| `WEB_CONCURRENCY` | 1 | uvicorn workers. One fits in 512 MB; see scaling |
+| `WEB_CONCURRENCY` | 1 | uvicorn workers. Keep 1: it fits in 512 MB, and the air refresher runs once per worker (see scaling) |
 | `UVICORN_LIMIT_CONCURRENCY` | 100 | With this many open connections or requests, uvicorn answers new requests with 503 at once instead of queueing them |
 | `UVICORN_KEEPALIVE` | 5 | Seconds an idle keep-alive connection is kept |
 | `FORWARDED_ALLOW_IPS` | `*` | Which peers uvicorn trusts for `X-Forwarded-*` (see client IP below) |
@@ -142,7 +145,10 @@ Plan details as published by the providers (December 2026); check before you buy
 | Upstash Redis free | $0 | Daily command quota: enough for shared rate limits at low traffic, not for heavy caching |
 
 Guidance:
-- Use one worker on the free plan. A second worker doubles memory and gains nothing on 0.1 CPU.
+- Keep one worker. A second worker doubles memory and gains nothing on 0.1 CPU. Also, the air
+  refresher (`maunam.air`, which pulls Open-Meteo data) runs inside each uvicorn worker, so two
+  workers fetch twice and spend the daily request budget twice. To scale out, add instances only
+  after the refresher has moved to a scheduled job, or set `AIR_REFRESH=0` on all but one.
 - Redis matters only with more than one worker or instance; otherwise rate limits are per process.
   Without Redis everything still works.
 - The pool allows 10 connections per worker, well under free Postgres connection caps. If you add

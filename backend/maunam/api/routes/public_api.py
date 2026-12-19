@@ -19,6 +19,8 @@ router = APIRouter(tags=["public api"])
 
 def _private[T](response: Response, value: T) -> T:
     private_cache(response)
+    if isinstance(value, Response):  # a cached map response carries its own copy of the headers
+        private_cache(value)
     return value
 
 
@@ -28,12 +30,12 @@ def cities(_: ApiKeyAuth, db: DB, response: Response) -> list[dict[str, Any]]:
 
 
 @router.get("/cities/{city_id}/hotspots")
-def hotspots(city_id: str, _: ApiKeyAuth, db: DB, response: Response) -> dict[str, Any]:
+def hotspots(city_id: str, _: ApiKeyAuth, db: DB, response: Response) -> Response:
     return _private(response, world.hotspots(city_id, db, response))
 
 
 @router.get("/cities/{city_id}/summary")
-def summary(city_id: str, _: ApiKeyAuth, db: DB, response: Response) -> dict[str, Any]:
+def summary(city_id: str, _: ApiKeyAuth, db: DB, response: Response) -> Response:
     return _private(response, world.summary(city_id, db, response))
 
 

@@ -9,8 +9,13 @@
 """
 
 import hashlib
+import json
+import threading
+from collections.abc import Callable, Hashable
+from typing import Any
 
 from fastapi import Response
+from fastapi.encoders import jsonable_encoder
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -95,3 +100,59 @@ class HttpCacheMiddleware:
             await send({"type": "http.response.body", "body": body})
 
         await self.app(scope, receive, send_wrapper)
+
+
+# ------------------------------------------------------------------ rendered-response cache
+
+
+class RenderedCache:
+    """In-process cache of encoded JSON bodies for responses that are a pure function of a key
+    (for map data: the city's current model run). Bounded by total bytes, oldest evicted first.
+
+    Every caller of a city's hotspots or cells gets the same bytes until a new run is built, so
+    encoding them once instead of per request is the largest CPU saving on a 0.1 CPU instance.
+    """
+
+    def __init__(self, max_bytes: int = 32 * 1024 * 1024) -> None:
+        self.max_bytes = max_bytes
+        self._items: dict[Hashable, tuple[bytes, str]] = {}
+        self._size = 0
+        self._lock = threading.Lock()
+
+    def get_or_build(self, key: Hashable, build: Callable[[], Any]) -> tuple[bytes, str]:
+        with self._lock:
+            hit = self._items.get(key)
+        if hit is not None:
+            return hit
+        body = json.dumps(
+            jsonable_encoder(build()), ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        ).encode()
+        etag = f'W/"{hashlib.blake2b(body, digest_size=16).hexdigest()}"'
+        with self._lock:
+            if key not in self._items and len(body) <= self.max_bytes:
+                self._items[key] = (body, etag)
+                self._size += len(body)
+                while self._size > self.max_bytes:
+                    old = self._items.pop(next(iter(self._items)))
+                    self._size -= len(old[0])
+        return body, etag
+
+    def clear(self) -> None:
+        with self._lock:
+            self._items.clear()
+            self._size = 0
+
+
+rendered = RenderedCache()
+
+
+def cached_json(response: Response, key: Hashable, build: Callable[[], Any]) -> Response:
+    """A JSON response from the rendered cache, carrying the headers already set on `response`
+    (rate-limit and Cache-Control headers from dependencies and the route)."""
+    body, etag = rendered.get_or_build(key, build)
+    out = Response(content=body, media_type="application/json")
+    for name, value in response.headers.items():
+        if name not in ("content-length", "content-type"):
+            out.headers[name] = value
+    out.headers["etag"] = etag
+    return out
