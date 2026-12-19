@@ -75,6 +75,7 @@ export default function RecordPage() {
     try {
       const r = await post<{ stored_lat: number; stored_lon: number; confidence: number }>("/contributions", {
         lat: result.coords.latitude, lon: result.coords.longitude, laeq_db: +result.laeq.toFixed(1), lmax_db: +result.lmax.toFixed(1),
+        // laeq_db/lmax_db already include the offset (toSpl); it is sent only as a record of what was applied.
         duration_s: Math.min(600, Math.max(10, elapsed)), calibration_offset_db: offset, recorded_at: result.at,
         gps_accuracy_m: Math.min(5000, result.coords.accuracy), clipped: result.clipped,
       });

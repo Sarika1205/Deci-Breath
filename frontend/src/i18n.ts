@@ -42,7 +42,7 @@ const en = {
     title: "Measure the noise where you are",
     warning: "Phone microphones are not calibrated. Your reading is stored as crowd-sourced, with low confidence, and your location is rounded to a 100 m square before it leaves the server.",
     start: "Start 30-second reading", stop: "Stop", submit: "Submit reading", again: "Measure again",
-    offset: "Calibration offset (dB)", offsetHint: "If you compared your phone with a sound level meter, enter the difference. Otherwise leave 0.",
+    offset: "Calibration offset (dB)", offsetHint: "If you compared your phone with a sound level meter, enter the meter reading minus the phone reading. It is added to every reading you take. Otherwise leave 0.",
     permission: "Microphone access was blocked. Allow it in your browser settings to measure.",
     clipped: "The microphone clipped — the result understates very loud sounds.",
     needContributor: "Contributors can submit readings. It takes one click and two confirmations.",

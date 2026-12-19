@@ -1,0 +1,1 @@
+visit_id,site_id,start_local,end_local,period,laeq_db,laeq_at_10min_db,lafmax_db,la10_db,la90_db,slm_model,slm_class,calibrator_level_db,cal_before_db,cal_after_db,height_m,windscreen,wind_ms,rain,road_dry,dominant_sources,operator,valid,notes
