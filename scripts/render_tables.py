@@ -6,8 +6,10 @@ Every generated region sits between a pair of markers:
     <!-- BEGIN:results:<name> -->...<!-- END:results:<name> -->
 
 and is rebuilt from data/validation/results.json, data/snapshots/manifest.json and (for the
-crowd-data years and the CPCB fallback) the snapshot files themselves. Nothing else in the
-documents is touched.
+crowd-data years and the CPCB fallback) the snapshot files themselves. The `bias-*` blocks
+(milestone M2) come from data/validation/selection_bias.json, written by
+`python -m maunam.analysis.selection_bias`; they read "pending" while that file is absent.
+Nothing else in the documents is touched.
 
     python scripts/render_tables.py           # rewrite the generated regions
     python scripts/render_tables.py --check   # exit 1 with a diff if any region is stale,
@@ -35,8 +37,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGETS = ("README.md", "docs/case-study.md")
+TARGETS = ("README.md", "docs/case-study.md", "docs/selection-bias.md")
 RESULTS = Path("data/validation/results.json")
+BIAS = Path("data/validation/selection_bias.json")
 SNAPSHOTS = Path("data/snapshots")
 CITIES = (("chennai", "Chennai"), ("bengaluru", "Bengaluru"))
 PENDING = "*pending regeneration*"
@@ -96,7 +99,10 @@ def verify_snapshots(root: Path, manifest: dict[str, Any], results: dict[str, An
         elif (actual := sha256_file(path)) != digest:
             problems.append(f"{name}: sha256 {actual} != manifest {digest}")
     for path in sorted(snap.iterdir()):
-        if path.is_file() and path.name not in expected | {"manifest.json": "", "LICENSES.md": ""}:
+        if path.is_file() and path.name not in expected | {
+            "manifest.json": "",
+            "LICENSES.md": "",
+        }:
             problems.append(f"{path.name}: not hashed in manifest.json")
     used = results.get("provenance", {}).get("snapshots")
     if isinstance(used, dict):
@@ -124,13 +130,18 @@ class Context:
     results: dict[str, Any]
     manifest: dict[str, Any]
     _cache: dict[str, Any] = field(default_factory=dict)
+    bias: dict[str, Any] | None = None
 
     @classmethod
     def load(cls, root: Path) -> Context:
+        bias_path = root / BIAS
         return cls(
             root=root,
             results=json.loads((root / RESULTS).read_text(encoding="utf-8")),
             manifest=json.loads((root / SNAPSHOTS / "manifest.json").read_text(encoding="utf-8")),
+            bias=(
+                json.loads(bias_path.read_text(encoding="utf-8")) if bias_path.exists() else None
+            ),
         )
 
     def city(self, city_id: str, *path: str) -> Any:
@@ -143,7 +154,10 @@ class Context:
             if isinstance(block, dict):
                 self._cache["cpcb"] = (block, "results.json")
             else:
-                self._cache["cpcb"] = (cpcb_counts(self.root / SNAPSHOTS), "snapshot CSVs")
+                self._cache["cpcb"] = (
+                    cpcb_counts(self.root / SNAPSHOTS),
+                    "snapshot CSVs",
+                )
         return self._cache["cpcb"]
 
     def crowd_years(self, city_id: str) -> Counter[int]:
@@ -304,7 +318,10 @@ def _headline_rows(ctx: Context) -> list[list[str]]:
         return lambda c: ratio(hl(c, p, "n_over_limit"), hl(c, p, "n_measured_cells"))
 
     return [
-        ["150 m cells with measurements", *per_city(lambda c: n(hl(c, "n_cells_measured")))],
+        [
+            "150 m cells with measurements",
+            *per_city(lambda c: n(hl(c, "n_cells_measured"))),
+        ],
         ["Measured cells over the **day** limit", *per_city(period("day"))],
         ["Measured cells over the **night** limit", *per_city(period("night"))],
         [
@@ -371,7 +388,10 @@ def _readme_holdout(ctx: Context) -> str:
         ["Flag every cell (trivial reference)", *per_city(flag_all)],
         ["HDBSCAN hotspots", *per_city(lambda c: f3(th(c, "clustering", "f1")))],
         ["Threshold baseline", *per_city(lambda c: f3(th(c, "threshold", "f1")))],
-        ["Cells not measured in training: flag-all · hotspots · threshold", *per_city(unseen)],
+        [
+            "Cells not measured in training: flag-all · hotspots · threshold",
+            *per_city(unseen),
+        ],
         [
             "Bootstrap ARI of cluster labels",
             *per_city(lambda c: f3(ctx.city(c, "stability", "ari_cluster_labels", "mean"))),
@@ -534,8 +554,14 @@ def _stability(ctx: Context) -> str:
         return lambda c: f3(ctx.city(c, "stability", key, "mean"))
 
     rows = [
-        ["Jaccard of flagged cells, threshold", *per_city(st("jaccard_flagged_threshold"))],
-        ["Jaccard of flagged cells, clustering", *per_city(st("jaccard_flagged_clustering"))],
+        [
+            "Jaccard of flagged cells, threshold",
+            *per_city(st("jaccard_flagged_threshold")),
+        ],
+        [
+            "Jaccard of flagged cells, clustering",
+            *per_city(st("jaccard_flagged_clustering")),
+        ],
         ["ARI of cluster labels", *per_city(st("ari_cluster_labels"))],
         [
             "Silhouette (full data)",
@@ -625,6 +651,657 @@ def _provenance(ctx: Context) -> str:
     )
 
 
+# --- selection bias (M2): data/validation/selection_bias.json ---------------------------------
+
+BIAS_PENDING = (
+    "*pending: run `python -m maunam.analysis.selection_bias --data-dir ../data` from backend/*"
+)
+NOT_ESTIMABLE = "not estimable"
+REWEIGHTED = "Reweighted (assumes unsampled cells resemble sampled ones)"
+BOUNDS_LABEL = "Bounds over unestimable strata (MAR assumed elsewhere; excludes sampling error)"
+
+
+def verify_bias_snapshots(ctx: Context) -> list[str]:
+    """selection_bias.json must have been generated from the snapshots the manifest lists."""
+    used = dig(ctx.bias, "provenance", "snapshots")
+    if not isinstance(used, dict):
+        return []
+    expected = manifest_hashes(ctx.manifest)
+    return [
+        f"{name}: selection_bias.json was generated from sha256 {digest}, "
+        f"manifest has {expected.get(name)}"
+        for name, digest in sorted(used.items())
+        if expected.get(name) != digest
+    ]
+
+
+def bcity(ctx: Context, cid: str, *path: str) -> Any:
+    return dig(ctx.bias, "cities", cid, *path)
+
+
+def pct(x: Any, missing: str = PENDING) -> str:
+    return missing if x is None else f"{100 * float(x):.1f}%"
+
+
+def ci95(c: Any) -> str:
+    if not isinstance(c, list) or len(c) != 2 or None in c:
+        return "CI n/a"
+    return f"95% CI {100 * float(c[0]):.1f}–{100 * float(c[1]):.1f}%"
+
+
+def est(e: Any) -> str:
+    """Estimate with its bootstrap CI; 'not estimable' when the JSON holds null."""
+    if not isinstance(e, dict):
+        return PENDING
+    if e.get("estimate") is None:
+        return NOT_ESTIMABLE
+    return f"{pct(e.get('estimate'))} ({ci95(e.get('ci95'))})"
+
+
+def span(b: Any) -> str:
+    if not isinstance(b, list) or len(b) != 2:
+        return PENDING
+    if None in b:
+        return NOT_ESTIMABLE
+    return f"{pct(b[0])} – {pct(b[1])}"
+
+
+def num(x: Any, fmt: str = "g") -> str:
+    return PENDING if x is None else format(float(x), fmt)
+
+
+def bias_strata_name(ctx: Context, cid: str) -> str:
+    return str(bcity(ctx, cid, "estimates", "day", "post_stratified", "strata") or PENDING)
+
+
+def bias_min_n(ctx: Context) -> str:
+    return str(dig(ctx.bias, "method", "min_sampled_cells_per_stratum") or PENDING)
+
+
+def _bias_caveat(ctx: Context) -> str:
+    """The note under the headline table: why the reweighted rows are likely upper bounds."""
+
+    def d(cid: str, *path: str) -> Any:
+        return bcity(ctx, cid, "estimates", "day", *path)
+
+    def both(fn: Callable[[str], str]) -> str:
+        return " / ".join(per_city(fn))
+
+    bands = bcity(ctx, "chennai", "sampled_day_level_by_road_band") or {}
+    far = [dig(bands, k, "median_laeq_db") for k in ("300-600", ">600")]
+    shifts = dig(ctx.bias, "method", "calibration_shifts_db") or []
+    worst = min(shifts) if shifts else None
+    cal_key = f"{worst:+g} dB" if worst is not None else ""
+
+    def cal(est_key: str) -> str:
+        return both(
+            lambda c: pct(
+                bcity(ctx, c, "calibration_sensitivity", cal_key, "day", est_key), NOT_ESTIMABLE
+            )
+        )
+
+    support = {c: bcity(ctx, c, "outcome_support", "day") or {} for c, _ in CITIES}
+    return (
+        "**Read the reweighted rows as likely upper bounds for the cells in the bbox, not city "
+        "rates** (values below are Chennai / Bengaluru). Sampled cells are streets: the roads "
+        "snapshot has only major roads, and in Chennai sampled cells 300–600 m and more than "
+        f"600 m from a major road still read a median {num(far[0])} and {num(far[1])} dB by "
+        "day, i.e. they are minor streets, not quiet interiors. Reweighting on these covariates "
+        "can only show that it does not move the route figure much; it cannot reach courtyards, "
+        "parks or back lanes no phone visited. Phones may also be switched on where it is "
+        "noticeably loud, which would push every estimate up; this missing-at-random assumption "
+        "cannot be tested. Only "
+        + both(lambda c: f"{d(c, 'naive', 'n_not_over')} of {d(c, 'n_sampled_cells')}")
+        + " sampled day cells are not over the limit, and the median sampled day cell is "
+        + both(lambda c: num(d(c, "naive", "median_margin_over_limit_db")))
+        + " dB over it. Each cell's level is mostly a single short phone pass ("
+        + both(lambda c: pct(support[c].get("single_track_share")))
+        + " of sampled day cells rest on one track; median "
+        + both(lambda c: num(support[c].get("median_recording_seconds")))
+        + " s of recording), not a 06–22 h LAeq. Phones are uncalibrated: shifting every level "
+        f"by {num(worst)} dB gives naive {cal('naive')}, post-stratified "
+        f"{cal('post_stratified')} and IPW {cal('ipw')}. The "
+        f"{n(dig(ctx.bias, 'provenance', 'bootstraps'))}-replicate track-cluster bootstrap CIs "
+        "exclude measurement error and how representative a short pass is; they rest on "
+        + both(lambda c: num(d(c, "tracks", "kish_ess_tracks_by_samples")))
+        + " effective tracks (Kish, by sample share) and are likely too narrow, and an upper "
+        "end of 100% means the bootstrap cannot exclude every cell being over. Bengaluru has no "
+        "OSM roads or land-use snapshot, so it is reweighted on POI density and the silence-zone "
+        "flag only. The bbox is a lon/lat rectangle, not a municipal boundary (it includes "
+        "peri-urban land and lakes). Method and caveats: [docs/selection-bias.md]"
+        "(docs/selection-bias.md)."
+    )
+
+
+@block("bias-headline")
+def _bias_headline(ctx: Context) -> str:
+    if ctx.bias is None:
+        return BIAS_PENDING
+
+    def e(cid: str, period: str, *path: str) -> Any:
+        return bcity(ctx, cid, "estimates", period, *path)
+
+    def naive(cid: str) -> str:
+        return (
+            f"{pct(e(cid, 'day', 'naive', 'estimate'))} "
+            f"({e(cid, 'day', 'n_over_limit')} of {e(cid, 'day', 'n_sampled_cells')} cells)"
+        )
+
+    def ipw(cid: str) -> str:
+        return (
+            f"{est(e(cid, 'day', 'ipw'))}; untrimmed "
+            f"{pct(e(cid, 'day', 'ipw', 'estimate_untrimmed'))}"
+        )
+
+    def night(cid: str) -> str:
+        return (
+            f"{pct(e(cid, 'night', 'naive', 'estimate'))} · "
+            f"{pct(e(cid, 'night', 'post_stratified', 'estimate'), NOT_ESTIMABLE)} · "
+            f"{pct(e(cid, 'night', 'ipw', 'estimate'))} "
+            f"(n = {e(cid, 'night', 'n_sampled_cells')}; IPW "
+            f"{ci95(e(cid, 'night', 'ipw', 'ci95'))})"
+        )
+
+    k = bias_min_n(ctx)
+    rows = [
+        ["**Along measured routes** (naive: sampled cells only)", *per_city(naive)],
+        [
+            f"{REWEIGHTED}: post-stratified, strata with ≥ {k} sampled cells",
+            *per_city(lambda c: est(e(c, "day", "post_stratified"))),
+        ],
+        [
+            f"Cells in the bbox in strata with < {k} sampled cells (unestimable)",
+            *per_city(
+                lambda c: pct(e(c, "day", "post_stratified", "unestimable_population_share"))
+            ),
+        ],
+        [
+            BOUNDS_LABEL,
+            *per_city(
+                lambda c: span(e(c, "day", "post_stratified", "bounds_over_unestimable_strata"))
+            ),
+        ],
+        [
+            f"{REWEIGHTED}: post-stratified, thin strata collapsed into adjacent bands",
+            *per_city(lambda c: est(e(c, "day", "post_stratified", "collapsed"))),
+        ],
+        [
+            f"{REWEIGHTED}: inverse-propensity weighted (weights trimmed at p99)",
+            *per_city(ipw),
+        ],
+        ["Post-strata", *per_city(lambda c: bias_strata_name(ctx, c))],
+        [
+            "Night, measured cells only: naive · post-stratified · IPW (*extremely uncertain*)",
+            *per_city(night),
+        ],
+    ]
+    return (
+        table(
+            ["Share of 150 m cells over the **day** limit", "Chennai", "Bengaluru"],
+            rows,
+        )
+        + "\n\n"
+        + _bias_caveat(ctx)
+    )
+
+
+@block("bias-headline-doc")
+def _bias_headline_doc(ctx: Context) -> str:
+    """Same table as bias-headline, with links relative to docs/."""
+    return str(_bias_headline(ctx)).replace(
+        "[docs/selection-bias.md](docs/selection-bias.md)", "[selection-bias.md](selection-bias.md)"
+    )
+
+
+@block("bias-reproduction", inline=True)
+def _bias_reproduction(ctx: Context) -> str:
+    if ctx.bias is None:
+        return BIAS_PENDING
+    parts = []
+    for cid, name in CITIES:
+        r = bcity(ctx, cid, "reproduction") or {}
+        prod = r.get("production_path") or {}
+        ok = r.get("matches_results_json")
+        verdict = (
+            "matches results.json" if ok else ("does NOT match results.json" if ok is False else "")
+        )
+        parts.append(
+            f"{name}: {n(prod.get('n_cells_measured'))} measured cells, day "
+            f"{dig(prod, 'day', 'n_over_limit')} of {dig(prod, 'day', 'n_measured_cells')} over, "
+            f"night {dig(prod, 'night', 'n_over_limit')} of "
+            f"{dig(prod, 'night', 'n_measured_cells')} over ({verdict}; "
+            f"{r.get('cell_levels_differing_at_0.1_dB')} cell levels differ at 0.1 dB between "
+            "the production aggregation and the bootstrap rebuild)"
+        )
+    return "; ".join(parts)
+
+
+@block("bias-population")
+def _bias_population(ctx: Context) -> str:
+    if ctx.bias is None:
+        return BIAS_PENDING
+
+    def pop(cid: str, key: str) -> str:
+        return n(bcity(ctx, cid, "population", key))
+
+    rows = [
+        ["Cells with centre in the bbox", *per_city(lambda c: pop(c, "n_cells_bbox"))],
+        ["Excluded as sea", *per_city(lambda c: pop(c, "n_excluded_as_sea"))],
+        [
+            "Measured cells outside the bbox, added",
+            *per_city(lambda c: pop(c, "n_measured_cells_outside_bbox_added")),
+        ],
+        [
+            "**Cells in the bbox (reference population)**",
+            *per_city(lambda c: pop(c, "n_cells")),
+        ],
+        [
+            "Area of those cells (km²; a rectangle, not a municipal area)",
+            *per_city(lambda c: str(bcity(ctx, c, "population", "area_km2") or PENDING)),
+        ],
+        [
+            "Sampled cells (any period · day · night)",
+            *per_city(
+                lambda c: (
+                    f"{n(bcity(ctx, c, 'reproduction', 'production_path', 'n_cells_measured'))} · "
+                    f"{n(bcity(ctx, c, 'estimates', 'day', 'n_sampled_cells'))} · "
+                    f"{n(bcity(ctx, c, 'estimates', 'night', 'n_sampled_cells'))}"
+                )
+            ),
+        ],
+        [
+            "OSM layers available",
+            *per_city(
+                lambda c: (
+                    ", ".join(k for k in ("roads", "landuse", "pois") if bcity(ctx, c, "layers", k))
+                    or "none"
+                )
+            ),
+        ],
+    ]
+    return table(["", "Chennai", "Bengaluru"], rows)
+
+
+@block("bias-covariates")
+def _bias_covariates(ctx: Context) -> str:
+    if ctx.bias is None:
+        return BIAS_PENDING
+    labels = {
+        "road_band": "Distance to nearest major road (m)",
+        "road_class": "Class of nearest major road",
+        "landuse": "OSM land use at cell centre",
+        "zone": "Legal zone (zoning rules)",
+        "poi_band": "OSM POIs within 500 m",
+    }
+    out = []
+    for cid, name in CITIES:
+        cov = bcity(ctx, cid, "covariates") or {}
+        rows = []
+        for key, label in labels.items():
+            c = cov.get(key)
+            if not isinstance(c, dict):
+                continue
+            for k, (cat, share) in enumerate(c["population"].items()):
+                rows.append(
+                    [
+                        label if k == 0 else "",
+                        cat,
+                        pct(share),
+                        pct(c["sampled"][cat]),
+                        f"{c['tvd']:.3f}" if k == 0 else "",
+                    ]
+                )
+        for key, val in sorted((cov.get("numeric") or {}).items()):
+            rows.append(
+                [
+                    f"Median {key}",
+                    "",
+                    str(val["population_median"]),
+                    str(val["sampled_median"]),
+                    "",
+                ]
+            )
+        out.append(
+            f"**{name}**\n\n"
+            + table(["Covariate", "Category", "Bbox cells", "Sampled cells", "TVD"], rows)
+        )
+    return "\n\n".join(out)
+
+
+@block("bias-support")
+def _bias_support(ctx: Context) -> str:
+    """What a sampled cell's level rests on, and Chennai's sampled day levels by road band."""
+    if ctx.bias is None:
+        return BIAS_PENDING
+    rows = []
+    for cid, name in CITIES:
+        for period in ("day", "night"):
+            s = bcity(ctx, cid, "outcome_support", period) or {}
+            t = bcity(ctx, cid, "estimates", period, "tracks") or {}
+            rows.append(
+                [
+                    f"{name}, {period}",
+                    n(s.get("n_cells")),
+                    pct(s.get("single_track_share")),
+                    num(s.get("median_samples")),
+                    f"{num(s.get('median_recording_seconds'))} s "
+                    f"(p90 {num(s.get('p90_recording_seconds'))} s)",
+                    f"{n(t.get('n_tracks'))} · {num(t.get('kish_ess_tracks_by_samples'))} · "
+                    f"{num(t.get('kish_ess_tracks_by_cells'))}",
+                ]
+            )
+    out = table(
+        [
+            "",
+            "Sampled cells",
+            "Resting on one track",
+            "Median samples",
+            "Median recording time",
+            "Tracks · Kish effective tracks by samples · by cells",
+        ],
+        rows,
+    )
+    bands = bcity(ctx, "chennai", "sampled_day_level_by_road_band")
+    if isinstance(bands, dict):
+        out += "\n\n**Chennai, sampled day cells by distance to the nearest major road**\n\n"
+        out += table(
+            ["Distance band (m)", "Sampled day cells", "Median day Leq (dB)"],
+            [
+                [k, n(v.get("n_sampled_cells")), num(v.get("median_laeq_db"))]
+                for k, v in bands.items()
+            ],
+        )
+    return out
+
+
+@block("bias-estimates")
+def _bias_estimates(ctx: Context) -> str:
+    if ctx.bias is None:
+        return BIAS_PENDING
+    k = bias_min_n(ctx)
+    out = []
+    for cid, name in CITIES:
+
+        def e(period: str, *path: str, cid: str = cid) -> Any:
+            return bcity(ctx, cid, "estimates", period, *path)
+
+        def both(fn: Callable[[str], str]) -> list[str]:
+            return [fn("day"), fn("night")]
+
+        def wil(p: str) -> str:
+            nv = e(p, "naive") or {}
+            w = nv.get("wilson95_design_effect_adjusted")
+            if not isinstance(w, list) or None in w:
+                return "n/a"
+            return (
+                f"{pct(w[0])} – {pct(w[1])} (design effect {num(nv.get('design_effect_bootstrap'))}"
+                f", effective n {num(nv.get('effective_n_cells'))})"
+            )
+
+        def fails(p: str) -> str:
+            b = e(p, "bootstrap") or {}
+            return (
+                f"{n(b.get('post_stratified_failed'))} / "
+                f"{n(b.get('post_stratified_collapsed_failed'))} / "
+                f"{n(b.get('ipw_fit_failed'))} / {n(b.get('ipw_not_converged'))} "
+                f"of {n(b.get('replicates'))}"
+            )
+
+        rows = [
+            [
+                "Sampled cells over the limit",
+                *both(lambda p: ratio(e(p, "n_over_limit"), e(p, "n_sampled_cells"), pct=False)),
+            ],
+            [
+                "Median margin over the limit, sampled cells (dB)",
+                *both(lambda p: num(e(p, "naive", "median_margin_over_limit_db"))),
+            ],
+            ["Naive (along measured routes)", *both(lambda p: est(e(p, "naive")))],
+            ["Naive, design-effect-adjusted Wilson 95% interval", *both(wil)],
+            [
+                f"Post-stratified (strata with ≥ {k} sampled cells)",
+                *both(lambda p: est(e(p, "post_stratified"))),
+            ],
+            [
+                f"Cells in the bbox in unestimable strata (< {k} sampled) · with no sampled cell",
+                *both(
+                    lambda p: (
+                        f"{pct(e(p, 'post_stratified', 'unestimable_population_share'))} · "
+                        f"{pct(e(p, 'post_stratified', 'unsampled_population_share'))}"
+                    )
+                ),
+            ],
+            [
+                BOUNDS_LABEL,
+                *both(lambda p: span(e(p, "post_stratified", "bounds_over_unestimable_strata"))),
+            ],
+            [
+                "Post-stratified, thin strata collapsed into adjacent bands",
+                *both(lambda p: est(e(p, "post_stratified", "collapsed"))),
+            ],
+            [
+                "Collapsed: cells in the bbox unestimable · bounds",
+                *both(
+                    lambda p: (
+                        f"{pct(e(p, 'post_stratified', 'collapsed', 'unestimable_population_share'))}"
+                        " · "
+                        f"{span(e(p, 'post_stratified', 'collapsed', 'bounds_over_unestimable_strata'))}"
+                    )
+                ),
+            ],
+            ["Inverse-propensity weighted (trimmed at p99)", *both(lambda p: est(e(p, "ipw")))],
+            [
+                "Inverse-propensity weighted (untrimmed)",
+                *both(
+                    lambda p: (
+                        f"{pct(e(p, 'ipw', 'estimate_untrimmed'))} "
+                        f"({ci95(e(p, 'ipw', 'ci95_untrimmed'))})"
+                    )
+                ),
+            ],
+            [
+                "IPW effective sample size: trimmed · untrimmed · weights trimmed",
+                *both(
+                    lambda p: (
+                        f"{e(p, 'ipw', 'effective_sample_size')} · "
+                        f"{e(p, 'ipw', 'effective_sample_size_untrimmed')} · "
+                        f"{e(p, 'ipw', 'n_weights_trimmed')}"
+                    )
+                ),
+            ],
+            [
+                "Failed bootstrap replicates: post-strat / collapsed / IPW fit / IPW not converged",
+                *both(fails),
+            ],
+        ]
+        out.append(
+            f"**{name}** (post-strata: {bias_strata_name(ctx, cid)})\n\n"
+            + table(["", "Day", "Night (measured cells only; extremely uncertain)"], rows)
+        )
+    return "\n\n".join(out)
+
+
+@block("bias-calibration")
+def _bias_calibration(ctx: Context) -> str:
+    if ctx.bias is None:
+        return BIAS_PENDING
+    rows = []
+    for cid, name in CITIES:
+        day = bcity(ctx, cid, "estimates", "day") or {}
+        rows.append(
+            [
+                name,
+                "0 dB (as measured)",
+                n(day.get("n_over_limit")),
+                pct(dig(day, "naive", "estimate")),
+                pct(dig(day, "post_stratified", "estimate"), NOT_ESTIMABLE),
+                pct(dig(day, "post_stratified", "collapsed", "estimate"), NOT_ESTIMABLE),
+                pct(dig(day, "ipw", "estimate")),
+                pct(dig(day, "ipw", "estimate_untrimmed")),
+            ]
+        )
+        for key, s in (bcity(ctx, cid, "calibration_sensitivity") or {}).items():
+            rows.append(
+                [
+                    "",
+                    key,
+                    n(dig(s, "day", "n_over_limit")),
+                    pct(dig(s, "day", "naive")),
+                    pct(dig(s, "day", "post_stratified"), NOT_ESTIMABLE),
+                    pct(dig(s, "day", "post_stratified_collapsed"), NOT_ESTIMABLE),
+                    pct(dig(s, "day", "ipw")),
+                    pct(dig(s, "day", "ipw_untrimmed")),
+                ]
+            )
+    return table(
+        [
+            "City",
+            "Every level shifted by",
+            "Day cells over",
+            "Naive",
+            "Post-strat",
+            "Post-strat, collapsed",
+            "IPW",
+            "IPW untrimmed",
+        ],
+        rows,
+    )
+
+
+@block("bias-strata")
+def _bias_strata(ctx: Context) -> str:
+    if ctx.bias is None:
+        return BIAS_PENDING
+    out = []
+    head = ["Stratum", "Bbox cells", "Share", "Sampled", "Over", "Share over", "Weight"]
+
+    def rows_of(tab: list[dict[str, Any]]) -> list[list[str]]:
+        return [
+            [
+                r["stratum"],
+                n(r["population_cells"]),
+                pct(r["population_share"]),
+                n(r["sampled_cells"]),
+                n(r["sampled_over"]),
+                "—" if r["share_over"] is None else pct(r["share_over"]),
+                "unestimable" if r["weight"] is None else f"{r['weight']:.2f}",
+            ]
+            for r in tab
+        ]
+
+    for cid, name in CITIES:
+        ps = bcity(ctx, cid, "estimates", "day", "post_stratified") or {}
+        out.append(
+            f"**{name}, day** ({bias_strata_name(ctx, cid)})\n\n"
+            + table(head, rows_of(ps.get("table") or []))
+        )
+        out.append(
+            f"**{name}, day, thin strata collapsed into adjacent bands**\n\n"
+            + table(["Group", *head[1:]], rows_of(dig(ps, "collapsed", "groups") or []))
+        )
+    return "\n\n".join(out)
+
+
+@block("bias-sensitivity")
+def _bias_sensitivity(ctx: Context) -> str:
+    if ctx.bias is None:
+        return BIAS_PENDING
+    rows = []
+    for cid, name in CITIES:
+        sens = bcity(ctx, cid, "sensitivity") or {}
+        day = bcity(ctx, cid, "estimates", "day") or {}
+        rows.append(
+            [
+                name,
+                "none (full data)",
+                n(day.get("n_sampled_cells")),
+                pct(dig(day, "naive", "estimate")),
+                pct(dig(day, "post_stratified", "estimate"), NOT_ESTIMABLE),
+                pct(dig(day, "ipw", "estimate")),
+                pct(bcity(ctx, cid, "estimates", "night", "naive", "estimate")),
+            ]
+        )
+        for key, s in sens.items():
+            k = key.rsplit("_", 1)[-1]
+            rows.append(
+                [
+                    "",
+                    f"top {k} ({n(s['dropped_samples'])} samples)",
+                    n(dig(s, "day", "n_sampled_cells")),
+                    pct(dig(s, "day", "naive")),
+                    pct(dig(s, "day", "post_stratified"), NOT_ESTIMABLE),
+                    pct(dig(s, "day", "ipw")),
+                    f"{pct(dig(s, 'night', 'naive'))} (n = {dig(s, 'night', 'n_sampled_cells')})",
+                ]
+            )
+    return table(
+        [
+            "City",
+            "Tracks dropped",
+            "Day cells",
+            "Day naive",
+            "Day post-strat",
+            "Day IPW",
+            "Night naive",
+        ],
+        rows,
+    )
+
+
+@block("bias-overlap")
+def _bias_overlap(ctx: Context) -> str:
+    if ctx.bias is None:
+        return BIAS_PENDING
+
+    def q(d: Any) -> str:
+        if not isinstance(d, dict):
+            return PENDING
+        return f"{d['p50']:.2g} [{d['p5']:.2g}–{d['p95']:.2g}]"
+
+    rows = []
+    for cid, name in CITIES:
+        for period in ("day", "night"):
+            o = bcity(ctx, cid, "overlap", period) or {}
+            rows.append(
+                [
+                    f"{name}, {period}",
+                    q(o.get("propensity_sampled")),
+                    q(o.get("propensity_unsampled")),
+                    pct(o.get("population_share_below_min_sampled_propensity")),
+                    pct(o.get("population_share_in_unestimable_strata")),
+                    pct(o.get("population_share_in_strata_without_sampled_cells")),
+                ]
+            )
+    k = bias_min_n(ctx)
+    return table(
+        [
+            "",
+            "Propensity, sampled: median [p5–p95]",
+            "Propensity, unsampled: median [p5–p95]",
+            "Bbox cells below the lowest sampled propensity",
+            f"Bbox cells in strata with < {k} sampled cells",
+            "Bbox cells in strata with no sampled cell",
+        ],
+        rows,
+    )
+
+
+@block("bias-provenance")
+def _bias_provenance(ctx: Context) -> str:
+    prov = dig(ctx.bias, "provenance")
+    if not isinstance(prov, dict):
+        return BIAS_PENDING
+    sha = dig(prov, "code_version", "git_sha") or "unknown"
+    pkgs = ", ".join(f"{k} {v}" for k, v in sorted((prov.get("packages") or {}).items()))
+    seeds = ", ".join(f"{k}={v}" for k, v in sorted((prov.get("seeds") or {}).items()))
+    snaps = prov.get("snapshots") or {}
+    return (
+        f"Provenance (selection_bias.json): code `{sha[:12]}`, Python {prov.get('python')}, "
+        f"{pkgs}. Seeds: {seeds}; {n(prov.get('bootstraps'))} bootstrap replicates. "
+        f"{len(snaps)} snapshot files, sha256-verified against `data/snapshots/manifest.json`."
+    )
+
+
 # --- driver -----------------------------------------------------------------------------------
 
 
@@ -662,6 +1339,7 @@ def main(argv: list[str] | None = None) -> int:
     failed = False
 
     problems = verify_snapshots(root, ctx.manifest, ctx.results)
+    problems += verify_bias_snapshots(ctx)
     for p in problems:
         print(f"snapshot: {p}", file=sys.stderr)
     if problems and args.check:
