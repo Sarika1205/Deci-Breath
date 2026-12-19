@@ -64,9 +64,10 @@ const ta: Dict = {
     none: "அந்தப் பெயரில் இன்னும் இடம் இல்லை.",
   },
   place: {
-    tier_modelled: "மாதிரி சத்த வரைபடம்",
-    tier_measured: "அளவிடப்பட்ட பதிவுகள்",
-    tier_sparse: "குறைவான பதிவுகள்",
+    legend: "கவரேஜ் (போன் பதிவுகள்)",
+    tier_modelled: "நல்ல கவரேஜ்",
+    tier_measured: "ஓரளவு கவரேஜ்",
+    tier_sparse: "குறைந்த தரவு — அளவிட உதவுங்கள்",
     stats: "{{tracks}} பதிவுகள் · {{cells}} அளவிடப்பட்ட சதுரங்கள்",
     dates: "{{from}} முதல் {{to}} வரை",
     loadCells: "அளவீடுகளை ஏற்று",

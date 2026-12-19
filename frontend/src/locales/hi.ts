@@ -64,9 +64,10 @@ const hi: Dict = {
     none: "इस नाम की कोई जगह अभी नहीं मिली।",
   },
   place: {
-    tier_modelled: "मॉडल से बना शोर का नक्शा",
-    tier_measured: "मापे गए आँकड़े",
-    tier_sparse: "बहुत कम आँकड़े",
+    legend: "कवरेज (फ़ोन रिकॉर्डिंग)",
+    tier_modelled: "अच्छी कवरेज",
+    tier_measured: "कुछ कवरेज",
+    tier_sparse: "कम डेटा — मापने में मदद करें",
     stats: "{{tracks}} रिकॉर्डिंग · {{cells}} मापे गए खाने",
     dates: "{{from}} से {{to}} तक",
     loadCells: "माप लोड करें",

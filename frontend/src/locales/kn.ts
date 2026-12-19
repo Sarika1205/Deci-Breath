@@ -64,9 +64,10 @@ const kn: Dict = {
     none: "ಆ ಹೆಸರಿನ ಸ್ಥಳ ಇನ್ನೂ ಇಲ್ಲ.",
   },
   place: {
-    tier_modelled: "ಮಾದರಿ ಆಧಾರಿತ ಶಬ್ದ ನಕ್ಷೆ",
-    tier_measured: "ಅಳತೆ ಮಾಡಿದ ಮಾಹಿತಿ",
-    tier_sparse: "ಕಡಿಮೆ ಅಳತೆಗಳು",
+    legend: "ವ್ಯಾಪ್ತಿ (ಫೋನ್ ರೆಕಾರ್ಡಿಂಗ್‌ಗಳು)",
+    tier_modelled: "ಉತ್ತಮ ವ್ಯಾಪ್ತಿ",
+    tier_measured: "ಸ್ವಲ್ಪ ವ್ಯಾಪ್ತಿ",
+    tier_sparse: "ಕಡಿಮೆ ಡೇಟಾ — ಅಳೆಯಲು ಸಹಾಯ ಮಾಡಿ",
     stats: "{{tracks}} ರೆಕಾರ್ಡಿಂಗ್‌ಗಳು · {{cells}} ಅಳತೆ ಮಾಡಿದ ಚೌಕಗಳು",
     dates: "{{from}} ರಿಂದ {{to}} ವರೆಗೆ",
     loadCells: "ಅಳತೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಿ",

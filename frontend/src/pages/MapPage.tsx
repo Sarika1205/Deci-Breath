@@ -158,6 +158,13 @@ export default function MapPage() {
       <span className="eyebrow">{t("map.legend")}</span>
       <div className="ramp">{ramp.map((c) => <span key={c} style={{ background: c }} />)}</div>
       <div className="ticks">{ISOPHONES.map((v) => <span key={v}>{v}</span>)}</div>
+      {layers.places && placeItems.length > 0 && <>
+        {/* Tiers are coverage levels: every India cell is a measured phone value, so never "modelled" here. */}
+        <span className="eyebrow" style={{ marginTop: 8 }}>{t("place.legend")}</span>
+        <ul className="tier-key">
+          {(["modelled", "measured", "sparse"] as const).map((tier) => <li key={tier}><span className={`dot tier-${tier}`} aria-hidden="true" />{t(`place.tier_${tier}`)}</li>)}
+        </ul>
+      </>}
       <div className="legend-notes">
         <p className="small muted" style={{ margin: "6px 0 0", maxWidth: 220 }}>{t("map.uncertainFade")}</p>
         <p className="small" style={{ margin: "4px 0 0" }}><span className="over">- - -</span> {t("map.hotspots")}</p>

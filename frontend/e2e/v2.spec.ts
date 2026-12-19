@@ -33,7 +33,10 @@ test.describe("v2: India-wide air and noise (mocked endpoints)", () => {
     await results.getByRole("button", { name: /Lucknow/ }).click();
     const detail = page.getByRole("complementary").filter({ has: page.getByRole("heading", { name: /Lucknow/ }) });
     await expect(detail).toBeVisible();
-    await expect(detail).toContainText("Measured readings");
+    // Noise tiers are coverage levels; India cells are all measured, so the word "modelled" never appears.
+    await expect(detail).toContainText("Some coverage");
+    await expect(detail).not.toContainText(/modelled/i);
+    await expect(page.getByRole("complementary", { name: "Average level, dB(A)" })).toContainText("Thin data — help measure");
     await expect(detail).toContainText("42 recordings");
     await expect(detail.getByRole("status")).toHaveText("3 measured squares shown, coloured by night level.");
     await expect(detail).toContainText("Zone unknown here, so the legal limit is not assessed.");

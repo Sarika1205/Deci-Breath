@@ -62,9 +62,10 @@ const en = {
     none: "No place by that name yet.",
   },
   place: {
-    tier_modelled: "Modelled noise map",
-    tier_measured: "Measured readings",
-    tier_sparse: "Few readings",
+    legend: "Coverage (phone recordings)",
+    tier_modelled: "Good coverage",
+    tier_measured: "Some coverage",
+    tier_sparse: "Thin data — help measure",
     stats: "{{tracks}} recordings · {{cells}} measured squares",
     dates: "From {{from}} to {{to}}",
     loadCells: "Load measurements",
