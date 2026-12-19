@@ -8,8 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      // og.png is matched only if the brand workstream has added it to public/.
-      includeAssets: ["favicon.svg", "logo.svg", "og.png"],
+      includeAssets: ["anila-favicon.svg", "anila-logo.svg", "og.png"],
       manifest: {
         name: TITLE,
         short_name: NAME,
@@ -18,7 +17,7 @@ export default defineConfig({
         background_color: PALETTE.sand,
         display: "standalone",
         start_url: "/",
-        icons: [{ src: "/logo.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+        icons: [{ src: "/anila-logo.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
       },
       workbox: {
         navigateFallbackDenylist: [/^\/api\//],
