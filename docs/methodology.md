@@ -100,6 +100,22 @@ fixed order, and every snapshot file must match its sha256 in `data/snapshots/ma
 snapshot hashes). The `results` workflow re-runs the suite on a fresh PostGIS in CI and
 uploads the regenerated file.
 
+## 8a. Selection bias (`python -m maunam.analysis.selection_bias`)
+
+The headline shares describe only sampled cells. `maunam/analysis/selection_bias.py` compares
+sampled cells with every 150 m cell in the city bbox (Chennai minus cells beyond all mapped
+land in the Bay of Bengal) on distance to the nearest major OSM road and its class, OSM land
+use, legal zone and POI density, then estimates the share of cells over the limit three ways:
+naive (the headline), post-stratified (road-distance band × land use; strata without sampled
+cells are reported as unestimable, never extrapolated into), and inverse-propensity weighted
+(logistic regression fitted by Newton–Raphson in numpy, weights capped at the 99th
+percentile). 95% CIs come from a 1,000-replicate track-cluster bootstrap that rebuilds the
+sampled cells and their levels from resampled tracks. It runs from the snapshot files alone,
+first re-deriving the `results.json` headline counts and failing if they differ. Bengaluru
+lacks OSM roads and land use, so it is reweighted on POI density and the silence zone only.
+Assumptions (missing at random given the covariates), limitations and results:
+[selection-bias.md](selection-bias.md).
+
 ## 9. Confidence labels (address report)
 
 | Label | Rule |

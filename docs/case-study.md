@@ -52,6 +52,30 @@ Top-ranked hotspot in each city, as the pipeline would rank it (worst exceedance
 - Bengaluru: cluster near 12.945°N, 77.624°E (residential zone, 43 cells, 66 track-cell passes, i.e. a phone track crossing several cells counts once per cell). Night 85.7 dB, +40.7 dB against the limit; day 85.1 dB, +30.1 dB. Night level partly imputed (1 of 43 cells measured at night). 31 sensitive sites in its footprint.
 <!-- END:results:top-hotspot -->
 
+## From measured routes to the city (selection bias)
+
+The shares above describe the cells phones passed through. Reweighting those cells to every
+150 m cell in the city bbox, by post-stratification (road distance × land use in Chennai, POI
+density × silence zone in Bengaluru) and by inverse-propensity weighting, with 95% CIs from a
+track-cluster bootstrap:
+
+<!-- BEGIN:results:bias-headline-doc -->
+| Share of 150 m cells over the **day** limit | Chennai | Bengaluru |
+|---|---|---|
+| **Along measured routes** (naive: sampled cells only) | 98.1% (153 of 156 cells) | 94.5% (344 of 364 cells) |
+| Reweighted to the city: post-stratified | 96.2% (95% CI 92.5–100.0%) | 93.0% (95% CI 85.7–94.8%) |
+| Reweighted to the city: inverse-propensity weighted | 97.5% (95% CI 93.0–100.0%) | 90.9% (95% CI 84.8–94.1%) |
+| City cells in strata with no sampled cell (not estimable) | 5.8% | 0.0% |
+| Post-strata | road-distance band × OSM land use | POI-density band × silence zone |
+| Night, measured cells only: naive · post-stratified · IPW (*extremely uncertain*) | 86.7% · 87.8% · 77.6% (n = 15; IPW 95% CI 33.5–100.0%) | 88.6% · 86.9% · 88.2% (n = 35; IPW 95% CI 70.8–97.1%) |
+
+95% CIs from a 1,000-replicate track-cluster bootstrap (whole phone tracks resampled). Reweighting assumes that, given the covariates, unsampled cells exceed their limit as often as sampled ones; nothing in the data can confirm that. Bengaluru has no OSM roads or land-use snapshot, so it is reweighted on POI density and the silence-zone flag only. Method and caveats: [docs/selection-bias.md](selection-bias.md).
+<!-- END:results:bias-headline-doc -->
+
+Both reweighted figures assume cells are missing at random given these covariates, and the
+roads snapshot holds only major roads. Full method, covariate balance, strata, sensitivity to
+the heaviest tracks and overlap diagnostics: [selection-bias.md](selection-bias.md).
+
 ## Does clustering add anything over a plain threshold?
 
 **Temporal holdout.** The earliest half of the phone tracks predict the cells measured by the later, different phones. The truth for a test cell is that it exceeds its limit by at least 3 dB.

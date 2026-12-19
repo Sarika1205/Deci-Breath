@@ -127,6 +127,23 @@ Real data, from `data/validation/results.json`; the tables below are generated f
 | Hotspots (clusters ≥ 3 dB over the limit) | 7 | 17 |
 <!-- END:results:readme-headline -->
 
+**Bias-aware headline.** The shares above are *along measured routes*: phones were carried
+mostly near major roads and busy places, so they are not a city-wide rate. Reweighting the
+measured cells to every 150 m cell in the city (milestone M2, [docs/selection-bias.md](docs/selection-bias.md)):
+
+<!-- BEGIN:results:bias-headline -->
+| Share of 150 m cells over the **day** limit | Chennai | Bengaluru |
+|---|---|---|
+| **Along measured routes** (naive: sampled cells only) | 98.1% (153 of 156 cells) | 94.5% (344 of 364 cells) |
+| Reweighted to the city: post-stratified | 96.2% (95% CI 92.5–100.0%) | 93.0% (95% CI 85.7–94.8%) |
+| Reweighted to the city: inverse-propensity weighted | 97.5% (95% CI 93.0–100.0%) | 90.9% (95% CI 84.8–94.1%) |
+| City cells in strata with no sampled cell (not estimable) | 5.8% | 0.0% |
+| Post-strata | road-distance band × OSM land use | POI-density band × silence zone |
+| Night, measured cells only: naive · post-stratified · IPW (*extremely uncertain*) | 86.7% · 87.8% · 77.6% (n = 15; IPW 95% CI 33.5–100.0%) | 88.6% · 86.9% · 88.2% (n = 35; IPW 95% CI 70.8–97.1%) |
+
+95% CIs from a 1,000-replicate track-cluster bootstrap (whole phone tracks resampled). Reweighting assumes that, given the covariates, unsampled cells exceed their limit as often as sampled ones; nothing in the data can confirm that. Bengaluru has no OSM roads or land-use snapshot, so it is reweighted on POI density and the silence-zone flag only. Method and caveats: [docs/selection-bias.md](docs/selection-bias.md).
+<!-- END:results:bias-headline -->
+
 <!-- BEGIN:results:readme-holdout -->
 | Temporal holdout F1 | Chennai | Bengaluru |
 |---|---|---|
@@ -143,7 +160,8 @@ Real data, from `data/validation/results.json`; the tables below are generated f
 **What these numbers mean.**
 
 - *Along measured routes.* Cell counts cover only the 150 m cells that NoiseCapture phones
-  walked through. They describe those routes, not the whole city.
+  walked through. They describe those routes, not the whole city; quote the reweighted share,
+  its 95% CI and the unestimable share together when speaking about the city.
 - *Night is mostly imputed.* Few cells have a measured night level. Where only the day was
   measured, the night level is filled from the city's median day–night offset and marked
   imputed; the night counts above use measured cells only.
