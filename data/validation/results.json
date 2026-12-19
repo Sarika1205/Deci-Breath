@@ -1,0 +1,457 @@
+{
+  "generated_at": "2026-12-19T10:34:18+00:00",
+  "cities": {
+    "chennai": {
+      "internal": {
+        "n_clusters": 7,
+        "noise_fraction": 0.095,
+        "silhouette": 0.55,
+        "davies_bouldin": 0.566
+      },
+      "threshold_baseline_regions": 46,
+      "temporal_holdout": {
+        "cutoff": "2022-04-04",
+        "train_tracks": 23,
+        "test_tracks": 23,
+        "test_cells": 51,
+        "test_cells_also_measured_in_train": 4,
+        "base_rate_exceeding": 0.941,
+        "clustering": {
+          "precision": 1.0,
+          "recall": 0.146,
+          "f1": 0.255,
+          "n": 51
+        },
+        "threshold": {
+          "precision": 1.0,
+          "recall": 0.083,
+          "f1": 0.154,
+          "n": 51
+        },
+        "clustering_on_unseen_cells": {
+          "precision": 1.0,
+          "recall": 0.068,
+          "f1": 0.128,
+          "n": 47
+        },
+        "threshold_on_unseen_cells": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "n": 47
+        }
+      },
+      "stability": {
+        "bootstraps": 12,
+        "jaccard_flagged_clustering": {
+          "mean": 0.916,
+          "sd": 0.034
+        },
+        "jaccard_flagged_threshold": {
+          "mean": 0.997,
+          "sd": 0.005
+        },
+        "ari_cluster_labels": {
+          "mean": 0.875,
+          "sd": 0.16
+        }
+      },
+      "crowd_vs_official": {
+        "pairs": [
+          {
+            "station": "Eye Hospital",
+            "period": "day",
+            "official": 72.8,
+            "crowd_gp": 79.4,
+            "gp_std": 11.2,
+            "confident": false
+          },
+          {
+            "station": "Eye Hospital",
+            "period": "night",
+            "official": 69.7,
+            "crowd_gp": 69.0,
+            "gp_std": 14.7,
+            "confident": false
+          },
+          {
+            "station": "T.Nagar",
+            "period": "day",
+            "official": 80.3,
+            "crowd_gp": 77.8,
+            "gp_std": 11.2,
+            "confident": false
+          },
+          {
+            "station": "T.Nagar",
+            "period": "night",
+            "official": 75.9,
+            "crowd_gp": 69.0,
+            "gp_std": 14.7,
+            "confident": false
+          },
+          {
+            "station": "Perambur",
+            "period": "day",
+            "official": 63.1,
+            "crowd_gp": 79.1,
+            "gp_std": 11.2,
+            "confident": false
+          },
+          {
+            "station": "Perambur",
+            "period": "night",
+            "official": 59.4,
+            "crowd_gp": 68.5,
+            "gp_std": 14.7,
+            "confident": false
+          },
+          {
+            "station": "Guindy",
+            "period": "day",
+            "official": 82.8,
+            "crowd_gp": 77.9,
+            "gp_std": 11.0,
+            "confident": false
+          },
+          {
+            "station": "Guindy",
+            "period": "night",
+            "official": 83.6,
+            "crowd_gp": 69.0,
+            "gp_std": 14.7,
+            "confident": false
+          },
+          {
+            "station": "Triplicane",
+            "period": "day",
+            "official": 70.0,
+            "crowd_gp": 79.5,
+            "gp_std": 11.2,
+            "confident": false
+          },
+          {
+            "station": "Triplicane",
+            "period": "night",
+            "official": 68.9,
+            "crowd_gp": 69.0,
+            "gp_std": 14.7,
+            "confident": false
+          },
+          {
+            "station": "Pallikarnai",
+            "period": "day",
+            "official": 72.0,
+            "crowd_gp": 79.4,
+            "gp_std": 11.2,
+            "confident": false
+          },
+          {
+            "station": "Pallikarnai",
+            "period": "night",
+            "official": 72.6,
+            "crowd_gp": 69.0,
+            "gp_std": 14.7,
+            "confident": false
+          },
+          {
+            "station": "Velachery",
+            "period": "day",
+            "official": 64.4,
+            "crowd_gp": 83.2,
+            "gp_std": 10.4,
+            "confident": false
+          },
+          {
+            "station": "Velachery",
+            "period": "night",
+            "official": 67.6,
+            "crowd_gp": 69.0,
+            "gp_std": 14.1,
+            "confident": false
+          },
+          {
+            "station": "Washermanpet",
+            "period": "day",
+            "official": 74.0,
+            "crowd_gp": 79.5,
+            "gp_std": 11.2,
+            "confident": false
+          },
+          {
+            "station": "Washermanpet",
+            "period": "night",
+            "official": 74.1,
+            "crowd_gp": 69.0,
+            "gp_std": 14.7,
+            "confident": false
+          },
+          {
+            "station": "Anna Nagar",
+            "period": "day",
+            "official": 73.4,
+            "crowd_gp": 45.2,
+            "gp_std": 7.5,
+            "confident": false
+          },
+          {
+            "station": "Anna Nagar",
+            "period": "night",
+            "official": 72.8,
+            "crowd_gp": 68.9,
+            "gp_std": 14.7,
+            "confident": false
+          },
+          {
+            "station": "Sowcarpet",
+            "period": "day",
+            "official": 65.1,
+            "crowd_gp": 79.5,
+            "gp_std": 11.2,
+            "confident": false
+          },
+          {
+            "station": "Sowcarpet",
+            "period": "night",
+            "official": 60.7,
+            "crowd_gp": 69.0,
+            "gp_std": 14.7,
+            "confident": false
+          }
+        ],
+        "n_confident": 0
+      }
+    },
+    "bengaluru": {
+      "internal": {
+        "n_clusters": 17,
+        "noise_fraction": 0.24,
+        "silhouette": 0.575,
+        "davies_bouldin": 0.585
+      },
+      "threshold_baseline_regions": 127,
+      "temporal_holdout": {
+        "cutoff": "2022-04-01",
+        "train_tracks": 149,
+        "test_tracks": 149,
+        "test_cells": 106,
+        "test_cells_also_measured_in_train": 8,
+        "base_rate_exceeding": 0.896,
+        "clustering": {
+          "precision": 1.0,
+          "recall": 0.189,
+          "f1": 0.319,
+          "n": 106
+        },
+        "threshold": {
+          "precision": 1.0,
+          "recall": 0.084,
+          "f1": 0.155,
+          "n": 106
+        },
+        "clustering_on_unseen_cells": {
+          "precision": 1.0,
+          "recall": 0.126,
+          "f1": 0.224,
+          "n": 98
+        },
+        "threshold_on_unseen_cells": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "n": 98
+        }
+      },
+      "stability": {
+        "bootstraps": 12,
+        "jaccard_flagged_clustering": {
+          "mean": 0.851,
+          "sd": 0.063
+        },
+        "jaccard_flagged_threshold": {
+          "mean": 0.992,
+          "sd": 0.006
+        },
+        "ari_cluster_labels": {
+          "mean": 0.683,
+          "sd": 0.114
+        }
+      },
+      "crowd_vs_official": {
+        "pairs": [
+          {
+            "station": "ParisarBhawan",
+            "period": "day",
+            "official": 64.3,
+            "crowd_gp": 77.2,
+            "gp_std": 5.6,
+            "confident": false
+          },
+          {
+            "station": "ParisarBhawan",
+            "period": "night",
+            "official": 58.7,
+            "crowd_gp": 76.1,
+            "gp_std": 12.6,
+            "confident": false
+          },
+          {
+            "station": "Peeniya",
+            "period": "day",
+            "official": 62.6,
+            "crowd_gp": 76.2,
+            "gp_std": 13.4,
+            "confident": false
+          },
+          {
+            "station": "Peeniya",
+            "period": "night",
+            "official": 60.9,
+            "crowd_gp": 66.9,
+            "gp_std": 15.4,
+            "confident": false
+          },
+          {
+            "station": "NisargaBhawan",
+            "period": "day",
+            "official": 80.2,
+            "crowd_gp": 70.8,
+            "gp_std": 13.2,
+            "confident": false
+          },
+          {
+            "station": "NisargaBhawan",
+            "period": "night",
+            "official": 77.4,
+            "crowd_gp": 76.7,
+            "gp_std": 9.2,
+            "confident": false
+          },
+          {
+            "station": "Marathali",
+            "period": "day",
+            "official": 71.8,
+            "crowd_gp": 75.0,
+            "gp_std": 12.8,
+            "confident": false
+          },
+          {
+            "station": "Marathali",
+            "period": "night",
+            "official": 71.4,
+            "crowd_gp": 54.5,
+            "gp_std": 14.2,
+            "confident": false
+          },
+          {
+            "station": "BTM",
+            "period": "day",
+            "official": 62.5,
+            "crowd_gp": 74.7,
+            "gp_std": 12.9,
+            "confident": false
+          },
+          {
+            "station": "BTM",
+            "period": "night",
+            "official": 62.5,
+            "crowd_gp": 73.3,
+            "gp_std": 12.7,
+            "confident": false
+          },
+          {
+            "station": "Yeshwantpur",
+            "period": "day",
+            "official": 70.2,
+            "crowd_gp": 64.3,
+            "gp_std": 12.7,
+            "confident": false
+          },
+          {
+            "station": "Yeshwantpur",
+            "period": "night",
+            "official": 64.0,
+            "crowd_gp": 69.2,
+            "gp_std": 14.1,
+            "confident": false
+          },
+          {
+            "station": "R.V.C.E.",
+            "period": "day",
+            "official": 80.9,
+            "crowd_gp": 67.7,
+            "gp_std": 5.3,
+            "confident": false
+          },
+          {
+            "station": "R.V.C.E.",
+            "period": "night",
+            "official": 80.9,
+            "crowd_gp": 63.5,
+            "gp_std": 15.4,
+            "confident": false
+          },
+          {
+            "station": "Whitefield",
+            "period": "day",
+            "official": 63.9,
+            "crowd_gp": 76.3,
+            "gp_std": 13.4,
+            "confident": false
+          },
+          {
+            "station": "Whitefield",
+            "period": "night",
+            "official": 58.6,
+            "crowd_gp": 64.2,
+            "gp_std": 15.4,
+            "confident": false
+          },
+          {
+            "station": "Dolmur",
+            "period": "day",
+            "official": 62.9,
+            "crowd_gp": 79.2,
+            "gp_std": 6.4,
+            "confident": false
+          },
+          {
+            "station": "Dolmur",
+            "period": "night",
+            "official": 58.1,
+            "crowd_gp": 71.7,
+            "gp_std": 10.1,
+            "confident": false
+          },
+          {
+            "station": "Nihmans",
+            "period": "day",
+            "official": 70.1,
+            "crowd_gp": 66.4,
+            "gp_std": 9.0,
+            "confident": false
+          },
+          {
+            "station": "Nihmans",
+            "period": "night",
+            "official": 74.9,
+            "crowd_gp": 76.2,
+            "gp_std": 8.2,
+            "confident": false
+          }
+        ],
+        "n_confident": 0
+      }
+    }
+  },
+  "nyc311_case_replay": {
+    "complaints": 8779,
+    "cases": 1966,
+    "complaints_per_case": 4.47,
+    "naive_exact_address_cases": 4334,
+    "multi_complaint_cases": 1080,
+    "share_multi_cases_single_address": 0.195,
+    "median_case_spread_m": 96.1,
+    "window": "2025-06-01 to 2025-06-14, Manhattan"
+  }
+}
