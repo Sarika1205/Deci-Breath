@@ -39,8 +39,9 @@ jobs:
     timeout-minutes: 45
     env:
       COMPOSE: docker compose -f docker-compose.yml -f docker-compose.e2e.yml -f perf/docker-compose.perf.yml
-      # p95 regression guards in ms per endpoint, from the first CI runs (see docs/operations.md).
-      P95_MS: '{}'
+      # p95 regression guards in ms: about 3x the p95 of run 50534281333 on ubuntu-latest
+      # (docs/operations.md). Runner numbers, not Render free-tier numbers.
+      P95_MS: '{"health":50,"cities":150,"summary":150,"hotspots":150,"cells":150,"surface":150,"geocode":100,"report":300,"public_api":200,"places":50,"places_at":50}'
     steps:
       - uses: actions/checkout@v5
       - name: Runner spec
