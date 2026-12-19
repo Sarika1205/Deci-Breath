@@ -1,0 +1,2038 @@
+{
+  "schema": "maunam.selection_bias/1",
+  "provenance": {
+    "code_version": {
+      "git_sha": "d754e1c16978c4ed9c65fd2872b46d3ad0166d9c",
+      "source": "MAUNAM_GIT_SHA"
+    },
+    "python": "3.15.3",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "pandas": "3.1.2",
+      "shapely": "2.2.0",
+      "pyproj": "3.8.0",
+      "maunam": "0.1.0"
+    },
+    "seeds": {
+      "bootstrap_track_resample": 20261220
+    },
+    "bootstraps": 1000,
+    "snapshots": {
+      "noisecapture_bengaluru.csv.gz": "583b94d93fb4e251b11aac2735c239b0921d7a46067735ad9ae69b77093862f1",
+      "noisecapture_chennai.csv.gz": "560ff7a18bbe01ab850464958f2f9fe7fc27433fa075e43c51d1a840597e9494",
+      "osm_bengaluru_pois.geojson": "99ea795bb3e5768d9791076ccb90c5052e55b4740b005158bcdf0acedf7922d8",
+      "osm_chennai_landuse.geojson": "1f7d097b564da4e35ad3c77aa75ecd8cf9a84dfdb0280a18ffba3653f6d2b8bb",
+      "osm_chennai_pois.geojson": "3616d912432dcc846eb5b24c42108d9e785dbc3fec667d8da7ad34df95a7ac42",
+      "osm_chennai_roads.geojson": "8e79e67bbfaa03102c829e16c5d7bf997022833cfa1e89bbd46579ec279c85bf"
+    },
+    "snapshots_verified_against": "data/snapshots/manifest.json",
+    "crowd_source": "noisecapture-india (committed snapshot CSVs; no app contributions)"
+  },
+  "method": {
+    "outcome": "cell over its zone's limit: measured Leq (0.1 dB) > limit, imputed levels never used",
+    "outcome_note": "Each sampled cell's level is mostly a single short phone pass (see outcome_support), not a 06-22 h (day) or 22-06 h (night) LAeq. Bootstrap CIs cover track sampling only: they exclude microphone calibration error and how representative a short pass is of the period.",
+    "assumption": "Missing at random given the covariates: within a stratum (post-stratification) or at a given propensity (IPW), unsampled cells are assumed to exceed their limit as often as sampled ones. Nothing in the data can confirm this. Sampled cells are streets (the roads snapshot holds only major roads, so a cell far from a major road can still sit on a busy minor street), and phones may be switched on where it is noticeably loud; both would make every reweighted figure here an upper bound for the bbox rather than a city rate.",
+    "population": "cells in the bbox (a lon/lat rectangle, not a municipal boundary)",
+    "bootstrap": "track-cluster bootstrap: resample all tracks with replacement, rebuild sampled cells and their levels from the resampled tracks; a track drawn m times enters each cell's track-weighted Leq with weight m (equivalent to m separate groups) and is never given a new id or counted as m distinct tracks; 95% CI = 2.5th and 97.5th percentiles; the same seed is used for each city. Post-stratification holds the full-data estimable strata (and collapsed groups) fixed in every replicate; a replicate where one of them has no sampled cell is counted as failed and the CI is conditional on the successful replicates. IPW replicates whose fit fails or does not converge are counted and excluded likewise",
+    "ci_note": "2.5th-97.5th percentile of the track-cluster bootstrap. Few effective tracks and a share near 100% make percentile intervals likely too narrow; an upper end of 100% means the bootstrap cannot exclude every cell being over, not that every cell is over",
+    "min_sampled_cells_per_stratum": 5,
+    "calibration_shifts_db": [
+      -3.0,
+      -5.0,
+      -10.0
+    ],
+    "determinism": "output is identical across runs at a fixed commit and environment; provenance embeds the git SHA (MAUNAM_GIT_SHA if set, else git rev-parse HEAD), Python and package versions, which change with them",
+    "road_bands_m": [
+      "0-50",
+      "50-150",
+      "150-300",
+      "300-600",
+      ">600"
+    ],
+    "poi_radius_m": 500.0,
+    "poi_bands": [
+      "0",
+      "1-4",
+      "5-14",
+      ">=15"
+    ],
+    "ipw_trim_percentile": 99.0,
+    "ridge": 1.0,
+    "sensitivity": "drop the 1, 3, 5 tracks with the most samples and re-estimate"
+  },
+  "cities": {
+    "chennai": {
+      "layers": {
+        "roads": true,
+        "landuse": true,
+        "pois": true,
+        "note": "roads snapshot holds only OSM motorway/trunk/primary/secondary/tertiary (links merged into their class); minor and residential streets are absent, so 'distance to nearest road' means distance to the nearest MAJOR road"
+      },
+      "population": {
+        "name": "cells in the bbox",
+        "definition": "every 150 m cell of the pipeline grid (ml/grid.py, EPSG:32644) whose centre lies inside the city's lon/lat bbox [80.1, 12.85, 80.33, 13.2]; minus cells whose centre lies more than 1 cell (150 m) east of the easternmost mapped OSM feature (road vertex, land-use vertex or POI) within ±1500 m of its latitude (treated as Bay of Bengal); measured cells are always kept",
+        "not_a_city_boundary": "the bbox is a lon/lat rectangle, not a municipal boundary: it includes peri-urban land, lakes, tanks and rivers. No water layer is in the committed snapshots, so inland water is not masked",
+        "n_cells_bbox": 42899,
+        "n_excluded_as_sea": 8873,
+        "n_measured_cells_in_sea_mask_kept": 0,
+        "n_measured_cells_outside_bbox_added": 0,
+        "n_cells": 34026,
+        "area_km2": 765.6
+      },
+      "reproduction": {
+        "production_path": {
+          "n_points": 17217,
+          "n_tracks": 46,
+          "n_cells_measured": 168,
+          "day": {
+            "n_measured_cells": 156,
+            "n_over_limit": 153
+          },
+          "night": {
+            "n_measured_cells": 15,
+            "n_over_limit": 13
+          }
+        },
+        "bootstrap_rebuild_path": {
+          "n_cells_measured": 168,
+          "day": {
+            "n_measured_cells": 156,
+            "n_over_limit": 153
+          },
+          "night": {
+            "n_measured_cells": 15,
+            "n_over_limit": 13
+          }
+        },
+        "cell_levels_differing_at_0.1_dB": 0,
+        "results_json_headline": {
+          "n_points": 17217,
+          "n_tracks": 46,
+          "n_cells_measured": 168,
+          "day": {
+            "n_measured_cells": 156,
+            "n_over_limit": 153
+          },
+          "night": {
+            "n_measured_cells": 15,
+            "n_over_limit": 13
+          }
+        },
+        "matches_results_json": true
+      },
+      "cleaning_idempotent": true,
+      "covariates": {
+        "road_band": {
+          "population": {
+            "0-50": 0.1862,
+            "50-150": 0.2655,
+            "150-300": 0.228,
+            "300-600": 0.2026,
+            ">600": 0.1178
+          },
+          "sampled": {
+            "0-50": 0.5119,
+            "50-150": 0.256,
+            "150-300": 0.1012,
+            "300-600": 0.0952,
+            ">600": 0.0357
+          },
+          "tvd": 0.3257
+        },
+        "road_class": {
+          "population": {
+            "motorway": 0.0006,
+            "trunk": 0.0269,
+            "primary": 0.2669,
+            "secondary": 0.1848,
+            "tertiary": 0.5208
+          },
+          "sampled": {
+            "motorway": 0.0,
+            "trunk": 0.0,
+            "primary": 0.4583,
+            "secondary": 0.1667,
+            "tertiary": 0.375
+          },
+          "tvd": 0.1914
+        },
+        "landuse": {
+          "population": {
+            "residential": 0.035,
+            "commercial": 0.0146,
+            "industrial": 0.0583,
+            "none": 0.892
+          },
+          "sampled": {
+            "residential": 0.0833,
+            "commercial": 0.0298,
+            "industrial": 0.0119,
+            "none": 0.875
+          },
+          "tvd": 0.0635
+        },
+        "zone": {
+          "population": {
+            "industrial": 0.0579,
+            "commercial": 0.0124,
+            "residential": 0.8727,
+            "silence": 0.057
+          },
+          "sampled": {
+            "industrial": 0.0119,
+            "commercial": 0.0298,
+            "residential": 0.7976,
+            "silence": 0.1607
+          },
+          "tvd": 0.1211
+        },
+        "poi_band": {
+          "population": {
+            "0": 0.4,
+            "1-4": 0.3518,
+            "5-14": 0.2044,
+            ">=15": 0.0438
+          },
+          "sampled": {
+            "0": 0.0536,
+            "1-4": 0.3095,
+            "5-14": 0.5417,
+            ">=15": 0.0952
+          },
+          "tvd": 0.3887
+        },
+        "numeric": {
+          "dist_road_m": {
+            "population_median": 175.1,
+            "sampled_median": 48.7
+          },
+          "poi_count": {
+            "population_median": 1.0,
+            "sampled_median": 7.0
+          },
+          "dist_poi_m": {
+            "population_median": 389.6,
+            "sampled_median": 148.9
+          }
+        }
+      },
+      "outcome_support": {
+        "day": {
+          "n_cells": 156,
+          "single_track_share": 0.8782,
+          "median_tracks": 1.0,
+          "median_samples": 24.0,
+          "median_recording_seconds": 26.0,
+          "p90_recording_seconds": 490.5
+        },
+        "night": {
+          "n_cells": 15,
+          "single_track_share": 1.0,
+          "median_tracks": 1.0,
+          "median_samples": 13.0,
+          "median_recording_seconds": 12.0,
+          "p90_recording_seconds": 151.0
+        }
+      },
+      "sampled_day_level_by_road_band": {
+        "0-50": {
+          "n_sampled_cells": 81,
+          "median_laeq_db": 83.2
+        },
+        "50-150": {
+          "n_sampled_cells": 41,
+          "median_laeq_db": 82.5
+        },
+        "150-300": {
+          "n_sampled_cells": 14,
+          "median_laeq_db": 72.1
+        },
+        "300-600": {
+          "n_sampled_cells": 14,
+          "median_laeq_db": 80.2
+        },
+        ">600": {
+          "n_sampled_cells": 6,
+          "median_laeq_db": 81.2
+        }
+      },
+      "estimates": {
+        "day": {
+          "n_sampled_cells": 156,
+          "n_over_limit": 153,
+          "naive": {
+            "estimate": 0.9808,
+            "ci95": [
+              0.94,
+              1.0
+            ],
+            "ci95_note": "2.5th-97.5th percentile of the track-cluster bootstrap. Few effective tracks and a share near 100% make percentile intervals likely too narrow; an upper end of 100% means the bootstrap cannot exclude every cell being over, not that every cell is over",
+            "scope": "sampled cells only (along measured routes); equals the headline share",
+            "n_not_over": 3,
+            "median_margin_over_limit_db": 27.4,
+            "design_effect_bootstrap": 1.83,
+            "effective_n_cells": 85.2,
+            "wilson95_design_effect_adjusted": [
+              0.9248,
+              0.9953
+            ],
+            "wilson_note": "Wilson score interval on n / design effect, design effect = bootstrap variance of the naive share ÷ p(1-p)/n; undefined when p is 0 or 1"
+          },
+          "tracks": {
+            "n_tracks": 39,
+            "kish_ess_tracks_by_samples": 4.9,
+            "kish_ess_tracks_by_cells": 5.0,
+            "definition": "Kish effective number of tracks (Σ s)² / Σ s², s = a track's share of the period's samples (by_samples) or of its sampled cells (by_cells); the bootstrap resamples tracks, so this, not the cell count, bounds how much information the CIs rest on"
+          },
+          "post_stratified": {
+            "estimate": 0.9607,
+            "ci95": [
+              0.9233,
+              1.0
+            ],
+            "strata": "road-distance band × OSM land use",
+            "n_strata": 20,
+            "n_strata_estimable": 6,
+            "min_sampled_cells_per_stratum": 5,
+            "unestimable_population_share": 0.0961,
+            "unsampled_population_share": 0.0575,
+            "unestimable_rule": "strata with fewer than 5 sampled cells (including none) are left out of the estimate and covered only by the bounds",
+            "scope": "cells in the bbox that lie in strata with ≥ 5 sampled cells",
+            "bounds_over_unestimable_strata": [
+              0.8684,
+              0.9645
+            ],
+            "bounds_note": "bounds over unestimable strata: those strata set to 0% / 100% over; missing at random is still assumed inside the estimable strata, and the bounds exclude sampling error",
+            "table": [
+              {
+                "stratum": "0-50 m × residential",
+                "population_cells": 207,
+                "population_share": 0.0061,
+                "sampled_cells": 3,
+                "sampled_over": 3,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "0-50 m × commercial",
+                "population_cells": 221,
+                "population_share": 0.0065,
+                "sampled_cells": 3,
+                "sampled_over": 3,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "0-50 m × industrial",
+                "population_cells": 312,
+                "population_share": 0.0092,
+                "sampled_cells": 1,
+                "sampled_over": 1,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "0-50 m × none",
+                "population_cells": 5594,
+                "population_share": 0.1644,
+                "sampled_cells": 74,
+                "sampled_over": 73,
+                "share_over": 0.9865,
+                "estimable": true,
+                "weight": 0.359
+              },
+              {
+                "stratum": "50-150 m × residential",
+                "population_cells": 405,
+                "population_share": 0.0119,
+                "sampled_cells": 9,
+                "sampled_over": 9,
+                "share_over": 1.0,
+                "estimable": true,
+                "weight": 0.214
+              },
+              {
+                "stratum": "50-150 m × commercial",
+                "population_cells": 167,
+                "population_share": 0.0049,
+                "sampled_cells": 1,
+                "sampled_over": 1,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "50-150 m × industrial",
+                "population_cells": 585,
+                "population_share": 0.0172,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "50-150 m × none",
+                "population_cells": 7876,
+                "population_share": 0.2315,
+                "sampled_cells": 31,
+                "sampled_over": 31,
+                "share_over": 1.0,
+                "estimable": true,
+                "weight": 1.206
+              },
+              {
+                "stratum": "150-300 m × residential",
+                "population_cells": 330,
+                "population_share": 0.0097,
+                "sampled_cells": 1,
+                "sampled_over": 1,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "150-300 m × commercial",
+                "population_cells": 75,
+                "population_share": 0.0022,
+                "sampled_cells": 1,
+                "sampled_over": 1,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "150-300 m × industrial",
+                "population_cells": 555,
+                "population_share": 0.0163,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "150-300 m × none",
+                "population_cells": 6798,
+                "population_share": 0.1998,
+                "sampled_cells": 12,
+                "sampled_over": 10,
+                "share_over": 0.8333,
+                "estimable": true,
+                "weight": 2.689
+              },
+              {
+                "stratum": "300-600 m × residential",
+                "population_cells": 195,
+                "population_share": 0.0057,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "300-600 m × commercial",
+                "population_cells": 34,
+                "population_share": 0.001,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "300-600 m × industrial",
+                "population_cells": 388,
+                "population_share": 0.0114,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "300-600 m × none",
+                "population_cells": 6276,
+                "population_share": 0.1844,
+                "sampled_cells": 14,
+                "sampled_over": 14,
+                "share_over": 1.0,
+                "estimable": true,
+                "weight": 2.128
+              },
+              {
+                "stratum": ">600 m × residential",
+                "population_cells": 54,
+                "population_share": 0.0016,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": ">600 m × commercial",
+                "population_cells": 1,
+                "population_share": 0.0,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": ">600 m × industrial",
+                "population_cells": 145,
+                "population_share": 0.0043,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": ">600 m × none",
+                "population_cells": 3808,
+                "population_share": 0.1119,
+                "sampled_cells": 6,
+                "sampled_over": 6,
+                "share_over": 1.0,
+                "estimable": true,
+                "weight": 3.013
+              }
+            ],
+            "collapsed": {
+              "estimate": 0.9623,
+              "ci95": [
+                0.9261,
+                1.0
+              ],
+              "rule": "within each category, thin strata are merged with adjacent bands (in band order) until each group has ≥ 5 sampled cells; a short tail joins the previous group; a category with fewer than 5 sampled cells in all bands stays unestimable. Merging assumes adjacent bands share an over-limit rate",
+              "n_groups": 8,
+              "n_groups_estimable": 7,
+              "unestimable_population_share": 0.0583,
+              "bounds_over_unestimable_strata": [
+                0.9061,
+                0.9645
+              ],
+              "groups": [
+                {
+                  "stratum": "0-50 m + 50-150 m + 150-300 m + 300-600 m + >600 m × residential",
+                  "population_cells": 1191,
+                  "population_share": 0.035,
+                  "sampled_cells": 13,
+                  "sampled_over": 13,
+                  "share_over": 1.0,
+                  "estimable": true,
+                  "weight": 0.443
+                },
+                {
+                  "stratum": "0-50 m + 50-150 m + 150-300 m + 300-600 m + >600 m × commercial",
+                  "population_cells": 498,
+                  "population_share": 0.0146,
+                  "sampled_cells": 5,
+                  "sampled_over": 5,
+                  "share_over": 1.0,
+                  "estimable": true,
+                  "weight": 0.482
+                },
+                {
+                  "stratum": "0-50 m + 50-150 m + 150-300 m + 300-600 m + >600 m × industrial",
+                  "population_cells": 1985,
+                  "population_share": 0.0583,
+                  "sampled_cells": 1,
+                  "sampled_over": 1,
+                  "share_over": 1.0,
+                  "estimable": false,
+                  "weight": null
+                },
+                {
+                  "stratum": "0-50 m × none",
+                  "population_cells": 5594,
+                  "population_share": 0.1644,
+                  "sampled_cells": 74,
+                  "sampled_over": 73,
+                  "share_over": 0.9865,
+                  "estimable": true,
+                  "weight": 0.366
+                },
+                {
+                  "stratum": "50-150 m × none",
+                  "population_cells": 7876,
+                  "population_share": 0.2315,
+                  "sampled_cells": 31,
+                  "sampled_over": 31,
+                  "share_over": 1.0,
+                  "estimable": true,
+                  "weight": 1.229
+                },
+                {
+                  "stratum": "150-300 m × none",
+                  "population_cells": 6798,
+                  "population_share": 0.1998,
+                  "sampled_cells": 12,
+                  "sampled_over": 10,
+                  "share_over": 0.8333,
+                  "estimable": true,
+                  "weight": 2.74
+                },
+                {
+                  "stratum": "300-600 m × none",
+                  "population_cells": 6276,
+                  "population_share": 0.1844,
+                  "sampled_cells": 14,
+                  "sampled_over": 14,
+                  "share_over": 1.0,
+                  "estimable": true,
+                  "weight": 2.169
+                },
+                {
+                  "stratum": ">600 m × none",
+                  "population_cells": 3808,
+                  "population_share": 0.1119,
+                  "sampled_cells": 6,
+                  "sampled_over": 6,
+                  "share_over": 1.0,
+                  "estimable": true,
+                  "weight": 3.07
+                }
+              ]
+            }
+          },
+          "ipw": {
+            "estimate": 0.9746,
+            "ci95": [
+              0.9295,
+              1.0
+            ],
+            "estimate_untrimmed": 0.9747,
+            "ci95_untrimmed": [
+              0.9301,
+              1.0
+            ],
+            "model": "logistic P(sampled | covariates), Newton–Raphson, ridge 1 on standardised non-intercept coefficients",
+            "ridge_note": "a ridge of 1 on standardised coefficients with tens of thousands of cells is effectively unpenalised; it only keeps rare categories finite",
+            "covariates": [
+              "log1p_dist_road_m",
+              "road_class=motorway",
+              "road_class=trunk",
+              "road_class=primary",
+              "road_class=secondary",
+              "landuse=residential",
+              "landuse=commercial",
+              "landuse=industrial",
+              "silence_zone",
+              "log1p_poi_count"
+            ],
+            "coefficients_standardised": {
+              "intercept": -6.235,
+              "log1p_dist_road_m": -0.545,
+              "road_class=motorway": -0.079,
+              "road_class=trunk": -0.567,
+              "road_class=primary": 0.404,
+              "road_class=secondary": -0.03,
+              "landuse=residential": 0.146,
+              "landuse=commercial": -0.027,
+              "landuse=industrial": -0.405,
+              "silence_zone": 0.014,
+              "log1p_poi_count": 0.731
+            },
+            "converged": true,
+            "trim": "weights capped at their 99th percentile",
+            "weight_cap": 787.7,
+            "n_weights_trimmed": 2,
+            "max_weight_after_trim": 787.7,
+            "max_weight_untrimmed": 910.8,
+            "effective_sample_size": 70.5,
+            "effective_sample_size_untrimmed": 69.7,
+            "scope": "all cells in the bbox, extrapolating through the logistic model"
+          },
+          "bootstrap": {
+            "replicates": 1000,
+            "post_stratified_failed": 28,
+            "post_stratified_collapsed_failed": 71,
+            "ipw_fit_failed": 0,
+            "ipw_not_converged": 0,
+            "valid": {
+              "naive": 1000,
+              "post_stratified": 972,
+              "post_stratified_collapsed": 929,
+              "ipw": 1000,
+              "ipw_untrimmed": 1000
+            },
+            "sampled_cells_range": [
+              30,
+              151
+            ],
+            "ci_conditional_on": "successful replicates: post-stratified replicates fail when a stratum of the full-data estimable set has no sampled cell; IPW replicates fail when the logistic fit is singular or does not converge"
+          }
+        },
+        "night": {
+          "n_sampled_cells": 15,
+          "n_over_limit": 13,
+          "naive": {
+            "estimate": 0.8667,
+            "ci95": [
+              0.6667,
+              1.0
+            ],
+            "ci95_note": "2.5th-97.5th percentile of the track-cluster bootstrap. Few effective tracks and a share near 100% make percentile intervals likely too narrow; an upper end of 100% means the bootstrap cannot exclude every cell being over, not that every cell is over",
+            "scope": "sampled cells only (along measured routes); equals the headline share",
+            "n_not_over": 2,
+            "median_margin_over_limit_db": 24.6,
+            "design_effect_bootstrap": 1.81,
+            "effective_n_cells": 8.3,
+            "wilson95_design_effect_adjusted": [
+              0.5272,
+              0.9743
+            ],
+            "wilson_note": "Wilson score interval on n / design effect, design effect = bootstrap variance of the naive share ÷ p(1-p)/n; undefined when p is 0 or 1"
+          },
+          "tracks": {
+            "n_tracks": 8,
+            "kish_ess_tracks_by_samples": 1.1,
+            "kish_ess_tracks_by_cells": 6.4,
+            "definition": "Kish effective number of tracks (Σ s)² / Σ s², s = a track's share of the period's samples (by_samples) or of its sampled cells (by_cells); the bootstrap resamples tracks, so this, not the cell count, bounds how much information the CIs rest on"
+          },
+          "post_stratified": {
+            "estimate": null,
+            "ci95": [
+              null,
+              null
+            ],
+            "strata": "road-distance band × OSM land use",
+            "n_strata": 20,
+            "n_strata_estimable": 0,
+            "min_sampled_cells_per_stratum": 5,
+            "unestimable_population_share": 1.0,
+            "unsampled_population_share": 0.1847,
+            "unestimable_rule": "strata with fewer than 5 sampled cells (including none) are left out of the estimate and covered only by the bounds",
+            "scope": "cells in the bbox that lie in strata with ≥ 5 sampled cells",
+            "bounds_over_unestimable_strata": [
+              0.0,
+              1.0
+            ],
+            "bounds_note": "bounds over unestimable strata: those strata set to 0% / 100% over; missing at random is still assumed inside the estimable strata, and the bounds exclude sampling error",
+            "table": [
+              {
+                "stratum": "0-50 m × residential",
+                "population_cells": 207,
+                "population_share": 0.0061,
+                "sampled_cells": 1,
+                "sampled_over": 1,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "0-50 m × commercial",
+                "population_cells": 221,
+                "population_share": 0.0065,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "0-50 m × industrial",
+                "population_cells": 312,
+                "population_share": 0.0092,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "0-50 m × none",
+                "population_cells": 5594,
+                "population_share": 0.1644,
+                "sampled_cells": 4,
+                "sampled_over": 4,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "50-150 m × residential",
+                "population_cells": 405,
+                "population_share": 0.0119,
+                "sampled_cells": 2,
+                "sampled_over": 2,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "50-150 m × commercial",
+                "population_cells": 167,
+                "population_share": 0.0049,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "50-150 m × industrial",
+                "population_cells": 585,
+                "population_share": 0.0172,
+                "sampled_cells": 1,
+                "sampled_over": 1,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "50-150 m × none",
+                "population_cells": 7876,
+                "population_share": 0.2315,
+                "sampled_cells": 1,
+                "sampled_over": 1,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "150-300 m × residential",
+                "population_cells": 330,
+                "population_share": 0.0097,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "150-300 m × commercial",
+                "population_cells": 75,
+                "population_share": 0.0022,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "150-300 m × industrial",
+                "population_cells": 555,
+                "population_share": 0.0163,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "150-300 m × none",
+                "population_cells": 6798,
+                "population_share": 0.1998,
+                "sampled_cells": 4,
+                "sampled_over": 2,
+                "share_over": 0.5,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "300-600 m × residential",
+                "population_cells": 195,
+                "population_share": 0.0057,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "300-600 m × commercial",
+                "population_cells": 34,
+                "population_share": 0.001,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "300-600 m × industrial",
+                "population_cells": 388,
+                "population_share": 0.0114,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "300-600 m × none",
+                "population_cells": 6276,
+                "population_share": 0.1844,
+                "sampled_cells": 2,
+                "sampled_over": 2,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": ">600 m × residential",
+                "population_cells": 54,
+                "population_share": 0.0016,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": ">600 m × commercial",
+                "population_cells": 1,
+                "population_share": 0.0,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": ">600 m × industrial",
+                "population_cells": 145,
+                "population_share": 0.0043,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": ">600 m × none",
+                "population_cells": 3808,
+                "population_share": 0.1119,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              }
+            ],
+            "collapsed": {
+              "estimate": 0.8146,
+              "ci95": [
+                0.4438,
+                1.0
+              ],
+              "rule": "within each category, thin strata are merged with adjacent bands (in band order) until each group has ≥ 5 sampled cells; a short tail joins the previous group; a category with fewer than 5 sampled cells in all bands stays unestimable. Merging assumes adjacent bands share an over-limit rate",
+              "n_groups": 5,
+              "n_groups_estimable": 2,
+              "unestimable_population_share": 0.108,
+              "bounds_over_unestimable_strata": [
+                0.7266,
+                0.8346
+              ],
+              "groups": [
+                {
+                  "stratum": "0-50 m + 50-150 m + 150-300 m + 300-600 m + >600 m × residential",
+                  "population_cells": 1191,
+                  "population_share": 0.035,
+                  "sampled_cells": 3,
+                  "sampled_over": 3,
+                  "share_over": 1.0,
+                  "estimable": false,
+                  "weight": null
+                },
+                {
+                  "stratum": "0-50 m + 50-150 m + 150-300 m + 300-600 m + >600 m × commercial",
+                  "population_cells": 498,
+                  "population_share": 0.0146,
+                  "sampled_cells": 0,
+                  "sampled_over": 0,
+                  "share_over": null,
+                  "estimable": false,
+                  "weight": null
+                },
+                {
+                  "stratum": "0-50 m + 50-150 m + 150-300 m + 300-600 m + >600 m × industrial",
+                  "population_cells": 1985,
+                  "population_share": 0.0583,
+                  "sampled_cells": 1,
+                  "sampled_over": 1,
+                  "share_over": 1.0,
+                  "estimable": false,
+                  "weight": null
+                },
+                {
+                  "stratum": "0-50 m + 50-150 m × none",
+                  "population_cells": 13470,
+                  "population_share": 0.3959,
+                  "sampled_cells": 5,
+                  "sampled_over": 5,
+                  "share_over": 1.0,
+                  "estimable": true,
+                  "weight": 0.976
+                },
+                {
+                  "stratum": "150-300 m + 300-600 m + >600 m × none",
+                  "population_cells": 16882,
+                  "population_share": 0.4962,
+                  "sampled_cells": 6,
+                  "sampled_over": 4,
+                  "share_over": 0.6667,
+                  "estimable": true,
+                  "weight": 1.02
+                }
+              ]
+            }
+          },
+          "ipw": {
+            "estimate": 0.7762,
+            "ci95": [
+              0.3347,
+              1.0
+            ],
+            "estimate_untrimmed": 0.7775,
+            "ci95_untrimmed": [
+              0.3335,
+              1.0
+            ],
+            "model": "logistic P(sampled | covariates), Newton–Raphson, ridge 1 on standardised non-intercept coefficients",
+            "ridge_note": "a ridge of 1 on standardised coefficients with tens of thousands of cells is effectively unpenalised; it only keeps rare categories finite",
+            "covariates": [
+              "log1p_dist_road_m",
+              "road_class=motorway",
+              "road_class=trunk",
+              "road_class=primary",
+              "road_class=secondary",
+              "landuse=residential",
+              "landuse=commercial",
+              "landuse=industrial",
+              "silence_zone",
+              "log1p_poi_count"
+            ],
+            "coefficients_standardised": {
+              "intercept": -8.151,
+              "log1p_dist_road_m": -0.425,
+              "road_class=motorway": -0.049,
+              "road_class=trunk": -0.323,
+              "road_class=primary": 0.063,
+              "road_class=secondary": 0.162,
+              "landuse=residential": 0.332,
+              "landuse=commercial": -0.273,
+              "landuse=industrial": 0.086,
+              "silence_zone": -0.587,
+              "log1p_poi_count": 0.316
+            },
+            "converged": true,
+            "trim": "weights capped at their 99th percentile",
+            "weight_cap": 4574.7,
+            "n_weights_trimmed": 1,
+            "max_weight_after_trim": 4574.7,
+            "max_weight_untrimmed": 4731.2,
+            "effective_sample_size": 10.2,
+            "effective_sample_size_untrimmed": 10.2,
+            "scope": "all cells in the bbox, extrapolating through the logistic model"
+          },
+          "bootstrap": {
+            "replicates": 1000,
+            "post_stratified_failed": 0,
+            "post_stratified_collapsed_failed": 22,
+            "ipw_fit_failed": 5,
+            "ipw_not_converged": 0,
+            "valid": {
+              "naive": 1000,
+              "post_stratified": 0,
+              "post_stratified_collapsed": 978,
+              "ipw": 995,
+              "ipw_untrimmed": 995
+            },
+            "sampled_cells_range": [
+              1,
+              15
+            ],
+            "ci_conditional_on": "successful replicates: post-stratified replicates fail when a stratum of the full-data estimable set has no sampled cell; IPW replicates fail when the logistic fit is singular or does not converge"
+          },
+          "warning": "Night estimates use only cells with a MEASURED night level (imputed levels are excluded). So few cells qualify that every night estimate here is extremely uncertain and should not be quoted as a city-wide figure."
+        }
+      },
+      "overlap": {
+        "day": {
+          "propensity_sampled": {
+            "p0": 0.0011,
+            "p1": 0.00127,
+            "p5": 0.00172,
+            "p25": 0.00468,
+            "p50": 0.0102,
+            "p75": 0.0236,
+            "p95": 0.0528,
+            "p99": 0.0847,
+            "p100": 0.106
+          },
+          "propensity_unsampled": {
+            "p0": 3.57e-06,
+            "p1": 2.84e-05,
+            "p5": 0.00029,
+            "p25": 0.000787,
+            "p50": 0.00182,
+            "p75": 0.00506,
+            "p95": 0.0173,
+            "p99": 0.037,
+            "p100": 0.178
+          },
+          "population_share_below_min_sampled_propensity": 0.3408,
+          "population_share_in_unestimable_strata": 0.0961,
+          "population_share_in_strata_without_sampled_cells": 0.0575
+        },
+        "night": {
+          "propensity_sampled": {
+            "p0": 0.000211,
+            "p1": 0.000221,
+            "p5": 0.000257,
+            "p25": 0.000385,
+            "p50": 0.000578,
+            "p75": 0.000959,
+            "p95": 0.00395,
+            "p99": 0.00429,
+            "p100": 0.00438
+          },
+          "propensity_unsampled": {
+            "p0": 2.16e-06,
+            "p1": 2.13e-05,
+            "p5": 5.6e-05,
+            "p25": 0.000176,
+            "p50": 0.000284,
+            "p75": 0.000488,
+            "p95": 0.00125,
+            "p99": 0.00304,
+            "p100": 0.011
+          },
+          "population_share_below_min_sampled_propensity": 0.3438,
+          "population_share_in_unestimable_strata": 1.0,
+          "population_share_in_strata_without_sampled_cells": 0.1847
+        }
+      },
+      "calibration_sensitivity": {
+        "-3 dB": {
+          "shift_db": -3.0,
+          "day": {
+            "n_over_limit": 150,
+            "naive": 0.9615,
+            "post_stratified": 0.9398,
+            "post_stratified_collapsed": 0.9422,
+            "ipw": 0.9176,
+            "ipw_untrimmed": 0.9179
+          },
+          "night": {
+            "n_over_limit": 12,
+            "naive": 0.8,
+            "post_stratified": null,
+            "post_stratified_collapsed": 0.7219,
+            "ipw": 0.6936,
+            "ipw_untrimmed": 0.6953
+          }
+        },
+        "-5 dB": {
+          "shift_db": -5.0,
+          "day": {
+            "n_over_limit": 149,
+            "naive": 0.9551,
+            "post_stratified": 0.9398,
+            "post_stratified_collapsed": 0.9391,
+            "ipw": 0.9093,
+            "ipw_untrimmed": 0.9098
+          },
+          "night": {
+            "n_over_limit": 12,
+            "naive": 0.8,
+            "post_stratified": null,
+            "post_stratified_collapsed": 0.7219,
+            "ipw": 0.6936,
+            "ipw_untrimmed": 0.6953
+          }
+        },
+        "-10 dB": {
+          "shift_db": -10.0,
+          "day": {
+            "n_over_limit": 142,
+            "naive": 0.9103,
+            "post_stratified": 0.8656,
+            "post_stratified_collapsed": 0.8619,
+            "ipw": 0.8506,
+            "ipw_untrimmed": 0.8512
+          },
+          "night": {
+            "n_over_limit": 11,
+            "naive": 0.7333,
+            "post_stratified": null,
+            "post_stratified_collapsed": 0.7219,
+            "ipw": 0.6561,
+            "ipw_untrimmed": 0.6581
+          }
+        }
+      },
+      "sensitivity": {
+        "drop_top_1": {
+          "dropped_tracks": [
+            "366338"
+          ],
+          "dropped_samples": 5600,
+          "day": {
+            "n_sampled_cells": 155,
+            "n_over_limit": 153,
+            "naive": 0.9871,
+            "post_stratified": 0.9774,
+            "unestimable_population_share": 0.0961,
+            "ipw": 0.9896
+          },
+          "night": {
+            "n_sampled_cells": 13,
+            "n_over_limit": 13,
+            "naive": 1.0,
+            "post_stratified": null,
+            "unestimable_population_share": 1.0,
+            "ipw": 1.0
+          }
+        },
+        "drop_top_3": {
+          "dropped_tracks": [
+            "366338",
+            "466482",
+            "347580"
+          ],
+          "dropped_samples": 12311,
+          "day": {
+            "n_sampled_cells": 78,
+            "n_over_limit": 76,
+            "naive": 0.9744,
+            "post_stratified": 0.9681,
+            "unestimable_population_share": 0.208,
+            "ipw": 0.9837
+          },
+          "night": {
+            "n_sampled_cells": 13,
+            "n_over_limit": 13,
+            "naive": 1.0,
+            "post_stratified": null,
+            "unestimable_population_share": 1.0,
+            "ipw": 1.0
+          }
+        },
+        "drop_top_5": {
+          "dropped_tracks": [
+            "366338",
+            "466482",
+            "347580",
+            "466479",
+            "466507"
+          ],
+          "dropped_samples": 13677,
+          "day": {
+            "n_sampled_cells": 69,
+            "n_over_limit": 67,
+            "naive": 0.971,
+            "post_stratified": 0.9671,
+            "unestimable_population_share": 0.2199,
+            "ipw": 0.9809
+          },
+          "night": {
+            "n_sampled_cells": 13,
+            "n_over_limit": 13,
+            "naive": 1.0,
+            "post_stratified": null,
+            "unestimable_population_share": 1.0,
+            "ipw": 1.0
+          }
+        }
+      },
+      "n_tracks": 46
+    },
+    "bengaluru": {
+      "layers": {
+        "roads": false,
+        "landuse": false,
+        "pois": true,
+        "note": "no OSM roads or land-use snapshot for this city (Overpass timeouts); only POI density, distance to the nearest POI and the silence-zone flag are available, and every non-silence cell is zoned residential by assumption"
+      },
+      "population": {
+        "name": "cells in the bbox",
+        "definition": "every 150 m cell of the pipeline grid (ml/grid.py, EPSG:32643) whose centre lies inside the city's lon/lat bbox [77.45, 12.83, 77.78, 13.14]; no cells excluded (inland city); measured cells are always kept",
+        "not_a_city_boundary": "the bbox is a lon/lat rectangle, not a municipal boundary: it includes peri-urban land, lakes, tanks and rivers. No water layer is in the committed snapshots, so inland water is not masked",
+        "n_cells_bbox": 54651,
+        "n_excluded_as_sea": 0,
+        "n_measured_cells_in_sea_mask_kept": 0,
+        "n_measured_cells_outside_bbox_added": 0,
+        "n_cells": 54651,
+        "area_km2": 1229.6
+      },
+      "reproduction": {
+        "production_path": {
+          "n_points": 44081,
+          "n_tracks": 298,
+          "n_cells_measured": 392,
+          "day": {
+            "n_measured_cells": 364,
+            "n_over_limit": 344
+          },
+          "night": {
+            "n_measured_cells": 35,
+            "n_over_limit": 31
+          }
+        },
+        "bootstrap_rebuild_path": {
+          "n_cells_measured": 392,
+          "day": {
+            "n_measured_cells": 364,
+            "n_over_limit": 344
+          },
+          "night": {
+            "n_measured_cells": 35,
+            "n_over_limit": 31
+          }
+        },
+        "cell_levels_differing_at_0.1_dB": 0,
+        "results_json_headline": {
+          "n_points": 44081,
+          "n_tracks": 298,
+          "n_cells_measured": 392,
+          "day": {
+            "n_measured_cells": 364,
+            "n_over_limit": 344
+          },
+          "night": {
+            "n_measured_cells": 35,
+            "n_over_limit": 31
+          }
+        },
+        "matches_results_json": true
+      },
+      "cleaning_idempotent": true,
+      "covariates": {
+        "zone": {
+          "population": {
+            "industrial": 0.0,
+            "commercial": 0.0,
+            "residential": 0.9254,
+            "silence": 0.0746
+          },
+          "sampled": {
+            "industrial": 0.0,
+            "commercial": 0.0,
+            "residential": 0.6862,
+            "silence": 0.3138
+          },
+          "tvd": 0.2392
+        },
+        "poi_band": {
+          "population": {
+            "0": 0.2451,
+            "1-4": 0.3803,
+            "5-14": 0.2783,
+            ">=15": 0.0962
+          },
+          "sampled": {
+            "0": 0.0026,
+            "1-4": 0.1403,
+            "5-14": 0.2857,
+            ">=15": 0.5714
+          },
+          "tvd": 0.4826
+        },
+        "numeric": {
+          "poi_count": {
+            "population_median": 3.0,
+            "sampled_median": 17.0
+          },
+          "dist_poi_m": {
+            "population_median": 264.2,
+            "sampled_median": 95.1
+          }
+        }
+      },
+      "outcome_support": {
+        "day": {
+          "n_cells": 364,
+          "single_track_share": 0.7005,
+          "median_tracks": 1.0,
+          "median_samples": 47.5,
+          "median_recording_seconds": 52.0,
+          "p90_recording_seconds": 305.4
+        },
+        "night": {
+          "n_cells": 35,
+          "single_track_share": 0.9143,
+          "median_tracks": 1.0,
+          "median_samples": 23.0,
+          "median_recording_seconds": 27.0,
+          "p90_recording_seconds": 110.4
+        }
+      },
+      "sampled_day_level_by_road_band": null,
+      "estimates": {
+        "day": {
+          "n_sampled_cells": 364,
+          "n_over_limit": 344,
+          "naive": {
+            "estimate": 0.9451,
+            "ci95": [
+              0.9209,
+              0.9624
+            ],
+            "ci95_note": "2.5th-97.5th percentile of the track-cluster bootstrap. Few effective tracks and a share near 100% make percentile intervals likely too narrow; an upper end of 100% means the bootstrap cannot exclude every cell being over, not that every cell is over",
+            "scope": "sampled cells only (along measured routes); equals the headline share",
+            "n_not_over": 20,
+            "median_margin_over_limit_db": 25.4,
+            "design_effect_bootstrap": 0.81,
+            "effective_n_cells": 449.0,
+            "wilson95_design_effect_adjusted": [
+              0.92,
+              0.9626
+            ],
+            "wilson_note": "Wilson score interval on n / design effect, design effect = bootstrap variance of the naive share ÷ p(1-p)/n; undefined when p is 0 or 1"
+          },
+          "tracks": {
+            "n_tracks": 273,
+            "kish_ess_tracks_by_samples": 37.2,
+            "kish_ess_tracks_by_cells": 59.2,
+            "definition": "Kish effective number of tracks (Σ s)² / Σ s², s = a track's share of the period's samples (by_samples) or of its sampled cells (by_cells); the bootstrap resamples tracks, so this, not the cell count, bounds how much information the CIs rest on"
+          },
+          "post_stratified": {
+            "estimate": 0.9058,
+            "ci95": [
+              0.8393,
+              0.9356
+            ],
+            "strata": "POI-density band × silence zone",
+            "n_strata": 8,
+            "n_strata_estimable": 5,
+            "min_sampled_cells_per_stratum": 5,
+            "unestimable_population_share": 0.2577,
+            "unsampled_population_share": 0.0,
+            "unestimable_rule": "strata with fewer than 5 sampled cells (including none) are left out of the estimate and covered only by the bounds",
+            "scope": "cells in the bbox that lie in strata with ≥ 5 sampled cells",
+            "bounds_over_unestimable_strata": [
+              0.6724,
+              0.93
+            ],
+            "bounds_note": "bounds over unestimable strata: those strata set to 0% / 100% over; missing at random is still assumed inside the estimable strata, and the bounds exclude sampling error",
+            "table": [
+              {
+                "stratum": "0 POIs × other zone",
+                "population_cells": 13397,
+                "population_share": 0.2451,
+                "sampled_cells": 1,
+                "sampled_over": 1,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "1-4 POIs × other zone",
+                "population_cells": 20097,
+                "population_share": 0.3677,
+                "sampled_cells": 42,
+                "sampled_over": 37,
+                "share_over": 0.881,
+                "estimable": true,
+                "weight": 4.246
+              },
+              {
+                "stratum": "1-4 POIs × silence zone",
+                "population_cells": 686,
+                "population_share": 0.0126,
+                "sampled_cells": 3,
+                "sampled_over": 3,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "5-14 POIs × other zone",
+                "population_cells": 13475,
+                "population_share": 0.2466,
+                "sampled_cells": 82,
+                "sampled_over": 75,
+                "share_over": 0.9146,
+                "estimable": true,
+                "weight": 1.458
+              },
+              {
+                "stratum": "5-14 POIs × silence zone",
+                "population_cells": 1737,
+                "population_share": 0.0318,
+                "sampled_cells": 21,
+                "sampled_over": 20,
+                "share_over": 0.9524,
+                "estimable": true,
+                "weight": 0.734
+              },
+              {
+                "stratum": ">=15 POIs × other zone",
+                "population_cells": 3606,
+                "population_share": 0.066,
+                "sampled_cells": 120,
+                "sampled_over": 114,
+                "share_over": 0.95,
+                "estimable": true,
+                "weight": 0.267
+              },
+              {
+                "stratum": ">=15 POIs × silence zone",
+                "population_cells": 1653,
+                "population_share": 0.0302,
+                "sampled_cells": 95,
+                "sampled_over": 94,
+                "share_over": 0.9895,
+                "estimable": true,
+                "weight": 0.154
+              }
+            ],
+            "collapsed": {
+              "estimate": 0.9022,
+              "ci95": [
+                0.83,
+                0.9343
+              ],
+              "rule": "within each category, thin strata are merged with adjacent bands (in band order) until each group has ≥ 5 sampled cells; a short tail joins the previous group; a category with fewer than 5 sampled cells in all bands stays unestimable. Merging assumes adjacent bands share an over-limit rate",
+              "n_groups": 5,
+              "n_groups_estimable": 5,
+              "unestimable_population_share": 0.0,
+              "bounds_over_unestimable_strata": [
+                0.9022,
+                0.9022
+              ],
+              "groups": [
+                {
+                  "stratum": "0 POIs + 1-4 POIs × other zone",
+                  "population_cells": 33494,
+                  "population_share": 0.6129,
+                  "sampled_cells": 43,
+                  "sampled_over": 38,
+                  "share_over": 0.8837,
+                  "estimable": true,
+                  "weight": 5.188
+                },
+                {
+                  "stratum": "5-14 POIs × other zone",
+                  "population_cells": 13475,
+                  "population_share": 0.2466,
+                  "sampled_cells": 82,
+                  "sampled_over": 75,
+                  "share_over": 0.9146,
+                  "estimable": true,
+                  "weight": 1.095
+                },
+                {
+                  "stratum": ">=15 POIs × other zone",
+                  "population_cells": 3606,
+                  "population_share": 0.066,
+                  "sampled_cells": 120,
+                  "sampled_over": 114,
+                  "share_over": 0.95,
+                  "estimable": true,
+                  "weight": 0.2
+                },
+                {
+                  "stratum": "0 POIs + 1-4 POIs + 5-14 POIs × silence zone",
+                  "population_cells": 2423,
+                  "population_share": 0.0443,
+                  "sampled_cells": 24,
+                  "sampled_over": 23,
+                  "share_over": 0.9583,
+                  "estimable": true,
+                  "weight": 0.672
+                },
+                {
+                  "stratum": ">=15 POIs × silence zone",
+                  "population_cells": 1653,
+                  "population_share": 0.0302,
+                  "sampled_cells": 95,
+                  "sampled_over": 94,
+                  "share_over": 0.9895,
+                  "estimable": true,
+                  "weight": 0.116
+                }
+              ]
+            }
+          },
+          "ipw": {
+            "estimate": 0.9087,
+            "ci95": [
+              0.8482,
+              0.9407
+            ],
+            "estimate_untrimmed": 0.9173,
+            "ci95_untrimmed": [
+              0.8615,
+              0.9462
+            ],
+            "model": "logistic P(sampled | covariates), Newton–Raphson, ridge 1 on standardised non-intercept coefficients",
+            "ridge_note": "a ridge of 1 on standardised coefficients with tens of thousands of cells is effectively unpenalised; it only keeps rare categories finite",
+            "covariates": [
+              "log1p_dist_poi_m",
+              "silence_zone",
+              "log1p_poi_count"
+            ],
+            "coefficients_standardised": {
+              "intercept": -6.341,
+              "log1p_dist_poi_m": -0.324,
+              "silence_zone": 0.055,
+              "log1p_poi_count": 1.434
+            },
+            "converged": true,
+            "trim": "weights capped at their 99th percentile",
+            "weight_cap": 1229.3,
+            "n_weights_trimmed": 4,
+            "max_weight_after_trim": 1229.3,
+            "max_weight_untrimmed": 4632.0,
+            "effective_sample_size": 93.6,
+            "effective_sample_size_untrimmed": 53.0,
+            "scope": "all cells in the bbox, extrapolating through the logistic model"
+          },
+          "bootstrap": {
+            "replicates": 1000,
+            "post_stratified_failed": 0,
+            "post_stratified_collapsed_failed": 0,
+            "ipw_fit_failed": 0,
+            "ipw_not_converged": 0,
+            "valid": {
+              "naive": 1000,
+              "post_stratified": 1000,
+              "post_stratified_collapsed": 1000,
+              "ipw": 1000,
+              "ipw_untrimmed": 1000
+            },
+            "sampled_cells_range": [
+              162,
+              325
+            ],
+            "ci_conditional_on": "successful replicates: post-stratified replicates fail when a stratum of the full-data estimable set has no sampled cell; IPW replicates fail when the logistic fit is singular or does not converge"
+          }
+        },
+        "night": {
+          "n_sampled_cells": 35,
+          "n_over_limit": 31,
+          "naive": {
+            "estimate": 0.8857,
+            "ci95": [
+              0.75,
+              0.9655
+            ],
+            "ci95_note": "2.5th-97.5th percentile of the track-cluster bootstrap. Few effective tracks and a share near 100% make percentile intervals likely too narrow; an upper end of 100% means the bootstrap cannot exclude every cell being over, not that every cell is over",
+            "scope": "sampled cells only (along measured routes); equals the headline share",
+            "n_not_over": 4,
+            "median_margin_over_limit_db": 24.5,
+            "design_effect_bootstrap": 0.98,
+            "effective_n_cells": 35.7,
+            "wilson95_design_effect_adjusted": [
+              0.7421,
+              0.9543
+            ],
+            "wilson_note": "Wilson score interval on n / design effect, design effect = bootstrap variance of the naive share ÷ p(1-p)/n; undefined when p is 0 or 1"
+          },
+          "tracks": {
+            "n_tracks": 26,
+            "kish_ess_tracks_by_samples": 10.0,
+            "kish_ess_tracks_by_cells": 10.0,
+            "definition": "Kish effective number of tracks (Σ s)² / Σ s², s = a track's share of the period's samples (by_samples) or of its sampled cells (by_cells); the bootstrap resamples tracks, so this, not the cell count, bounds how much information the CIs rest on"
+          },
+          "post_stratified": {
+            "estimate": 0.855,
+            "ci95": [
+              0.7282,
+              0.9482
+            ],
+            "strata": "POI-density band × silence zone",
+            "n_strata": 8,
+            "n_strata_estimable": 3,
+            "min_sampled_cells_per_stratum": 5,
+            "unestimable_population_share": 0.3197,
+            "unsampled_population_share": 0.2451,
+            "unestimable_rule": "strata with fewer than 5 sampled cells (including none) are left out of the estimate and covered only by the bounds",
+            "scope": "cells in the bbox that lie in strata with ≥ 5 sampled cells",
+            "bounds_over_unestimable_strata": [
+              0.5817,
+              0.9014
+            ],
+            "bounds_note": "bounds over unestimable strata: those strata set to 0% / 100% over; missing at random is still assumed inside the estimable strata, and the bounds exclude sampling error",
+            "table": [
+              {
+                "stratum": "0 POIs × other zone",
+                "population_cells": 13397,
+                "population_share": 0.2451,
+                "sampled_cells": 0,
+                "sampled_over": 0,
+                "share_over": null,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "1-4 POIs × other zone",
+                "population_cells": 20097,
+                "population_share": 0.3677,
+                "sampled_cells": 10,
+                "sampled_over": 10,
+                "share_over": 1.0,
+                "estimable": true,
+                "weight": 1.514
+              },
+              {
+                "stratum": "1-4 POIs × silence zone",
+                "population_cells": 686,
+                "population_share": 0.0126,
+                "sampled_cells": 2,
+                "sampled_over": 2,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": "5-14 POIs × other zone",
+                "population_cells": 13475,
+                "population_share": 0.2466,
+                "sampled_cells": 10,
+                "sampled_over": 6,
+                "share_over": 0.6,
+                "estimable": true,
+                "weight": 1.015
+              },
+              {
+                "stratum": "5-14 POIs × silence zone",
+                "population_cells": 1737,
+                "population_share": 0.0318,
+                "sampled_cells": 2,
+                "sampled_over": 2,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              },
+              {
+                "stratum": ">=15 POIs × other zone",
+                "population_cells": 3606,
+                "population_share": 0.066,
+                "sampled_cells": 8,
+                "sampled_over": 8,
+                "share_over": 1.0,
+                "estimable": true,
+                "weight": 0.339
+              },
+              {
+                "stratum": ">=15 POIs × silence zone",
+                "population_cells": 1653,
+                "population_share": 0.0302,
+                "sampled_cells": 3,
+                "sampled_over": 3,
+                "share_over": 1.0,
+                "estimable": false,
+                "weight": null
+              }
+            ],
+            "collapsed": {
+              "estimate": 0.9014,
+              "ci95": [
+                0.8151,
+                0.9648
+              ],
+              "rule": "within each category, thin strata are merged with adjacent bands (in band order) until each group has ≥ 5 sampled cells; a short tail joins the previous group; a category with fewer than 5 sampled cells in all bands stays unestimable. Merging assumes adjacent bands share an over-limit rate",
+              "n_groups": 4,
+              "n_groups_estimable": 4,
+              "unestimable_population_share": 0.0,
+              "bounds_over_unestimable_strata": [
+                0.9014,
+                0.9014
+              ],
+              "groups": [
+                {
+                  "stratum": "0 POIs + 1-4 POIs × other zone",
+                  "population_cells": 33494,
+                  "population_share": 0.6129,
+                  "sampled_cells": 10,
+                  "sampled_over": 10,
+                  "share_over": 1.0,
+                  "estimable": true,
+                  "weight": 2.145
+                },
+                {
+                  "stratum": "5-14 POIs × other zone",
+                  "population_cells": 13475,
+                  "population_share": 0.2466,
+                  "sampled_cells": 10,
+                  "sampled_over": 6,
+                  "share_over": 0.6,
+                  "estimable": true,
+                  "weight": 0.863
+                },
+                {
+                  "stratum": ">=15 POIs × other zone",
+                  "population_cells": 3606,
+                  "population_share": 0.066,
+                  "sampled_cells": 8,
+                  "sampled_over": 8,
+                  "share_over": 1.0,
+                  "estimable": true,
+                  "weight": 0.289
+                },
+                {
+                  "stratum": "0 POIs + 1-4 POIs + 5-14 POIs + >=15 POIs × silence zone",
+                  "population_cells": 4076,
+                  "population_share": 0.0746,
+                  "sampled_cells": 7,
+                  "sampled_over": 7,
+                  "share_over": 1.0,
+                  "estimable": true,
+                  "weight": 0.373
+                }
+              ]
+            }
+          },
+          "ipw": {
+            "estimate": 0.8823,
+            "ci95": [
+              0.7082,
+              0.9709
+            ],
+            "estimate_untrimmed": 0.883,
+            "ci95_untrimmed": [
+              0.7116,
+              0.971
+            ],
+            "model": "logistic P(sampled | covariates), Newton–Raphson, ridge 1 on standardised non-intercept coefficients",
+            "ridge_note": "a ridge of 1 on standardised coefficients with tens of thousands of cells is effectively unpenalised; it only keeps rare categories finite",
+            "covariates": [
+              "log1p_dist_poi_m",
+              "silence_zone",
+              "log1p_poi_count"
+            ],
+            "coefficients_standardised": {
+              "intercept": -7.879,
+              "log1p_dist_poi_m": -0.689,
+              "silence_zone": -0.08,
+              "log1p_poi_count": 0.45
+            },
+            "converged": true,
+            "trim": "weights capped at their 99th percentile",
+            "weight_cap": 4552.3,
+            "n_weights_trimmed": 1,
+            "max_weight_after_trim": 4552.3,
+            "max_weight_untrimmed": 4821.0,
+            "effective_sample_size": 20.9,
+            "effective_sample_size_untrimmed": 20.6,
+            "scope": "all cells in the bbox, extrapolating through the logistic model"
+          },
+          "bootstrap": {
+            "replicates": 1000,
+            "post_stratified_failed": 62,
+            "post_stratified_collapsed_failed": 62,
+            "ipw_fit_failed": 0,
+            "ipw_not_converged": 0,
+            "valid": {
+              "naive": 1000,
+              "post_stratified": 938,
+              "post_stratified_collapsed": 938,
+              "ipw": 1000,
+              "ipw_untrimmed": 1000
+            },
+            "sampled_cells_range": [
+              8,
+              33
+            ],
+            "ci_conditional_on": "successful replicates: post-stratified replicates fail when a stratum of the full-data estimable set has no sampled cell; IPW replicates fail when the logistic fit is singular or does not converge"
+          },
+          "warning": "Night estimates use only cells with a MEASURED night level (imputed levels are excluded). So few cells qualify that every night estimate here is extremely uncertain and should not be quoted as a city-wide figure."
+        }
+      },
+      "overlap": {
+        "day": {
+          "propensity_sampled": {
+            "p0": 0.000216,
+            "p1": 0.000827,
+            "p5": 0.00215,
+            "p25": 0.00987,
+            "p50": 0.0258,
+            "p75": 0.0449,
+            "p95": 0.113,
+            "p99": 0.158,
+            "p100": 0.194
+          },
+          "propensity_unsampled": {
+            "p0": 0.000107,
+            "p1": 0.000135,
+            "p5": 0.000159,
+            "p25": 0.000572,
+            "p50": 0.00177,
+            "p75": 0.00625,
+            "p95": 0.0294,
+            "p99": 0.0663,
+            "p100": 0.245
+          },
+          "population_share_below_min_sampled_propensity": 0.2451,
+          "population_share_in_unestimable_strata": 0.2577,
+          "population_share_in_strata_without_sampled_cells": 0.0
+        },
+        "night": {
+          "propensity_sampled": {
+            "p0": 0.000207,
+            "p1": 0.000221,
+            "p5": 0.000277,
+            "p25": 0.000576,
+            "p50": 0.00105,
+            "p75": 0.00161,
+            "p95": 0.00546,
+            "p99": 0.00906,
+            "p100": 0.00921
+          },
+          "propensity_unsampled": {
+            "p0": 3.03e-05,
+            "p1": 4.95e-05,
+            "p5": 7.04e-05,
+            "p25": 0.000184,
+            "p50": 0.000407,
+            "p75": 0.000822,
+            "p95": 0.00192,
+            "p99": 0.00367,
+            "p100": 0.0245
+          },
+          "population_share_below_min_sampled_propensity": 0.2911,
+          "population_share_in_unestimable_strata": 0.3197,
+          "population_share_in_strata_without_sampled_cells": 0.2451
+        }
+      },
+      "calibration_sensitivity": {
+        "-3 dB": {
+          "shift_db": -3.0,
+          "day": {
+            "n_over_limit": 341,
+            "naive": 0.9368,
+            "post_stratified": 0.8936,
+            "post_stratified_collapsed": 0.8932,
+            "ipw": 0.8978,
+            "ipw_untrimmed": 0.9074
+          },
+          "night": {
+            "n_over_limit": 31,
+            "naive": 0.8857,
+            "post_stratified": 0.855,
+            "post_stratified_collapsed": 0.9014,
+            "ipw": 0.8823,
+            "ipw_untrimmed": 0.883
+          }
+        },
+        "-5 dB": {
+          "shift_db": -5.0,
+          "day": {
+            "n_over_limit": 339,
+            "naive": 0.9313,
+            "post_stratified": 0.8891,
+            "post_stratified_collapsed": 0.8899,
+            "ipw": 0.8939,
+            "ipw_untrimmed": 0.9039
+          },
+          "night": {
+            "n_over_limit": 30,
+            "naive": 0.8571,
+            "post_stratified": 0.8188,
+            "post_stratified_collapsed": 0.8767,
+            "ipw": 0.8615,
+            "ipw_untrimmed": 0.8623
+          }
+        },
+        "-10 dB": {
+          "shift_db": -10.0,
+          "day": {
+            "n_over_limit": 320,
+            "naive": 0.8791,
+            "post_stratified": 0.8171,
+            "post_stratified_collapsed": 0.8089,
+            "ipw": 0.8156,
+            "ipw_untrimmed": 0.8237
+          },
+          "night": {
+            "n_over_limit": 27,
+            "naive": 0.7714,
+            "post_stratified": 0.7647,
+            "post_stratified_collapsed": 0.7941,
+            "ipw": 0.7543,
+            "ipw_untrimmed": 0.7557
+          }
+        }
+      },
+      "sensitivity": {
+        "drop_top_1": {
+          "dropped_tracks": [
+            "230732"
+          ],
+          "dropped_samples": 4201,
+          "day": {
+            "n_sampled_cells": 363,
+            "n_over_limit": 343,
+            "naive": 0.9449,
+            "post_stratified": 0.9058,
+            "unestimable_population_share": 0.2577,
+            "ipw": 0.9092
+          },
+          "night": {
+            "n_sampled_cells": 34,
+            "n_over_limit": 30,
+            "naive": 0.8824,
+            "post_stratified": 0.855,
+            "unestimable_population_share": 0.3197,
+            "ipw": 0.8847
+          }
+        },
+        "drop_top_3": {
+          "dropped_tracks": [
+            "230732",
+            "217572",
+            "217812"
+          ],
+          "dropped_samples": 10205,
+          "day": {
+            "n_sampled_cells": 326,
+            "n_over_limit": 307,
+            "naive": 0.9417,
+            "post_stratified": 0.8947,
+            "unestimable_population_share": 0.2577,
+            "ipw": 0.904
+          },
+          "night": {
+            "n_sampled_cells": 34,
+            "n_over_limit": 30,
+            "naive": 0.8824,
+            "post_stratified": 0.855,
+            "unestimable_population_share": 0.3197,
+            "ipw": 0.8847
+          }
+        },
+        "drop_top_5": {
+          "dropped_tracks": [
+            "230732",
+            "217572",
+            "217812",
+            "435771",
+            "236975"
+          ],
+          "dropped_samples": 13037,
+          "day": {
+            "n_sampled_cells": 324,
+            "n_over_limit": 305,
+            "naive": 0.9414,
+            "post_stratified": 0.8942,
+            "unestimable_population_share": 0.2577,
+            "ipw": 0.9036
+          },
+          "night": {
+            "n_sampled_cells": 34,
+            "n_over_limit": 30,
+            "naive": 0.8824,
+            "post_stratified": 0.855,
+            "unestimable_population_share": 0.3197,
+            "ipw": 0.8847
+          }
+        }
+      },
+      "n_tracks": 298
+    }
+  }
+}
