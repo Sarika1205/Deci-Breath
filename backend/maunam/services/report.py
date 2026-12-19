@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from maunam.cities import CityDef
 from maunam.legal import LIMITS, SILENCE_BUFFER_M, ZoneClass
-from maunam.ml.interpolate import MASK_STD_DB, sample_raster
+from maunam.ml.raster import MASK_STD_DB, sample_raster
 from maunam.services.runs import current_run, point_wkt, surface, within_m
 
 Confidence = Literal["high", "medium", "low", "insufficient"]

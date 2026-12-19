@@ -218,6 +218,8 @@ class GridCell(Base):
     publishable: Mapped[bool] = mapped_column(Boolean, default=True)
     cluster: Mapped[int] = mapped_column(Integer, default=-1)
     hotspot_id: Mapped[int | None] = mapped_column(ForeignKey("hotspot.id", ondelete="SET NULL"))
+    # Map calls filter `run_id = :r AND publishable` (migration 0002).
+    __table_args__ = (Index("ix_grid_cell_run_pub", "run_id", "publishable"),)
 
 
 class Surface(Base):
@@ -250,6 +252,8 @@ class Hotspot(Base):
     sensitive_sites: Mapped[int] = mapped_column(Integer, default=0)
     persistence: Mapped[float] = mapped_column(Float)
     score: Mapped[float] = mapped_column(Float)
+    # `WHERE run_id = :r ORDER BY rank` on every hotspot list (migration 0002).
+    __table_args__ = (Index("ix_hotspot_run_rank", "run_id", "rank"),)
 
 
 # ---------------------------------------------------------------- people
@@ -355,6 +359,8 @@ class Complaint(Base):
     is_duplicate: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _now()
     case: Mapped[ComplaintCase | None] = relationship(back_populates="complaints")
+    # Weekly complaint counts per city on the dashboard (migration 0002).
+    __table_args__ = (Index("ix_complaint_city_created", "city_id", "created_at"),)
 
 
 class CaseEvent(Base):

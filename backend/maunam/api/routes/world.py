@@ -6,10 +6,11 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select, text
 
+from maunam.api.http_cache import public_cache
 from maunam.auth.deps import DB, ReadLimit
 from maunam.cities import CITIES, CPCB_CITIES
 from maunam.legal import LIMITS, ZoneClass
-from maunam.ml.aggregate import BANDS
+from maunam.ml.raster import BANDS
 from maunam.models import DataSource
 from maunam.services.runs import city_or_404, current_run, surface
 
@@ -18,7 +19,9 @@ Band = Literal["day", "night", "00", "03", "06", "09", "12", "15", "18", "21"]
 
 
 def _cache(response: Response, seconds: int = 300) -> None:
-    response.headers["Cache-Control"] = f"public, max-age={seconds}"
+    # Model outputs change only when a pipeline run completes; ETags (added by the HTTP cache
+    # middleware) make revalidation after max-age cheap.
+    public_cache(response, max_age=seconds, swr=3600)
 
 
 def _fc(rows: list[Any]) -> dict[str, Any]:
@@ -130,8 +133,8 @@ def surface_band(city_id: str, band: Band, db: DB, response: Response) -> dict[s
             status.HTTP_404_NOT_FOUND,
             "Not enough measurements at this time of day to draw a surface.",
         )
-    _cache(response, 3600)
-    response.headers["ETag"] = f'"{run.id}-{band}"'
+    _cache(response)
+    response.headers["ETag"] = f'W/"run{run.id}-{band}"'  # weak: gzip may re-encode
     return {"band": band, "run_id": run.id, "provenance": "crowd", **r}
 
 
@@ -184,7 +187,7 @@ def cells(city_id: str, db: DB, response: Response) -> dict[str, Any]:
 
 @router.get("/stations")
 def stations(db: DB, response: Response, city: str | None = None) -> dict[str, Any]:
-    _cache(response, 3600)
+    _cache(response)
     rows = (
         db.execute(
             text("""
@@ -243,7 +246,7 @@ def sensitive_alerts(city_id: str, db: DB, response: Response) -> dict[str, Any]
 
 @router.get("/sources")
 def sources(db: DB, response: Response) -> list[dict[str, Any]]:
-    _cache(response, 3600)
+    _cache(response)
     return [
         {
             k: getattr(s, k)

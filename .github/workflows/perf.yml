@@ -1,0 +1,91 @@
+name: Perf
+# Load test of the public read path on a GitHub runner: the compose stack (PostGIS, Redis, API with
+# production uvicorn flags) seeded like the e2e job, then k6 at 10 -> 200 requests/s.
+# Runs on demand, on PRs labelled `perf`, and on PRs that change perf/** themselves.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+permissions: { contents: read, pull-requests: read }
+concurrency: { group: "perf-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'perf') }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ] || [ "$LABELLED" = "true" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename' | grep -q '^perf/'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  load:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      COMPOSE: docker compose -f docker-compose.yml -f docker-compose.e2e.yml -f perf/docker-compose.perf.yml
+      # p95 regression guards in ms per endpoint, from the first CI runs (see docs/operations.md).
+      P95_MS: '{}'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Runner spec
+        run: |
+          {
+            echo "### Runner"
+            echo '```'
+            echo "CPUs: $(nproc)"; grep -m1 'model name' /proc/cpuinfo; free -h | head -2
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Start stack (db, redis, mail, api) and wait for the Chennai model
+        run: $COMPOSE up -d --build --wait --wait-timeout 900 db redis mail api
+      - name: Seed accounts
+        run: $COMPOSE exec -T api maunam seed-e2e
+      - name: Web-process import footprint
+        run: |
+          rss() { $COMPOSE exec -T api python -c "import resource, sys; $1; print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024, 'MB', sorted(m for m in ('sklearn','pandas','scipy') if m in sys.modules))"; }
+          {
+            echo "### Import footprint (peak RSS of a fresh interpreter)"
+            echo '```'
+            echo "import maunam.main                          -> $(rss 'import maunam.main')"
+            echo "  + ml.interpolate + ml.aggregate (pre-split) -> $(rss 'import maunam.main, maunam.ml.interpolate, maunam.ml.aggregate')"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: k6
+        run: |
+          mkdir -p perf/out && chmod 777 perf/out
+          docker run --rm --network maunam_default -v "$PWD/perf:/perf" \
+            -e BASE_URL=http://api:8000 -e OUT_DIR=/perf/out -e P95_MS="$P95_MS" \
+            grafana/k6 run /perf/k6/public.js
+      - name: API container after the run
+        if: always()
+        run: |
+          {
+            echo "### API container after the run"
+            echo '```'
+            docker stats --no-stream --format '{{.Name}}: CPU {{.CPUPerc}}, memory {{.MemUsage}}' | grep api || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Job summary
+        if: always()
+        run: cat perf/out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: k6-summary, path: perf/out }
+      - name: API logs
+        if: always()
+        run: $COMPOSE logs api | tail -100

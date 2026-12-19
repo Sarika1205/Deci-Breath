@@ -8,9 +8,11 @@ import email_validator
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from maunam.api.http_cache import HttpCacheMiddleware
 from maunam.api.routes import (
     admin,
     auth,
@@ -25,8 +27,20 @@ from maunam.api.routes import (
 )
 from maunam.api.security import SecurityMiddleware
 from maunam.config import get_settings
+from maunam.observability import routes as ops_routes
+from maunam.observability.logs import configure_logging
+from maunam.observability.middleware import RequestContextMiddleware
 
 settings = get_settings()
+configure_logging(settings.log_format, settings.log_level)
+
+if settings.sentry_dsn:
+    try:  # optional: only if the deployment installed sentry-sdk
+        import sentry_sdk
+
+        sentry_sdk.init(dsn=settings.sentry_dsn, environment=settings.env, traces_sample_rate=0)
+    except ImportError:
+        pass
 
 if settings.env == "test":
     # Allow reserved *.test addresses (RFC 6761) for seeded e2e accounts. Never in dev or prod.
@@ -45,7 +59,10 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
 )
 
+# Middleware runs outermost-last-added: request context > CORS > gzip > HTTP cache > security.
 app.add_middleware(SecurityMiddleware)
+app.add_middleware(HttpCacheMiddleware)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -57,8 +74,11 @@ app.add_middleware(
         "x-ratelimit-remaining",
         "x-ratelimit-reset",
         "retry-after",
+        "x-next-cursor",
+        "x-request-id",
     ],
 )
+app.add_middleware(RequestContextMiddleware)
 
 
 @app.exception_handler(RequestValidationError)
@@ -75,11 +95,7 @@ async def validation_error(_: Request, exc: RequestValidationError) -> JSONRespo
 for module in (auth, me, world, reports, routing, contributions, complaints, dashboard, admin):
     app.include_router(module.router, prefix="/api/v1")
 app.include_router(public_api.router, prefix="/api/public/v1")
-
-
-@app.get("/api/health", include_in_schema=False)
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+app.include_router(ops_routes.router)  # /api/health, /api/health/deep, /metrics
 
 
 # ----------------------------------------------------------------- web app (production build)
