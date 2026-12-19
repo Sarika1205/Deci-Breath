@@ -213,5 +213,5 @@ def test_registered_in_main_app() -> None:
     pytest.importorskip("sklearn", exc_type=ImportError)
     from maunam.main import app
 
-    paths = {getattr(r, "path", "") for r in app.routes}
+    paths = set(app.openapi()["paths"])
     assert {"/api/v1/places", "/api/v1/places/at", "/api/v1/places/{place_id}"} <= paths
