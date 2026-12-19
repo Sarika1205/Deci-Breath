@@ -21,6 +21,7 @@ CROWD_TRACK_VAR = 25.0  # dB² per single uncalibrated phone track, shrinks with
 OFFICIAL_VAR = 1.0
 MASK_STD_DB = 4.5
 FIT_SUBSAMPLE = 900
+PREDICT_CHUNK = 2000
 
 
 class Raster(TypedDict):
@@ -75,8 +76,13 @@ class FittedSurface:
         self, x_m: NDArray[np.float64], y_m: NDArray[np.float64]
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         xy = np.column_stack([x_m / 1000.0, y_m / 1000.0])
-        mean, std = self.gp.predict(xy, return_std=True)
-        return mean + self.prior_mean, std
+        # Chunked so the cross-covariance matrix stays small (512 MB hosts).
+        means, stds = [], []
+        for i in range(0, len(xy), PREDICT_CHUNK):
+            m, sd = self.gp.predict(xy[i : i + PREDICT_CHUNK], return_std=True)
+            means.append(m)
+            stds.append(sd)
+        return np.concatenate(means) + self.prior_mean, np.concatenate(stds)
 
     @property
     def kernel_repr(self) -> str:

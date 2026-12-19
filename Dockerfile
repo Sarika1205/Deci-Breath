@@ -9,7 +9,7 @@ RUN npm run build
 
 FROM python:3.12-slim AS prod
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    ENV=prod DATA_DIR=/data
+    ENV=prod DATA_DIR=/data OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 WORKDIR /app
 RUN useradd --create-home --uid 10001 maunam
 COPY backend/pyproject.toml ./
@@ -22,5 +22,6 @@ COPY data/snapshots /data/snapshots
 RUN chown -R maunam /data
 USER maunam
 EXPOSE 8000
+# Bootstrap (data load + pipeline) runs in the background so the port opens at once.
 # Managed Postgres hands out postgresql://…; SQLAlchemy needs the psycopg driver named.
-CMD ["sh", "-c", "export DATABASE_URL=$(echo \"$DATABASE_URL\" | sed 's#^postgres\\(ql\\)\\?://#postgresql+psycopg://#') && alembic upgrade head && maunam bootstrap && exec uvicorn maunam.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "export DATABASE_URL=$(echo \"$DATABASE_URL\" | sed 's#^postgres\\(ql\\)\\?://#postgresql+psycopg://#') && alembic upgrade head && (maunam bootstrap &) && exec uvicorn maunam.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

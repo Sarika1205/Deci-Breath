@@ -1,5 +1,6 @@
 """End-to-end modelling for one city: measurements → cells → surfaces → hotspots → DB."""
 
+import gc
 import logging
 from dataclasses import asdict
 from typing import Any
@@ -260,4 +261,8 @@ def run_city(city_id: str, params: hotspots.HotspotParams | None = None) -> dict
 
 
 def run_all(city: str | None) -> list[dict[str, Any]]:
-    return [run_city(c) for c in ([city] if city else list(CITIES))]
+    out = []
+    for c in [city] if city else list(CITIES):
+        out.append(run_city(c))
+        gc.collect()  # free one city's arrays before the next (small hosts)
+    return out
