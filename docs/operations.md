@@ -205,10 +205,12 @@ How it got there. Each step was measured on the same workflow:
 | [50532006872](https://github.com/Sarika1205/Maunam/actions/runs/50532006872) | baseline of this PR | 77 % errors. Address reports took ~10 s and the DB pool timed out (`QueuePool limit … reached`): every report scanned `measurement`, `poi` and `road` in full, because `ST_DWithin(geom::geography, …)` cannot use the geometry index |
 | [50532949779](https://github.com/Sarika1205/Maunam/actions/runs/50532949779) | GiST indexes on `(geom::geography)` | Reports ~15 ms in the handler, but one worker saturated at roughly 130–150 req/s (re-encoding the same map JSON for every request). Above that uvicorn's concurrency limit returned 503s: 64 % errors overall |
 | 50534281333 | Map payloads encoded once per model run | 0 errors, p95 54 ms overall |
+| [50535250552](https://github.com/Sarika1205/Maunam/actions/runs/50535250552) | Same code, with the p95 guards enabled | 0 errors, p95 92.8 ms overall (report 140.3 ms, cells 62.3 ms, health 25.6 ms) |
 
 The p95 limits in `.github/workflows/perf.yml` (`P95_MS`) are 3× the p95 of run
-50534281333, rounded. They are regression guards for this runner. One run is one sample, and
-shared runners vary.
+50534281333, rounded up. They are regression guards for this runner. The second run with the same
+code had p95s 1.5–2× higher, so shared runners vary a lot; treat a single failed guard as a reason
+to rerun before treating it as a regression.
 
 **These are not Render free-tier numbers.** The free instance has about 0.1 CPU against one
 dedicated core here, and its database is on another machine across a network. Expect roughly an
