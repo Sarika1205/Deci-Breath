@@ -6,6 +6,7 @@ Pure tests: no database, no scikit-learn. Run alone with
 """
 
 import gzip
+import json
 from pathlib import Path
 
 import numpy as np
@@ -551,3 +552,18 @@ def test_track_cells_period_samples() -> None:
 def test_git_sha_prefers_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MAUNAM_GIT_SHA", "abc123")
     assert sb.git_sha() == ("abc123", "MAUNAM_GIT_SHA")
+
+
+def test_end_to_end_run_on_committed_snapshots(tmp_path: Path) -> None:
+    """Runs the whole analysis (few bootstraps) on the committed snapshots."""
+    data = Path(__file__).resolve().parents[2] / "data"
+    if not (data / "snapshots" / "manifest.json").exists():
+        pytest.skip("committed snapshots not available")
+    out = tmp_path / "sb.json"
+    code = sb.main(["--data-dir", str(data), "--out", str(out), "--bootstraps", "3"])
+    res = json.loads(out.read_text("utf-8"))
+    assert code == 0
+    assert set(res["cities"]) == {"chennai", "bengaluru"}
+    for city in res["cities"].values():
+        assert city["reproduction"]["matches_results_json"] is True
+    assert res["provenance"]["bootstraps"] == 3
