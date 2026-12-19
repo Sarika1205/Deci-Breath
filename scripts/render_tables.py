@@ -447,7 +447,7 @@ def _top_hotspot(ctx: Context) -> str:
             continue
         lines.append(
             f"- {name}: cluster near {top['centroid_lat']:.3f}°N, {top['centroid_lon']:.3f}°E "
-            f"({top['zone']} zone, {top['n_cells']} cells, {top['n_tracks']} tracks). Night "
+            f"({top['zone']} zone, {top['n_cells']} cells, {top['n_tracks']} track-cell passes, i.e. a phone track crossing several cells counts once per cell). Night "
             f"{top['laeq_night']:.1f} dB, {top['exceed_night']:+.1f} dB against the limit; day "
             f"{top['laeq_day']:.1f} dB, {top['exceed_day']:+.1f} dB. Night level "
             f"{top['night_level_basis']} ({top['n_cells_measured_night']} of {top['n_cells']} "
