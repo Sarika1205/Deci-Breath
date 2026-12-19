@@ -144,9 +144,7 @@ the app would leave few model-vs-truth pairs. The evaluation therefore reports b
 abstention rate (`share_masked`) and its accuracy where it speaks, and the unmasked model's
 accuracy everywhere, with `n_app_would_mask` saying how many of those levels the app would hide.
 
-**How many sites get a masked prediction:** _not yet known — fill in from the
-`predict-offline` summary ("day: the app would mask k of n sites", "night: …") after step 3;
-do not estimate it._
+**How many sites get a masked prediction:** from the `predict-offline` CI run 50528956932 (commit c5ea957, committed snapshots): **day: the app would mask 48 of 67 sites; night: 66 of 67** (predictive SD > 4.5 dB). So expect the app to abstain at most sites, almost all of them at night; the unmasked model is what gets scored broadly. Re-run the workflow if the snapshots or the model change.
 
 ### 1.4 If a site is impossible
 
