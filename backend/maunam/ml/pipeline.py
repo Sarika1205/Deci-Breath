@@ -29,11 +29,15 @@ MIN_PRIVATE_CONTRIBUTORS = 3  # k-anonymity for cells built only from Maunam con
 
 
 def load_points(db: Session, city_id: str) -> pd.DataFrame:
-    """All crowd measurements for a city, calibration offset applied, in local time."""
+    """All crowd measurements for a city, in local time.
+
+    `measurement.laeq_db` is already the corrected level (the app adds the user's calibration
+    offset to every frame before it submits); `calibration_offset_db` only records which offset
+    was applied. It must not be added again here."""
     rows = db.execute(
         text(
             "SELECT ST_X(geom) AS lon, ST_Y(geom) AS lat, measured_at AS t, "
-            "laeq_db + calibration_offset_db AS laeq, "
+            "laeq_db AS laeq, "
             "COALESCE(track_ref, 'c:' || contributor_id::text) AS track "
             "FROM measurement WHERE city_id = :c AND provenance = 'crowd'"
         ),

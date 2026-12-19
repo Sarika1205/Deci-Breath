@@ -46,8 +46,11 @@ Gaussian-process regression is simple kriging with a fitted covariance.
 - Per-cell noise variance α = 4 + 25 / n_tracks (dB²): one uncalibrated phone is trusted less
   than ten.
 - Prior mean = precision-weighted mean of the observations.
-- Evaluated on a 0.0025° lattice. Nodes with posterior σ > 4.5 dB are **masked** and shown as
-  unknown.
+- Evaluated on a 0.0025° lattice (about 275 m; the address report reads the nearest node).
+  Nodes with posterior σ > 4.5 dB are **masked** and shown as unknown. σ here is the
+  *predictive* SD returned by scikit-learn: the latent SD of the smooth surface plus the fitted
+  white-noise (nugget) variance, but not the per-observation crowd noise α. The field campaign
+  exports both (`latent_sd_db`, `pred_sd_db`; see `docs/field/field-campaign-protocol.md`).
 - Bands with fewer than 15 measured cells are not drawn.
 
 ## 6. Hotspots
@@ -113,4 +116,7 @@ uploads the regenerated file.
 
 Browser Web Audio: FFT magnitude → A-weighting (IEC 61672-1, the same curve as
 `acoustics.a_weighting_db`) → 1 s LAeq, with Lmax and a clipping flag. The user can enter a
-calibration offset measured against a reference meter. Server-side confidence is capped at 0.6.
+calibration offset (meter − phone) measured against a reference meter. The app adds it to every
+frame, so the submitted `laeq_db` is already corrected; `calibration_offset_db` is stored only as
+a record of the offset applied, and the pipeline and validation never add it again. Server-side
+confidence is capped at 0.6.

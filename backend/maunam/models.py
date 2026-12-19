@@ -140,6 +140,7 @@ class Measurement(Base):
     city_id: Mapped[str] = mapped_column(ForeignKey("city.id"), index=True)
     geom: Mapped[Any] = mapped_column(Point)
     measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # The corrected level as submitted: any calibration offset is already included.
     laeq_db: Mapped[float] = mapped_column(Float)
     period: Mapped[str] = mapped_column(String(8))
     provenance: Mapped[Provenance] = mapped_column(_enum(Provenance, "provenance"))
@@ -147,6 +148,7 @@ class Measurement(Base):
     track_ref: Mapped[str | None] = mapped_column(String(64), index=True)
     accuracy_m: Mapped[float | None] = mapped_column(Float)
     confidence: Mapped[float] = mapped_column(Float, default=0.5)
+    # Metadata: the offset already applied to laeq_db (meter − phone). Never add it again.
     calibration_offset_db: Mapped[float] = mapped_column(Float, default=0.0)
     contributor_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("app_user.id", ondelete="CASCADE"), index=True

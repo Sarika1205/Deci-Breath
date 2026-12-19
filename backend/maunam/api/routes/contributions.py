@@ -29,6 +29,10 @@ IST = ZoneInfo("Asia/Kolkata")
 
 
 class ReadingIn(Strict):
+    """`laeq_db` and `lmax_db` are the levels the app shows, i.e. *after* the user's calibration
+    offset was added. `calibration_offset_db` records that offset (meter − phone) as metadata;
+    the server and the pipeline never add it a second time."""
+
     lat: Lat
     lon: Lon
     laeq_db: Annotated[float, Field(ge=20, le=130)]
@@ -96,7 +100,7 @@ def submit(body: ReadingIn, user: Contributor, request: Request, db: DB) -> dict
         city_id=city.id,
         geom=f"SRID=4326;POINT({flon} {flat})",
         measured_at=recorded,
-        laeq_db=round(body.laeq_db, 1),
+        laeq_db=round(body.laeq_db, 1),  # already corrected; see ReadingIn
         period=period_of(recorded.astimezone(IST)),
         provenance=Provenance.crowd,
         source_id="maunam-contributions",
