@@ -1,4 +1,5 @@
-# Render Blueprint — free tier: one web service (API + web app), Postgres, Key Value (Redis).
+# Render Blueprint — free tier: one web service (API + web app) and Postgres.
+# Redis is optional (Render allows one free Key Value per account); set REDIS_URL to use one.
 # Deploy: Render dashboard → New → Blueprint → pick this repo.
 # Free Postgres expires after 30 days; for a longer-lived free database use Neon
 # (set DATABASE_URL by hand) and Upstash Redis (set REDIS_URL). See docs/architecture.md.
@@ -20,11 +21,8 @@ services:
         fromDatabase:
           name: maunam-db
           property: connectionString
-      - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: maunam-redis
-          property: connectionString
+      - key: REDIS_URL             # optional; leave blank to use in-process cache/rate limits
+        sync: false
       - key: PUBLIC_WEB_URL        # set to your onrender.com URL after first deploy
         sync: false
       - key: PUBLIC_API_URL
@@ -49,10 +47,6 @@ services:
         sync: false
       - key: BOOTSTRAP_ADMIN_PASSWORD
         sync: false
-  - type: keyvalue
-    name: maunam-redis
-    plan: free
-    ipAllowList: []
 
 databases:
   - name: maunam-db
