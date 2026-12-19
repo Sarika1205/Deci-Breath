@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Anila">
+  <title>Anila</title>
+  <rect width="32" height="32" rx="7" fill="#14172E"/>
+  <path d="M5 11H18a3.6 3.6 0 1 0-3.6-3.6" fill="none" stroke="#9DB4FF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#B8A1FF">
+    <rect x="5" y="17" width="3.2" height="10" rx="1.6"/>
+    <rect x="11" y="19.5" width="3.2" height="7.5" rx="1.6" fill-opacity=".75"/>
+    <rect x="17" y="22" width="3.2" height="5" rx="1.6" fill-opacity=".5"/>
+    <circle cx="24.6" cy="25.4" r="1.6" fill-opacity=".3"/>
+  </g>
+</svg>
