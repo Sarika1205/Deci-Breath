@@ -1,6 +1,7 @@
 """FastAPI application. In production the same process serves the built web app, so cookies
 stay first-party and SameSite=Lax holds."""
 
+import os
 from pathlib import Path
 
 import email_validator
@@ -90,6 +91,7 @@ def mount_web(target: FastAPI, dist: Path) -> None:
 
     Unknown /api/* paths stay JSON 404s so API clients never receive the HTML shell."""
     dist = dist.resolve()
+    root = os.path.realpath(dist)
     target.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
     @target.api_route(
@@ -100,10 +102,11 @@ def mount_web(target: FastAPI, dist: Path) -> None:
     def spa(path: str, request: Request) -> FileResponse:
         if path == "api" or path.startswith("api/") or request.method not in ("GET", "HEAD"):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
-        candidate = (dist / path).resolve()
-        if path and candidate.is_file() and dist in candidate.parents:
+        # realpath + prefix check: a request can never read outside the built web app.
+        candidate = os.path.realpath(os.path.join(root, path))
+        if path and candidate.startswith(root + os.sep) and os.path.isfile(candidate):
             return FileResponse(candidate)
-        return FileResponse(dist / "index.html")
+        return FileResponse(os.path.join(root, "index.html"))
 
 
 if WEB_DIST.exists():
