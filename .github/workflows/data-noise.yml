@@ -1,0 +1,133 @@
+name: Data · India noise
+# Weekly: has the NoiseCapture India export changed? If so, rebuild data/india and open a PR
+# for a human to review. Never pushes to the default branch.
+on:
+  schedule: [{ cron: "17 3 * * 1" }] # Mondays 03:17 UTC
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: data-noise, cancel-in-progress: false }
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: write, pull-requests: write }
+    env:
+      SOURCE_URL: https://data.noise-planet.org/dump/India.zip
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Compare HEAD with data/india/SOURCE.json
+        id: head
+        run: |
+          set -euo pipefail
+          curl -sfSI --retry 3 --max-time 60 "$SOURCE_URL" | tr -d '\r' > "$RUNNER_TEMP/head.txt"
+          python3 - "$RUNNER_TEMP/head.txt" data/india/SOURCE.json <<'EOF' >> "$GITHUB_OUTPUT"
+          import json, re, sys
+          headers = {}
+          for line in open(sys.argv[1], encoding="latin-1"):
+              k, sep, v = line.partition(":")
+              if sep:
+                  headers[k.strip().lower()] = v.strip()
+          lm = headers.get("last-modified", "")
+          size = headers.get("content-length", "")
+          if not re.fullmatch(r"[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT", lm):
+              sys.exit(f"unexpected Last-Modified: {lm!r}")
+          if not size.isdigit():
+              sys.exit(f"unexpected Content-Length: {size!r}")
+          src = json.load(open(sys.argv[2], encoding="utf-8"))
+          changed = lm != src["last_modified"] or int(size) != src["bytes"]
+          print(f"changed={'true' if changed else 'false'}")
+          print(f"last_modified={lm}")
+          print(f"bytes={size}")
+          print(f"old_last_modified={src['last_modified']}")
+          print(f"old_bytes={src['bytes']}")
+          EOF
+
+      - name: No change
+        if: steps.head.outputs.changed == 'false'
+        env:
+          LM: ${{ steps.head.outputs.last_modified }}
+          BYTES: ${{ steps.head.outputs.bytes }}
+        run: |
+          {
+            echo "### India noise data: no change"
+            echo "India.zip still has Last-Modified \`$LM\` and $BYTES bytes, as in data/india/SOURCE.json."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-python@v6
+        if: steps.head.outputs.changed == 'true'
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/pyproject.toml }
+
+      - name: Download and rebuild
+        if: steps.head.outputs.changed == 'true'
+        working-directory: backend
+        env:
+          LM: ${{ steps.head.outputs.last_modified }}
+          BYTES: ${{ steps.head.outputs.bytes }}
+        run: |
+          set -euo pipefail
+          pip install -e .
+          zip="$RUNNER_TEMP/India.zip"
+          curl -sfSL --retry 3 --max-time 900 -o "$zip" "$SOURCE_URL"
+          actual=$(stat -c %s "$zip")
+          if [ "$actual" != "$BYTES" ]; then
+            echo "downloaded $actual bytes, HEAD said $BYTES; not rebuilding" >&2
+            exit 1
+          fi
+          python -m maunam.india.build --zip "$zip" --out ../data/india \
+            --last-modified "$LM" \
+            --retrieved-at "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" \
+            --code-sha "$GITHUB_SHA" > "$RUNNER_TEMP/summary.json"
+          python -m maunam.india.build --check --zip "$zip" --out ../data/india
+          du -sh ../data/india
+
+      - name: Open a pull request for review
+        if: steps.head.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LM: ${{ steps.head.outputs.last_modified }}
+          BYTES: ${{ steps.head.outputs.bytes }}
+          OLD_LM: ${{ steps.head.outputs.old_last_modified }}
+          OLD_BYTES: ${{ steps.head.outputs.old_bytes }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          branch="data/noise-$(date -u +%Y-%m-%d)"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "### India noise data: branch $branch already exists, nothing pushed" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add data/india
+          if git diff --cached --quiet; then
+            echo "### India noise data: export changed but artifacts are identical" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git commit -m "data: rebuild India noise registry (India.zip $LM)"
+          git push origin "$branch"
+          {
+            echo "Automated rebuild of \`data/india\` from the NoiseCapture India export."
+            echo
+            echo "| | before | after |"
+            echo "|---|---|---|"
+            echo "| Last-Modified | $OLD_LM | $LM |"
+            echo "| bytes | $OLD_BYTES | $BYTES |"
+            echo
+            echo "Summary from the builder:"
+            echo
+            echo '```json'
+            cat "$RUNNER_TEMP/summary.json"
+            echo '```'
+            echo
+            echo "Please review the tier counts and \`docs/india-coverage.md\` before merging; the"
+            echo "doc's numbers are not regenerated automatically. Pull requests opened with"
+            echo "GITHUB_TOKEN do not start other workflows: close and reopen this PR (or push a"
+            echo "commit) to run CI."
+          } > "$RUNNER_TEMP/body.md"
+          gh pr create --base "$BASE" --head "$branch" \
+            --title "data: India noise rebuild ($(date -u +%Y-%m-%d))" \
+            --body-file "$RUNNER_TEMP/body.md"
+          echo "### India noise data: changed, PR opened from $branch" >> "$GITHUB_STEP_SUMMARY"

@@ -40,6 +40,25 @@ their line endings; the CPCB CSVs are written with CRLF.
 - Socrata API `erm2-nwe9`, verified. 8,779 Manhattan noise complaints, 1–14 June 2025.
   NYC Open Data Terms of Use. Never displayed on the India map.
 
+## v2 sources (in review)
+
+Terms below were checked in December 2026 for the v2 workstreams; the full assessment, including
+sources we cannot use, is in [data-collection-strategy.md](data-collection-strategy.md). The
+registry entries and reachability results are recorded by the workstreams that add them
+([india-coverage.md](india-coverage.md), [air-quality.md](air-quality.md)).
+
+| Source | Use | Licence / terms | Access |
+|---|---|---|---|
+| Open-Meteo air-quality API (CAMS model) | Modelled air quality, ~0.4° | CC BY 4.0; free tier non-commercial, < 10,000 calls/day | Keyless |
+| CPCB CAAQMS real-time AQI, data.gov.in resource `3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69` | Measured station readings | GODL-India | Free API key; hourly rolling snapshot, no history (we archive it) |
+| NoiseCapture India export (all districts) | India-wide noise places | ODbL 1.0 | Keyless, as above |
+| geoBoundaries ADM2 (India) | District aggregation | ODbL | Keyless |
+| Datameet India composite boundary | India outline on maps | CC BY 4.0 | Keyless; labelled indicative ([ADR 0006](adr/0006-map-boundary-policy.md)) |
+
+Excluded after checking terms: WAQI/aqicn (forbids redistributing cached or archived data),
+PurpleAir (paid, restrictive), Google Maps traffic (forbids storing or deriving layers), carrier
+mobile-network data (not available; DPDP Act and telecom licence conditions).
+
 ## Not used
 
 | Source | Finding |

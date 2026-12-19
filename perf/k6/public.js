@@ -24,9 +24,12 @@ const ENDPOINTS = [
   { name: "geocode", weight: 10, path: () => `/api/v1/geocode?q=T.%20Nagar&city=${CITY}` },
   { name: "report", weight: 21, path: () => reportPath() },
   { name: "public_api", weight: 10, path: () => `/api/public/v1/cities/${CITY}/summary`, key: true },
-  // v2 endpoints from other workstreams: enable once they exist on the branch under test.
-  // { name: "places", weight: 5, path: () => "/api/v1/places?q=chennai" },
-  // { name: "air", weight: 5, path: () => `/api/v1/air/cities/${CITY}/latest` },
+  // India-wide places registry (served from data/india files, no database).
+  { name: "places", weight: 5, path: () => "/api/v1/places?q=chen" },
+  { name: "places_at", weight: 5, path: () => "/api/v1/places/at?lat=13.0418&lon=80.2337" },
+  // Air quality needs a live Open-Meteo snapshot; the CI stack is offline (refresher off, 503
+  // "warming_up"), so it is left out. Enable against a stack with air data:
+  // { name: "air_at", weight: 5, path: () => "/api/v1/air/at?lat=13.0418&lon=80.2337" },
 ];
 const NAMES = ENDPOINTS.map((e) => e.name);
 const TOTAL = ENDPOINTS.reduce((s, e) => s + e.weight, 0);

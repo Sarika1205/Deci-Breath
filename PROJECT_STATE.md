@@ -73,7 +73,7 @@ and package are not renamed (Vercel and Render integrations depend on them).
 
 Base: `v2` = `m1-reconcile` + M2 + M3 + M5 (conflicts in `scripts/render_tables.py`, its tests and
 `docs/methodology.md` resolved by hand; render check, ruff, mypy and the locally runnable tests
-pass). Five workstreams, each on its own branch with a draft PR into `v2`:
+pass). CI on `v2` commit 77cde35 is all green: backend 175 passed, coverage 81 %; e2e 45 passed; Results, Evaluation, Analysis, Field predictions and CodeQL succeed (CI run 50530650036). Five workstreams, each on its own branch with a draft PR into `v2`:
 
 | WS | Branch | Scope |
 |---|---|---|

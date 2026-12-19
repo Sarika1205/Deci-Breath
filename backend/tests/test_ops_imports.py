@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 HEAVY = ("sklearn", "pandas", "hdbscan")
 
 
@@ -61,3 +63,19 @@ def test_sample_raster_nearest_node_and_mask() -> None:
     assert sample_raster(r, 80.01, 13.0) == (None, 5.0)  # masked: level unknown, std kept
     assert sample_raster(r, 80.0, 13.01) == (65.0, 3.0)
     assert sample_raster(r, 81.0, 13.0) == (None, None)  # outside the raster
+
+
+def test_places_fold_matches_registry_fold() -> None:
+    pytest.importorskip("pandas")
+    from maunam.api.routes.places import fold as web_fold
+    from maunam.india.registry import fold as registry_fold
+
+    for s in (
+        "Bengaluru",
+        "Thiruvananthapuram",
+        "Tiruchirāppalli",
+        "ÉCOLE Ñandú",
+        "Ahilyanagar",
+        "",
+    ):
+        assert web_fold(s) == registry_fold(s)

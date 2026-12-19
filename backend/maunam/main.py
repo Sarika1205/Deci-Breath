@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from maunam.api.http_cache import HttpCacheMiddleware
 from maunam.api.routes import (
     admin,
+    air,
     auth,
     complaints,
     contributions,
@@ -25,6 +26,7 @@ from maunam.api.routes import (
     routing,
     world,
 )
+from maunam.api.routes import places as india_places
 from maunam.api.security import SecurityMiddleware
 from maunam.config import get_settings
 from maunam.observability import routes as ops_routes
@@ -97,6 +99,8 @@ async def validation_error(_: Request, exc: RequestValidationError) -> JSONRespo
 for module in (auth, me, world, reports, routing, contributions, complaints, dashboard, admin):
     app.include_router(module.router, prefix="/api/v1")
 app.include_router(public_api.router, prefix="/api/public/v1")
+app.include_router(air.router, prefix="/api/v1")  # also merges the air refresher lifespan
+app.include_router(india_places.router, prefix="/api/v1")
 app.include_router(ops_routes.router)  # /api/health, /api/health/deep, /metrics
 
 
