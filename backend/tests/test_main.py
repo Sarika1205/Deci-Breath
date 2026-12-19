@@ -30,6 +30,10 @@ def test_unknown_api_paths_are_json_404_not_the_spa(tmp_path: Path) -> None:
         assert r.status_code == 404, path
         assert r.headers["content-type"].startswith("application/json"), path
         assert r.json() == {"detail": "Not Found"}, path
+    for method in ("post", "patch", "delete"):
+        r = getattr(c, method)("/api/v1/nonexistent")
+        assert r.status_code == 404, method
+        assert r.json() == {"detail": "Not Found"}, method
     assert c.get("/api/v1/ping").json() == {"pong": "yes"}
 
 

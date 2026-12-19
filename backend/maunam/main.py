@@ -92,9 +92,13 @@ def mount_web(target: FastAPI, dist: Path) -> None:
     dist = dist.resolve()
     target.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
-    @target.get("/{path:path}", include_in_schema=False)
-    def spa(path: str) -> FileResponse:
-        if path == "api" or path.startswith("api/"):
+    @target.api_route(
+        "/{path:path}",
+        methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+        include_in_schema=False,
+    )
+    def spa(path: str, request: Request) -> FileResponse:
+        if path == "api" or path.startswith("api/") or request.method not in ("GET", "HEAD"):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
         candidate = (dist / path).resolve()
         if path and candidate.is_file() and dist in candidate.parents:

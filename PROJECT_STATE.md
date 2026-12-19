@@ -22,8 +22,10 @@ This file records what is done, what is next and what is risky. Numbers quoted h
 Verified:
 - CI on `main`: ruff, mypy clean; pytest 48 passed with PostGIS; line coverage 68 % (no gate).
 - Frontend lint, typecheck, 8 unit tests and build pass.
-- Numbers that exist in `results.json` are quoted correctly; 5 of 9 snapshot files have matching
-  hashes in `manifest.json` (the 4 OSM files had none).
+- Numbers that exist in `results.json` are quoted correctly. In the committed content only 3 of 9
+  snapshot files matched `manifest.json`: the 2 CPCB CSVs were hashed with CRLF but committed with
+  LF (they matched only in a Windows working tree; fixed in M1 with `.gitattributes`), and the 4
+  OSM files had no hash.
 - Live demo responds: https://maunam.vercel.app (API on https://maunam.onrender.com). Bengaluru
   returns 503 (model never built on the host).
 

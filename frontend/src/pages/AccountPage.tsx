@@ -8,7 +8,7 @@ import { del, patch, post } from "../lib/api";
 import { useFetch } from "../lib/useFetch";
 
 interface Key { id: string; name: string; prefix: string; created_at: string; last_used_at: string | null }
-interface Complaint { id: string; case_ref: string | null; case_status: string | null; category: string; created_at: string }
+interface Complaint { id: string; case_ref: string | null; case_status: string | null; category: string; occurred_at: string }
 
 export default function AccountPage() {
   const { t } = useTranslation();
@@ -78,7 +78,7 @@ export default function AccountPage() {
       <section className="card">
         <h2>My complaints</h2>
         {mine.loading ? <Skeleton /> : mine.data?.length ? (
-          <ul className="list">{mine.data.map((c) => <li key={c.id}><span>{t(`cat.${c.category}`)} · {c.created_at.slice(0, 10)}</span>
+          <ul className="list">{mine.data.map((c) => <li key={c.id}><span>{t(`cat.${c.category}`)} · {c.occurred_at.slice(0, 10)}</span>
             <span className="mono">{c.case_ref} {c.case_status && t(`status.${c.case_status}`)}</span></li>)}</ul>
         ) : <Empty title="No complaints yet"><Link to="/complain">{t("nav.complain")}</Link></Empty>}
       </section>

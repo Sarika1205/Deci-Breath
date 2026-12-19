@@ -56,11 +56,13 @@ jobs:
           def norm(path):
               data = json.load(open(path, encoding="utf-8"))
               data.pop("generated_at", None)
+              for key in ("code_version", "python", "packages"):
+                  data.get("provenance", {}).pop(key, None)
               return json.dumps(data, indent=2, sort_keys=True).splitlines(keepends=True)
 
           old, new = norm(sys.argv[1]), norm(sys.argv[2])
           diff = list(difflib.unified_diff(old, new, "committed", "regenerated"))
-          sys.stdout.writelines(diff or ["results.json reproduced exactly (ignoring generated_at)\n"])
+          sys.stdout.writelines(diff or ["results.json reproduced exactly (ignoring generated_at and environment provenance)\n"])
           EOF
       - name: Would the docs change with the regenerated results?
         working-directory: .

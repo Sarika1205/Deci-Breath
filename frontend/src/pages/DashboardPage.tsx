@@ -38,7 +38,7 @@ export default function DashboardPage() {
     try {
       const r = await patch<{ previous: string }>(`/dashboard/cases/${c.id}`, { status: next, note });
       setNote(""); cases.reload(); detail.reload();
-      toast(`${c.ref}: ${t(`status.${next}`)}`, async () => { await patch(`/dashboard/cases/${c.id}`, { status: r.previous, note: "Undo" }); cases.reload(); detail.reload(); });
+      toast(`${c.ref}: ${t(`status.${next}`)}`, async () => { try { await patch(`/dashboard/cases/${c.id}`, { status: r.previous, note: "Undo" }); } catch (e) { toast((e as Error).message); } finally { cases.reload(); detail.reload(); } });
     } catch (e) { toast((e as Error).message); }
   };
 
@@ -83,7 +83,7 @@ export default function DashboardPage() {
           </div>
           {cases.loading ? <Skeleton lines={5} /> : cases.error ? <ErrorState message={cases.error} onRetry={cases.reload} /> : !cases.data?.length ? <Empty title="Queue is clear" icon="check" /> : (
             <ul className="list">{cases.data.map((c) => <li key={c.id}>
-              <button className="btn ghost" style={{ textAlign: "left" }} aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>
+              <button className="btn ghost" style={{ textAlign: "left" }} aria-expanded={open === c.id} onClick={() => { setOpen(open === c.id ? null : c.id); setNote(""); }}>
                 <span className="mono">{c.ref}</span> {t(`cat.${c.category}`)} · {c.complaint_count} reports</button>
               <span className="badge">{t(`status.${c.status}`)}</span></li>)}</ul>)}
         </div>

@@ -1,7 +1,7 @@
 # Privacy
 
 **What we store about you:** email, display name, password hash (argon2id) or Google account
-ID, role, and sign-in records in the audit log (IP address, time, action).
+ID, role, language, and sign-in records in the audit log (IP address, time, action).
 
 **Readings you contribute:** your phone sends its position; the server snaps it to the centre
 of a 100 m grid square before anything is written. The exact coordinate is never stored or

@@ -119,6 +119,13 @@ def ensure_city_model(city_id: str = E2E_CITY) -> dict[str, Any]:
         run_id = _current_run_id(db, city_id)
     if run_id is not None:
         return {"id": city_id, "run_id": run_id, "source": "existing"}
+    with new_session() as db:
+        has_data = db.scalar(select(Measurement.id).where(Measurement.city_id == city_id).limit(1))
+    if has_data is not None:
+        raise SystemExit(
+            f"{city_id} has measurements but no current model; run `maunam pipeline {city_id}` "
+            "(or wait for bootstrap) instead of seeding synthetic data"
+        )
     seed_synthetic_city(city_id)
     with new_session() as db:
         run_id = _current_run_id(db, city_id)

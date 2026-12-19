@@ -13,8 +13,8 @@ Only the committed snapshots are used: crowd data is restricted to the NoiseCapt
 (Maunam user contributions are excluded) and every snapshot file is checked against the
 sha256 in data/snapshots/manifest.json before anything runs. The output carries a
 `provenance` block (code version, package versions, seeds, snapshot hashes) so a result can
-be traced to exactly what produced it. `generated_at` is the only field that changes between
-identical runs.
+be traced to exactly what produced it. Between identical runs only `generated_at` and the
+environment fields in `provenance` (code_version, python, packages) change.
 """
 
 import csv
@@ -109,8 +109,9 @@ def verify_snapshots(snap: Path, manifest: dict[str, Any]) -> dict[str, str]:
     """sha256 of every snapshot file used; raises if any is missing from or differs from the
     manifest, so a result can never be attributed to the wrong data."""
     expected = manifest_hashes(manifest)
+    missing = [name for name in expected if not (snap / name).exists()]
     actual = {name: sha256_file(snap / name) for name in snapshot_files_used(snap)}
-    problems = [
+    problems = [f"{name}: listed in manifest but missing" for name in missing] + [
         f"{name}: manifest {expected.get(name, '<missing>')} vs file {digest}"
         for name, digest in actual.items()
         if expected.get(name) != digest
