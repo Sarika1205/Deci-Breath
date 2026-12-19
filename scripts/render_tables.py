@@ -35,8 +35,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGETS = ("README.md", "docs/case-study.md")
+TARGETS = ("README.md", "docs/case-study.md", "docs/evaluation.md")
 RESULTS = Path("data/validation/results.json")
+EVALUATION = Path("data/validation/evaluation.json")  # M3; optional until CI produces it
 SNAPSHOTS = Path("data/snapshots")
 CITIES = (("chennai", "Chennai"), ("bengaluru", "Bengaluru"))
 PENDING = "*pending regeneration*"
@@ -123,14 +124,19 @@ class Context:
     root: Path
     results: dict[str, Any]
     manifest: dict[str, Any]
+    evaluation: dict[str, Any] = field(default_factory=dict)
     _cache: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def load(cls, root: Path) -> Context:
+        ev_path = root / EVALUATION
         return cls(
             root=root,
             results=json.loads((root / RESULTS).read_text(encoding="utf-8")),
             manifest=json.loads((root / SNAPSHOTS / "manifest.json").read_text(encoding="utf-8")),
+            evaluation=(
+                json.loads(ev_path.read_text(encoding="utf-8")) if ev_path.exists() else {}
+            ),
         )
 
     def city(self, city_id: str, *path: str) -> Any:
@@ -622,6 +628,508 @@ def _provenance(ctx: Context) -> str:
         f"Provenance: code `{sha[:12]}`, Python {prov.get('python')}, {pkgs}. Seeds: {seeds}. "
         f"{len(snaps)} snapshot files, sha256-verified against `data/snapshots/manifest.json`; "
         f"crowd data restricted to `{prov.get('crowd_source')}`."
+    )
+
+
+# --- M3 evaluation blocks (data/validation/evaluation.json) -----------------------------------
+
+EVAL_PENDING = (
+    "*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation "
+    "workflow, commit its `evaluation-json` artifact, then re-render)*"
+)
+EVAL_NA = "n/a"
+REG_ORDER = (
+    "global_mean",
+    "idw",
+    "nw",
+    "kriging",
+    "lur",
+    "lur_kriging",
+    "gp_no_white",
+    "gp_no_alpha",
+    "gp_current",
+)
+REG_LABEL = {
+    "global_mean": "Global mean",
+    "idw": "IDW (k = 8, power 2)",
+    "nw": "Kernel smoother (Nadaraya–Watson)",
+    "kriging": "Ordinary kriging",
+    "lur": "Land-use regression (ridge)",
+    "lur_kriging": "LUR + kriged residuals",
+    "gp_no_white": "GP, per-cell α only (no WhiteKernel)",
+    "gp_no_alpha": "GP, WhiteKernel only (no per-cell α)",
+    "gp_current": "**GP as deployed** (α + WhiteKernel)",
+}
+
+
+def ev_city(ctx: Context, cid: str, *path: str) -> Any:
+    return dig(ctx.evaluation, "cities", cid, *path)
+
+
+def primary_scheme(ctx: Context) -> str:
+    return dig(ctx.evaluation, "cities", CITIES[0][0], "verdict", "scheme") or (
+        "spatial_block_1000m"
+    )
+
+
+def ci(d: Any, digits: int = 2) -> str:
+    """'value (lo–hi)' from a {"value", "ci95"} block; n/a when undefined."""
+    if not isinstance(d, dict):
+        return EVAL_NA
+    v, (lo, hi) = d.get("value"), (d.get("ci95") or [None, None])
+    if v is None:
+        return EVAL_NA
+    text = f"{v:.{digits}f}"
+    if lo is not None and hi is not None:
+        text += f" ({lo:.{digits}f}–{hi:.{digits}f})"
+    return text
+
+
+def val(d: Any, digits: int = 2) -> str:
+    if not isinstance(d, dict) or d.get("value") is None:
+        return EVAL_NA
+    return f"{d['value']:.{digits}f}"
+
+
+def model_label(m: str) -> str:
+    if m.startswith("thr_"):
+        return f"Threshold on {REG_LABEL.get(m[4:], m[4:]).replace('**', '')}"
+    return {
+        "flag_all": "Flag every cell",
+        "kde_exceed": "Kernel smoother of exceedances",
+        "hdbscan": "**HDBSCAN hotspots** (deployed)",
+        "threshold_own_cell": "Own-cell threshold (legacy)",
+    }.get(m, REG_LABEL.get(m, m))
+
+
+def eval_block(name: str, inline: bool = False) -> Callable[[Callable[[Context], str]], Any]:
+    """Like @block, but renders the pending notice while evaluation.json is absent."""
+
+    def register(fn: Callable[[Context], str]) -> Callable[[Context], str]:
+        def wrapped(ctx: Context) -> str:
+            if not ctx.evaluation:
+                return PENDING if inline else EVAL_PENDING
+            return fn(ctx)
+
+        BLOCKS[name] = wrapped
+        if inline:
+            INLINE.add(name)
+        return fn
+
+    return register
+
+
+@eval_block("eval-data")
+def _eval_data(ctx: Context) -> str:
+    def d(cid: str, *path: str) -> Any:
+        return ev_city(ctx, cid, "data", *path)
+
+    def vg(cid: str) -> str:
+        v = ev_city(ctx, cid, "variogram_day_all_cells") or {}
+        if v.get("practical_range_km") is None:
+            return EVAL_NA
+        return (
+            f"{v['practical_range_km']:.2f} km (nugget {v['nugget_db2']:.1f}, partial sill "
+            f"{v['partial_sill_db2']:.1f} dB²)"
+        )
+
+    rows = [
+        [
+            "Day-measured cells · night-measured cells",
+            *per_city(lambda c: f"{n(d(c, 'n_cells_day'))} · {n(d(c, 'n_cells_night'))}"),
+        ],
+        ["Phone tracks", *per_city(lambda c: n(d(c, "n_tracks")))],
+        [
+            "Share of samples from the 5 largest tracks",
+            *per_city(lambda c: f3(d(c, "top5_track_share_of_samples"))),
+        ],
+        [
+            "Share of day cells seen by one track only",
+            *per_city(lambda c: f3(d(c, "share_day_cells_single_track"))),
+        ],
+        ["Variogram (day, all cells): practical range", *per_city(vg)],
+        [
+            "OSM covariates available",
+            *per_city(
+                lambda c: (
+                    ", ".join(k for k, v in (d(c, "osm_layers") or {}).items() if v) or EVAL_NA
+                )
+            ),
+        ],
+    ]
+    return table(["", "Chennai", "Bengaluru"], rows)
+
+
+@eval_block("eval-reproduction")
+def _eval_repro(ctx: Context) -> str:
+    lines = []
+    for cid, name in CITIES:
+        rc = ev_city(ctx, cid, "reproduction_check") or {}
+        comp = rc.get("computed") or {}
+        day = comp.get("day") or {}
+        night = comp.get("night") or {}
+        lt = ev_city(ctx, cid, "legacy_temporal_check") or {}
+        ltc = lt.get("computed") or {}
+        lines.append(
+            f"- {name}: {n(comp.get('n_cells_measured'))} cells; day {n(day.get('n_over_limit'))} "
+            f"of {n(day.get('n_measured_cells'))} over; night {n(night.get('n_over_limit'))} of "
+            f"{n(night.get('n_measured_cells'))} over. Matches results.json headline: "
+            f"**{rc.get('matches')}**. Legacy temporal hold-out re-run (clustering · threshold · "
+            f"flag-all F1): {f3(ltc.get('clustering_f1'))} · {f3(ltc.get('threshold_f1'))} · "
+            f"{f3(ltc.get('flag_all_f1'))}; matches results.json: **{lt.get('matches')}**."
+        )
+    return "\n".join(lines)
+
+
+@eval_block("eval-regression")
+def _eval_regression(ctx: Context) -> str:
+    scheme = primary_scheme(ctx)
+
+    def r(cid: str, m: str, metric: str) -> Any:
+        return ev_city(ctx, cid, "schemes", scheme, "day", "regression", m, metric)
+
+    rows = []
+    for m in REG_ORDER:
+        rows.append(
+            [
+                REG_LABEL[m],
+                *[
+                    cell
+                    for cid, _ in CITIES
+                    for cell in (
+                        ci(r(cid, m, "rmse")),
+                        val(r(cid, m, "mae")),
+                        val(r(cid, m, "bias")),
+                    )
+                ],
+            ]
+        )
+    ncells = per_city(lambda c: n(ev_city(ctx, c, "schemes", scheme, "day", "n_cells")))
+    head = [
+        "Model (day LAeq)",
+        "Chennai RMSE (95% CI)",
+        "MAE",
+        "Bias",
+        "Bengaluru RMSE (95% CI)",
+        "MAE",
+        "Bias",
+    ]
+    return (
+        table(head, rows)
+        + f"\n\nScheme `{scheme}`; dB; held-out cells: {ncells[0]} (Chennai), {ncells[1]} "
+        "(Bengaluru). Bias = mean(predicted − measured)."
+    )
+
+
+@eval_block("eval-night")
+def _eval_night(ctx: Context) -> str:
+    scheme = primary_scheme(ctx)
+    rows = []
+    for m in REG_ORDER:
+        rows.append(
+            [
+                REG_LABEL[m],
+                *[
+                    ci(ev_city(ctx, c, "schemes", scheme, "night", "regression", m, "rmse"))
+                    for c, _ in CITIES
+                ],
+            ]
+        )
+    nn = per_city(lambda c: n(ev_city(ctx, c, "schemes", scheme, "night", "n_cells")))
+    return (
+        table(["Model (night LAeq, RMSE dB)", "Chennai", "Bengaluru"], rows)
+        + f"\n\n**Tiny n:** {nn[0]} (Chennai) and {nn[1]} (Bengaluru) held-out night cells. "
+        "Indicative only."
+    )
+
+
+@eval_block("eval-schemes")
+def _eval_schemes(ctx: Context) -> str:
+    names = sorted(
+        {s for cid, _ in CITIES for s in (ev_city(ctx, cid, "schemes") or {})},
+        key=lambda s: (not s.startswith("spatial"), s),
+    )
+    rows = []
+    for s in names:
+
+        def cell(cid: str, s: str = s) -> str:
+            reg = ev_city(ctx, cid, "schemes", s, "day", "regression") or {}
+            best = (ev_city(ctx, cid, "verdict", "other_schemes", s) or {}).get(
+                "regression_day_best"
+            ) or (
+                ev_city(ctx, cid, "verdict", "regression_day", "best")
+                if s == primary_scheme(ctx)
+                else None
+            )
+            if not reg:
+                return EVAL_NA
+            parts = [
+                f"mean {val(reg.get('global_mean', {}).get('rmse'))}",
+                f"GP {val(reg.get('gp_current', {}).get('rmse'))}",
+            ]
+            if best and best in reg:
+                parts.append(f"best `{best}` {val(reg[best].get('rmse'))}")
+            ncell = ev_city(ctx, cid, "schemes", s, "day", "n_cells")
+            return " · ".join(parts) + f" (n {n(ncell)})"
+
+        rows.append([f"`{s}`", *per_city(cell)])
+    return table(["Scheme (day RMSE, dB)", "Chennai", "Bengaluru"], rows)
+
+
+def _cls_table(ctx: Context, cid: str, margin: str) -> str:
+    scheme = primary_scheme(ctx)
+    block = (
+        ev_city(ctx, cid, "schemes", scheme, "day", "classification", f"margin_{margin}db") or {}
+    )
+    models = block.get("models") or {}
+    order = sorted(
+        models,
+        key=lambda m: (
+            {"flag_all": 0, "hdbscan": 1, "kde_exceed": 2}.get(m, 3),
+            REG_ORDER.index(m[4:]) if m[4:] in REG_ORDER else 99,
+            m,
+        ),
+    )
+    rows = [
+        [
+            model_label(m),
+            ci(models[m].get("f1")),
+            ci(models[m].get("mcc")),
+            val(models[m].get("balanced_accuracy")),
+            val(models[m].get("precision")),
+            val(models[m].get("recall")),
+            val(models[m].get("auprc")) if "auprc" in models[m] else "—",
+            n(models[m].get("n_flagged")),
+        ]
+        for m in order
+    ]
+    head = [
+        "Model",
+        "F1 (95% CI)",
+        "MCC (95% CI)",
+        "Bal. acc.",
+        "Precision",
+        "Recall",
+        "AUPRC",
+        "Flagged",
+    ]
+    return (
+        table(head, rows) + f"\n\nBase rate (share of held-out cells ≥ {margin} dB over): "
+        f"{ci(block.get('base_rate'), 3)}; {n(block.get('n_cells'))} cells."
+    )
+
+
+@eval_block("eval-classification")
+def _eval_classification(ctx: Context) -> str:
+    out = []
+    for cid, name in CITIES:
+        out.append(f"**{name}, +3 dB**\n\n{_cls_table(ctx, cid, '3')}")
+    return "\n\n".join(out)
+
+
+@eval_block("eval-classification-0db")
+def _eval_classification0(ctx: Context) -> str:
+    out = []
+    for cid, name in CITIES:
+        out.append(f"**{name}, +0 dB**\n\n{_cls_table(ctx, cid, '0')}")
+    return "\n\n".join(out)
+
+
+@eval_block("eval-calibration")
+def _eval_calibration(ctx: Context) -> str:
+    scheme = primary_scheme(ctx)
+    out = []
+    for cid, name in CITIES:
+        cal = ev_city(ctx, cid, "schemes", scheme, "day", "calibration") or {}
+        rows = []
+        for fam in sorted(
+            cal,
+            key=lambda f: (
+                REG_ORDER.index(f.split("[")[0]) if f.split("[")[0] in REG_ORDER else 99,
+                f,
+            ),
+        ):
+            c = cal[fam]
+            cov = c.get("coverage") or {}
+            rows.append(
+                [
+                    f"`{fam}`",
+                    val(cov.get("0.5")),
+                    val(cov.get("0.8")),
+                    ci(cov.get("0.9")),
+                    val(cov.get("0.95")),
+                    EVAL_NA
+                    if (c.get("mean_width_db") or {}).get("0.9") is None
+                    else f"{c['mean_width_db']['0.9']:.1f}",
+                    ci(c.get("crps_db")),
+                    " ".join(str(x) for x in c.get("pit_counts") or []),
+                ]
+            )
+        head = [
+            "Interval family",
+            "50%",
+            "80%",
+            "90% (95% CI)",
+            "95%",
+            "90% width dB",
+            "CRPS dB",
+            "PIT counts (10 bins)",
+        ]
+        out.append(
+            f"**{name}** (empirical coverage of nominal central intervals)\n\n{table(head, rows)}"
+        )
+    return "\n\n".join(out) + (
+        "\n\n`[deployed]` = the σ the map masks on (latent + fitted white noise); `[latent]` = "
+        "latent field only; `[plus_alpha]` = deployed σ² + the cell's α = 4 + 25/n_tracks, the "
+        "noise the GP itself assumes for a measured cell; `[obs]` = predictive σ for a new "
+        "measured cell (kriging: latent + nugget; LUR: residual variance)."
+    )
+
+
+@eval_block("eval-failures")
+def _eval_failures(ctx: Context) -> str:
+    out = []
+    for cid, name in CITIES:
+        fc = ev_city(ctx, cid, "failure_cases") or {}
+        rows = [
+            [
+                f"{w['lat']:.3f}, {w['lon']:.3f}",
+                f"{w['observed_db']:.1f}",
+                f"{w['predicted_db']:.1f}",
+                f"{w['error_db']:+.1f}",
+                str(w["n_tracks"]),
+                w["zone"],
+            ]
+            for w in fc.get("worst_cells") or []
+        ]
+        out.append(
+            f"**{name}**, model `{fc.get('model')}`, scheme `{fc.get('scheme')}`\n\n"
+            + table(
+                ["Cell centre (lat, lon)", "Measured", "Predicted", "Error", "Tracks", "Zone"], rows
+            )
+        )
+    return "\n\n".join(out)
+
+
+@eval_block("eval-sparse")
+def _eval_sparse(ctx: Context) -> str:
+    out = []
+    for cid, name in CITIES:
+        sp = ev_city(ctx, cid, "sparse_data") or {}
+        curve = sp.get("mean_over_repeats") or {}
+        regs = (sp.get("models") or {}).get("regression") or []
+        cls = sorted({m for v in curve.values() for m in (v.get("mcc") or {})})
+        rows = []
+        for frac in sorted(curve, key=float):
+            v = curve[frac]
+            rows.append(
+                [
+                    f"{100 * float(frac):.0f}%",
+                    str(v.get("n_repeats")),
+                    *[
+                        EVAL_NA if (v.get("rmse") or {}).get(m) is None else f"{v['rmse'][m]:.2f}"
+                        for m in regs
+                    ],
+                    *[
+                        f"{(v.get('f1') or {}).get(m, float('nan')):.3f} / {(v.get('mcc') or {}).get(m, float('nan')):.3f}"
+                        for m in cls
+                    ],
+                ]
+            )
+        head = [
+            "Tracks kept",
+            "Repeats",
+            *[f"RMSE `{m}`" for m in regs],
+            *[f"F1 / MCC `{m}`" for m in cls],
+        ]
+        out.append(f"**{name}**\n\n{table(head, rows)}")
+    return "\n\n".join(out) + "\n\nMeans over repeats; tracks drawn without replacement (seeded)."
+
+
+@eval_block("eval-verdict")
+def _eval_verdict(ctx: Context) -> str:
+    v = ctx.evaluation.get("verdict") or {}
+    lines = [f"- {r}" for r in v.get("recommendation") or []]
+    acts = v.get("actions") or []
+    if acts:
+        lines.append("")
+        lines.append("**Actions (selected by fixed conditions on the verdict):**")
+        lines.append("")
+        lines += [f"- {a}" for a in acts]
+    return "\n".join(lines) if lines else EVAL_NA
+
+
+@eval_block("eval-verdict-line", inline=True)
+def _eval_verdict_line(ctx: Context) -> str:
+    per = dig(ctx.evaluation, "verdict", "per_city") or {}
+    parts = []
+    for cid, name in CITIES:
+        p = per.get(cid) or {}
+        parts.append(
+            f"{name}: best level model `{p.get('best_level_model')}`, best exceedance model "
+            f"`{p.get('best_exceedance_model_3db')}`, HDBSCAN vs flag-all on F1 "
+            f"{p.get('hdbscan_vs_flag_all_f1')}"
+        )
+    return "Verdict (spatial-block CV, pre-declared rules): " + "; ".join(parts)
+
+
+@eval_block("readme-model-comparison")
+def _readme_model_comparison(ctx: Context) -> str:
+    scheme = primary_scheme(ctx)
+
+    def reg(cid: str, m: str) -> str:
+        return ci(ev_city(ctx, cid, "schemes", scheme, "day", "regression", m, "rmse"))
+
+    def best(cid: str) -> str:
+        b = ev_city(ctx, cid, "verdict", "regression_day", "best")
+        return f"`{b}` {reg(cid, b)}" if b else EVAL_NA
+
+    def cls(cid: str, m: str, metric: str) -> str:
+        return ci(
+            ev_city(
+                ctx,
+                cid,
+                "schemes",
+                scheme,
+                "day",
+                "classification",
+                "margin_3db",
+                "models",
+                m,
+                metric,
+            ),
+            3,
+        )
+
+    def best_cls(cid: str) -> str:
+        b = ev_city(ctx, cid, "verdict", "classification_day_3db", "best")
+        return f"`{b}`" if b else EVAL_NA
+
+    rows = [
+        ["Day level RMSE, global mean (dB)", *per_city(lambda c: reg(c, "global_mean"))],
+        ["Day level RMSE, deployed GP (dB)", *per_city(lambda c: reg(c, "gp_current"))],
+        ["Day level, best model by rule", *per_city(best)],
+        ["Exceedance ≥ 3 dB, F1: flag every cell", *per_city(lambda c: cls(c, "flag_all", "f1"))],
+        ["Exceedance ≥ 3 dB, F1: HDBSCAN hotspots", *per_city(lambda c: cls(c, "hdbscan", "f1"))],
+        ["Exceedance ≥ 3 dB, MCC: HDBSCAN hotspots", *per_city(lambda c: cls(c, "hdbscan", "mcc"))],
+        ["Exceedance, best model by rule (MCC)", *per_city(best_cls)],
+    ]
+    return table([f"Held-out cells, `{scheme}` (95% CI)", "Chennai", "Bengaluru"], rows)
+
+
+@eval_block("eval-provenance")
+def _eval_provenance(ctx: Context) -> str:
+    prov = ctx.evaluation.get("provenance") or {}
+    cfg = prov.get("config") or {}
+    sha = dig(prov, "code_version", "git_sha") or "unknown"
+    pkgs = ", ".join(f"{k} {v}" for k, v in sorted((prov.get("packages") or {}).items()))
+    return (
+        f"Provenance: code `{sha[:12]}`, Python {prov.get('python')}, {pkgs}. "
+        f"{cfg.get('n_folds')} folds, {cfg.get('n_boot')} bootstrap replicates, seed "
+        f"{cfg.get('seed')}, GP seed {cfg.get('gp_seed')}, sparse repeats "
+        f"{cfg.get('sparse_repeats')}. {len(prov.get('snapshots') or {})} snapshot files, "
+        f"sha256-verified against `data/snapshots/manifest.json`. Generated "
+        f"{ctx.evaluation.get('generated_at')} in {ctx.evaluation.get('runtime_s')} s."
     )
 
 

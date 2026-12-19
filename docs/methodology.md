@@ -100,6 +100,29 @@ fixed order, and every snapshot file must match its sha256 in `data/snapshots/ma
 snapshot hashes). The `results` workflow re-runs the suite on a fresh PostGIS in CI and
 uploads the regenerated file.
 
+### 8b. Model evaluation (`python -m maunam.analysis.evaluation`)
+
+A separate, database-free evaluation (milestone M3) scores models on cells they did not see,
+and writes `data/validation/evaluation.json`:
+
+- **Tasks:** predict a held-out cell's measured day level (night too, tiny n), and whether it
+  exceeds its zone limit by ≥ 3 dB (or ≥ 0 dB).
+- **Models:** global mean, IDW, a kernel smoother, ordinary kriging, land-use regression (with
+  and without kriged residuals), the deployed GP, two GP variants that each drop one of its two
+  noise terms (per-cell α, WhiteKernel), flag-all, thresholded regressions, a kernel smoother of
+  exceedances, and the deployed HDBSCAN hotspots.
+- **Schemes:** 10-fold spatial-block CV over 1 km blocks (primary), with 0.5 km and 2 km
+  blocks as sensitivity checks; 10-fold leave-track-out; the temporal split above.
+- **Uncertainty:** paired percentile bootstrap over blocks or tracks. Interval calibration is
+  measured by coverage, PIT and CRPS.
+- **Decisions:** the rules are pre-declared. The best level model is the simplest one whose
+  RMSE is not distinguishable from the lowest; the best exceedance model is chosen the same way
+  on MCC.
+
+The evaluation first checks that its cells reproduce the `headline` counts of `results.json`.
+Results, rules and limitations are in [evaluation.md](evaluation.md); the `Evaluation`
+workflow regenerates them in CI.
+
 ## 9. Confidence labels (address report)
 
 | Label | Rule |

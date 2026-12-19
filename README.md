@@ -140,6 +140,17 @@ Real data, from `data/validation/results.json`; the tables below are generated f
 
 <!-- BEGIN:results:nyc-summary -->NYC 311 replay: 8,779 complaints → 1,966 cases (exact-address grouping gives 4,334). Crowd-vs-official calibration could not be estimated (0 confident pairs in Chennai, 0 in Bengaluru); see Limitations.<!-- END:results:nyc-summary -->
 
+**Model comparison (M3).** Held-out cells under spatial-block cross-validation: every cell of a
+1 km block is held out together. The table compares the deployed GP and HDBSCAN hotspots with
+simpler baselines, from `data/validation/evaluation.json`. Full method, pre-declared decision
+rules, calibration and failure cases: [docs/evaluation.md](docs/evaluation.md).
+
+<!-- BEGIN:results:readme-model-comparison -->
+*pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
+<!-- END:results:readme-model-comparison -->
+
+<!-- BEGIN:results:eval-verdict-line -->*pending regeneration*<!-- END:results:eval-verdict-line -->.
+
 **What these numbers mean.**
 
 - *Along measured routes.* Cell counts cover only the 150 m cells that NoiseCapture phones
@@ -150,8 +161,9 @@ Real data, from `data/validation/results.json`; the tables below are generated f
 - *Flag-all beats the current model.* Almost every test cell exceeds its limit, so simply
   flagging every cell scores a far higher F1 than either the hotspots or the threshold. The
   hotspot-vs-threshold comparison shows which method extends better to new streets; it does not
-  show that the model is useful against the trivial answer. A full re-evaluation is planned for
-  milestone M3.
+  show that the model is useful against the trivial answer. The M3 re-evaluation (model
+  comparison above, [docs/evaluation.md](docs/evaluation.md)) tests this on spatially held-out
+  cells.
 - *Bengaluru zoning is incomplete.* OSM land use and roads for Bengaluru are missing (Overpass
   timeouts), so its cells are silence zones near schools, hospitals and courts and otherwise
   assumed residential.

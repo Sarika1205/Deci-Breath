@@ -115,6 +115,7 @@ def _tmp_repo(tmp_path: Path) -> Path:
     (snap / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     (tmp_path / "README.md").write_text(DOC, encoding="utf-8")
     shutil.copyfile(tmp_path / "README.md", tmp_path / "docs" / "case-study.md")
+    shutil.copyfile(tmp_path / "README.md", tmp_path / "docs" / "evaluation.md")
     return tmp_path
 
 
@@ -158,3 +159,149 @@ def test_preserves_crlf_line_endings(tmp_path: Path) -> None:
     raw = readme.read_bytes()
     assert b"\r\n" in raw
     assert b"\n" not in raw.replace(b"\r\n", b"")
+
+
+# --- M3 evaluation blocks -----------------------------------------------------------------------
+
+EVAL_DOC = (
+    "<!-- BEGIN:results:readme-model-comparison --><!-- END:results:readme-model-comparison -->\n"
+    "Line: <!-- BEGIN:results:eval-verdict-line -->x<!-- END:results:eval-verdict-line -->\n"
+    + "".join(
+        f"<!-- BEGIN:results:{b} --><!-- END:results:{b} -->\n"
+        for b in (
+            "eval-data",
+            "eval-reproduction",
+            "eval-regression",
+            "eval-night",
+            "eval-schemes",
+            "eval-classification",
+            "eval-classification-0db",
+            "eval-calibration",
+            "eval-failures",
+            "eval-sparse",
+            "eval-verdict",
+            "eval-provenance",
+        )
+    )
+)
+
+
+def _ci(v: float, lo: float, hi: float) -> dict:
+    return {"value": v, "ci95": [lo, hi], "n_reps": 100}
+
+
+def _evaluation() -> dict:
+    reg = {
+        m: {"rmse": _ci(9.0 + i / 10, 8.0, 10.0), "mae": _ci(7.0, 6, 8), "bias": _ci(0.1, -1, 1)}
+        for i, m in enumerate(rt.REG_ORDER)
+    }
+    models = {
+        "flag_all": {"f1": _ci(0.97, 0.95, 0.99), "mcc": _ci(0.0, 0, 0), "n_flagged": 10},
+        "hdbscan": {"f1": _ci(0.25, 0.1, 0.4), "mcc": _ci(0.05, 0, 0.1), "n_flagged": 2},
+        "thr_idw": {
+            "f1": _ci(0.9, 0.8, 0.95),
+            "mcc": _ci(0.3, 0.1, 0.5),
+            "auprc": _ci(0.98, 0.9, 1),
+            "precision": {"value": None, "ci95": [None, None]},
+            "n_flagged": 8,
+        },
+    }
+    cls = {"base_rate": _ci(0.941, 0.9, 0.97), "n_cells": 10, "models": models}
+    day = {
+        "n_cells": 10,
+        "regression": reg,
+        "classification": {"margin_3db": cls, "margin_0db": cls},
+        "calibration": {
+            "gp_current[deployed]": {
+                "coverage": {k: _ci(0.7, 0.6, 0.8) for k in ("0.5", "0.8", "0.9", "0.95")},
+                "mean_width_db": {"0.9": 12.3},
+                "crps_db": _ci(4.2, 3.9, 4.6),
+                "pit_counts": [5, 1, 1, 1, 1, 1, 1, 1, 1, 5],
+            }
+        },
+    }
+    city = {
+        "data": {
+            "n_cells_day": 10,
+            "n_cells_night": 2,
+            "n_tracks": 4,
+            "osm_layers": {"pois": True},
+        },
+        "reproduction_check": {
+            "computed": {"n_cells_measured": 12, "day": {}, "night": {}},
+            "matches": True,
+        },
+        "schemes": {
+            "spatial_block_1000m": {"day": day, "night": {"n_cells": 2, "regression": reg}}
+        },
+        "verdict": {
+            "scheme": "spatial_block_1000m",
+            "regression_day": {"best": "idw"},
+            "classification_day_3db": {"best": "thr_idw"},
+        },
+        "failure_cases": {
+            "model": "idw",
+            "scheme": "spatial_block_1000m",
+            "worst_cells": [
+                {
+                    "lat": 13.0,
+                    "lon": 80.2,
+                    "observed_db": 50.0,
+                    "predicted_db": 70.0,
+                    "error_db": 20.0,
+                    "n_tracks": 1,
+                    "zone": "residential",
+                }
+            ],
+        },
+        "sparse_data": {
+            "models": {"regression": ["idw"]},
+            "mean_over_repeats": {
+                "0.5": {
+                    "n_repeats": 3,
+                    "rmse": {"idw": 10.5},
+                    "f1": {"hdbscan": 0.2},
+                    "mcc": {"hdbscan": 0.01},
+                }
+            },
+        },
+    }
+    return {
+        "generated_at": "2026-12-20T00:00:00+00:00",
+        "runtime_s": 1.0,
+        "provenance": {
+            "code_version": {"git_sha": "abcdef1234567890"},
+            "packages": {},
+            "config": {"n_boot": 1000},
+        },
+        "cities": {"chennai": city, "bengaluru": city},
+        "verdict": {
+            "per_city": {"chennai": {"best_level_model": "idw", "hdbscan_vs_flag_all_f1": "worse"}},
+            "recommendation": ["Chennai: a recommendation."],
+            "actions": ["An action."],
+        },
+    }
+
+
+def test_eval_blocks_pending_without_evaluation_json() -> None:
+    out = rt.render_text(EVAL_DOC, _ctx(RESULTS_OLD))
+    assert out.count("evaluation.json has not been generated") == 13
+    assert f"Line: <!-- BEGIN:results:eval-verdict-line -->{rt.PENDING}<" in out
+
+
+def test_eval_blocks_render_from_evaluation_json() -> None:
+    ctx = rt.Context(root=REPO, results=RESULTS_OLD, manifest={}, evaluation=_evaluation())
+    out = rt.render_text(EVAL_DOC, ctx)
+    assert "not been generated" not in out
+    assert "| Day level RMSE, deployed GP (dB) | 9.80 (8.00–10.00) | 9.80 (8.00–10.00) |" in out
+    assert "`idw` 9.10 (8.00–10.00)" in out
+    assert "0.250 (0.100–0.400)" in out  # HDBSCAN F1 with its CI
+    assert "| Threshold on IDW (k = 8, power 2) | 0.90 (0.80–0.95) | 0.30 (0.10–0.50) |" in out
+    assert "| n/a |" in out  # undefined precision is not shown as 0
+    assert "0.941 (0.900–0.970)" in out
+    assert "| 13.000, 80.200 | 50.0 | 70.0 | +20.0 | 1 | residential |" in out
+    assert "| 50% | 3 | 10.50 | 0.200 / 0.010 |" in out
+    assert "- An action." in out
+    assert "code `abcdef123456`" in out
+    assert "best level model `idw`" in out
+    assert rt.render_text(out, ctx) == out
