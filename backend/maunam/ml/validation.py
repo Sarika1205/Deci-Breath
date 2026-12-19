@@ -174,11 +174,12 @@ def provenance(snapshot_hashes: dict[str, str]) -> dict[str, Any]:
 
 def load_snapshot_points(db: Session, city_id: str) -> pd.DataFrame:
     """Like pipeline.load_points, but NoiseCapture snapshot rows only (no Maunam user
-    contributions) and in a fixed order, so the result is reproducible from the snapshots."""
+    contributions) and in a fixed order, so the result is reproducible from the snapshots.
+    `laeq_db` is the corrected level; the offset column is metadata (0 for NoiseCapture)."""
     rows = db.execute(
         text(
             "SELECT ST_X(geom) AS lon, ST_Y(geom) AS lat, measured_at AS t, "
-            "laeq_db + calibration_offset_db AS laeq, track_ref AS track "
+            "laeq_db AS laeq, track_ref AS track "
             "FROM measurement WHERE city_id = :c AND source_id = :s "
             "ORDER BY track_ref, measured_at, id"
         ),

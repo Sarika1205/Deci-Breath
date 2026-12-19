@@ -34,7 +34,9 @@ export function aWeightedFrameDb(spectrumDb: Float32Array, sampleRate: number, f
 
 /**
  * Phone microphones are uncalibrated. 0 dBFS on most Android/iOS devices lands near 100–110 dB SPL;
- * we assume 100 and let the contributor add their own offset (e.g. from a reference meter).
+ * we assume 100 and let the contributor add their own offset (meter − phone, e.g. from a reference
+ * meter). The result is the corrected level: what the app shows and submits as laeq_db. The offset
+ * is submitted alongside only as metadata and must not be added again.
  */
 export const DEFAULT_FULL_SCALE_SPL = 100;
 
