@@ -1,0 +1,1042 @@
+{
+  "artifacts": {
+    "cells/adilabad.json": "6be228da0d75a500932a4ca6437344565dae9f7c494b1795ed6cbc0ce154d30e",
+    "cells/agra.json": "8e1b760fb7f8b9e96cc872169f939d3ebe6c4e3736f3302b41da470feec14cef",
+    "cells/ahilyanagar.json": "3ee0cfa51773e24ce8bb93b33d7d22021597723c0ccb496209a89a7e1bc51b04",
+    "cells/ahmedabad.json": "5c02f1b2d6510e5016cf1e79d12870a592aafc77f8fed7de72febd309aad371d",
+    "cells/aizawl.json": "d7045e03cdee7340d8f8f82d47f36cc9805cd24e10d1f8e0648561ee738a3c6b",
+    "cells/ajmer.json": "a635770d5528b064ecde39877722705fb2f504fd45e0958684ead58de8d3d68b",
+    "cells/alappuzha.json": "2147416bd56c73bf21a952ce5c61b2d9a56e952d6d9eb827954f70ab7bc7ac14",
+    "cells/alipurduar.json": "2e6eb17b60c5f74ba8c9481a1b6bcfc9e85f3af808d3634e64893a0853942727",
+    "cells/alwar.json": "82983515466d81a9c6e996c5ee96803ff27a31108cb555b4f763b11fcac64dec",
+    "cells/ambedkar-nagar.json": "487c91830d43a3697ed36e929876d29ed6368cc41c578ec0578f85d5e7ba999a",
+    "cells/amethi.json": "b3d79d60d05ad837477cd914ab0a556f826f04c330f9b1165f3958a96274f9d8",
+    "cells/amreli.json": "bcdef1f767013fe654e6392fa654a69a09d91cd41fff9198fd89c75d47f826b5",
+    "cells/anantapur.json": "3932e5c97c72892b411e39193e5a195c77883c9c4b817bc68d3ce1b0626d6aa8",
+    "cells/aravalli.json": "1fab8dd02fa1cef7552f4ef72fd4c2ee7c747271214a2f36c99560d472f32d68",
+    "cells/ariyalur.json": "c73e62ce25743c6c2101b54ca3f4fbcf4809e3a49e75df507497b6a30cfe2a57",
+    "cells/badgam.json": "952009f6ec306dfb57e37cf7606118fa159e1f3b9064c5fea15b568163b2bc0b",
+    "cells/baleshwar.json": "59b02ffed93418d03e6704a5bf40c04426bf7557b254041f5e97d3be20ed37b2",
+    "cells/ballari.json": "ea412b04154a45489ec4af9c00c86c3449223b59f035f852bedfa96540f2a5e6",
+    "cells/ballia.json": "8727b90027ce161ad88dc8b4b80d26b444c65d5750574cae0bc7bb339c101007",
+    "cells/banas-kantha.json": "0c0ee56074c05237dae28ed833d7d3f7550c25b580c029fbc731f164c49d20c5",
+    "cells/banka.json": "faada265177a8b810a8391aa4009cbe182400e63912c5bb420b49904b6102f43",
+    "cells/bankura.json": "261dc800da21acaba09521a316286553821bd7aedd08d4058fa84c168385a95a",
+    "cells/barabanki.json": "168c41a37e1ae7249c77b50ffc0ea6ed0ccef7652a271969dfd59ca44e03e569",
+    "cells/baramulla.json": "35c624927198fedf47d45c59a39f055f7f10326c9ee04d998454c4060625924c",
+    "cells/bardhaman.json": "e06372a12c21617f48ae35e941ba2d4045f9487e9fb60dea985286098b8dd13e",
+    "cells/barnala.json": "2c9f88e2b567bd02e76eded278639769cae2210aca3a713c5cc532f3db39e528",
+    "cells/basti.json": "82c9437f325bbb34eb27e6bc400d4245a2e80e8dff3d8ca0bff6dcde1c900343",
+    "cells/bathinda.json": "035c6418da71c4115c18ff64cb37f3af09932dba7b9bad050e81ce1dcd304bff",
+    "cells/begusarai.json": "829177d47e5ecf7db04ad20abbc438213f268502e9b5b82a28dc2df5e112a4b6",
+    "cells/belagavi.json": "c59d4abf1142e3af0bea74fe4e42b6c4751b6861232661c26844ca70411fb319",
+    "cells/bemetara.json": "b41b30f1c7f1f7ae376a9bc325a6b0f4956564b99f933b97e4434d8cdd4b9e26",
+    "cells/bengaluru-rural.json": "3793079331533bef19d1d8dd642eac669eec3a17ae40d2240216d6cfd8f600fb",
+    "cells/bengaluru.json": "c0c2d806324556054c74e99162d30d36681be8d009a2ec5c47a8139359dce090",
+    "cells/bhadrak.json": "cd31106a4fdc53f2da417bd8fe8a618b07df067ad090eb441ee4cc29930cc9de",
+    "cells/bhagalpur.json": "4ad5512cc8b101b6298c2aa7222d51f43ee4f80677d5ee253ea5b2113f5e46cc",
+    "cells/bharuch.json": "0d61508b485763b2166e5561f464452fb8ec40b201da02559d19dbf17e6753a1",
+    "cells/bhavnagar.json": "ff61583ff56083a5420db57c22e933d2e538a67656f542fc67069c8975406a65",
+    "cells/bhilwara.json": "c08a8ef933244889361c8fecf2899e8b8949ae3ac69ddbc88d45851dd769dd56",
+    "cells/bhiwani.json": "492ea3de9829c0cc78ee6e37bf2a08ac7e48f5600298abf545a001c6c6132df5",
+    "cells/bhojpur.json": "8ce5d3b0f5fc21909d5237e419c39c218e3fe7cf03f5276e3731e77475bf5c9f",
+    "cells/bhopal.json": "60eacd6d7146af08a1e572045f4e67228eb8892027afd5ede2d40b4025a5bb7e",
+    "cells/bijnor.json": "625303c368f66889eac7ce8fd58fd404271c8b52e8202d1e5b1b6b4e5cf59475",
+    "cells/birbhum.json": "c0450434ae937c661e488ef9889980fde9968f7087d31a2a855494ecbe7d4f48",
+    "cells/budaun.json": "26aebc3013c77fdfcdc560f6bf12ac14389af3ca3c1e2643b061eb40a3b8acf4",
+    "cells/bulandshahr.json": "ff056d469b286b336f4941f2c6312f732d1dc46e2fa29fb7a22aacea2a482fd0",
+    "cells/chamarajanagar.json": "b9d1d89b211d14cc7c5a460bf7534f2dab420cb1f8b82380a78ba7d2950d7929",
+    "cells/chandauli.json": "0716d93f2dcaab8b8815a528fd6572dcd653b51b64489d3b52dff00db6b1b125",
+    "cells/chandigarh.json": "a2b1e5a555a6f4865735e7c1beeebfc342ac2cffd4b05a2ead8ea5f82fff20ec",
+    "cells/chandrapur.json": "841af3685d1be2bf868b61a1979f483e364bc6d95a6b80869389272e77035b03",
+    "cells/chatra.json": "556d560d91004fd23653b7cd60ba40c425509eb51b0f4ef70ff95feab8e14878",
+    "cells/chennai.json": "5ca32098cdc8b131deb94aa1bd223946fb3b0ba3809d5e1d959c5d9663816b3e",
+    "cells/chhatrapati-sambhajinagar.json": "413f4c85adec4560d91d611e5f9a7a7f4fc4cfcab44ea4d68ad3770b31b7526f",
+    "cells/chhindwara.json": "a2f53efcb0d9579b062eb73f37e0521d1f9e98d8e9f8d97d536ada4df31611ea",
+    "cells/chikkaballapura.json": "ddc927cb5b9b5b81d8a6402129ce097c8a22818abd860206ff4582f26db201ae",
+    "cells/chikkamagaluru.json": "21e001671c6bfd8f530a15cdcd0a90639b1b911d1c79a9c5969194ffd6a4a624",
+    "cells/chirang.json": "ba96c850618487f0445ffaa36de801f6b943ffcfa5f566ed164199816fd316ec",
+    "cells/chitradurga.json": "781338ad9909604a9e42c9e48f172cceca73f9561e5b38420de8a294269535a7",
+    "cells/chittoor.json": "5f3da6b7f807a9be11f0c0c3d99d3e1047c5eca53cceb09621cf7443f269248b",
+    "cells/churachandpur.json": "c53ffe2a476374d9a407fcc3eeabb9625878ca4a1326aa53f9286d416f5a08c9",
+    "cells/coimbatore.json": "a85bc9f7f81a9dc06400719387ea2db9ee6d51c4101b1fe98f65a1340132e471",
+    "cells/cuddalore.json": "439813ae540fb746602bbb4370126e8ced470bf35e7dc3fefca3a97d0fd55b98",
+    "cells/cuttack.json": "83635cb2ce9aab5bc2e05b1134f54bbb49b3c81cc0f7b80d0178943e3eb726a1",
+    "cells/dakshina-kannada.json": "4f9847353a6ec00ddd7dd6a0e6bb2b268ac51e6798367932b82d86d180a191ed",
+    "cells/daman.json": "0470dbc0e730fa38d215e53f2d9e247623a7a587c6c676958b58f868d1bcb914",
+    "cells/darbhanga.json": "f6455d3f9184018b0170ba0e8dfa2c84d91d0e914a1493f9e6a22893bee8bc82",
+    "cells/darjeeling.json": "de34af023d5011828f14bd87989d029a234f88d3f313c0ef6bcc10f619614005",
+    "cells/datia.json": "0fcaff853324e4c8ca5a5d3e94a88e7a349bedc2fdc5da4afebf93c69a24f173",
+    "cells/dausa.json": "fbf378fffdef5f4310ed2ba9fa4bf7236ca21dfd7613abbc4d13000111de0cf6",
+    "cells/davanagere.json": "7bb2f9d92332a6f49f2424231ffb68e4c5275e0c774d9b91426240249720da08",
+    "cells/dehradun.json": "db3d5251319cb98a62bc03815ae2c56c4e68d4e2c328a2d1ba6ace431a90babb",
+    "cells/delhi-west.json": "f475b94a77fbc8e220fa80cc3bbfd75c89220286149895ce9f4472ee0b26129c",
+    "cells/devbhumi-dwarka.json": "09f91e89b57966be4f0c69ff980931b632c013e860529c29ce4bb98c34b0b955",
+    "cells/dewas.json": "4bde5d4a12c233c3f01b8b04960fe4f5d280a99e1c296e7eb04671ae2c80f110",
+    "cells/dhanbad.json": "acffaf320fbc240fce13df3e8b6ccfc06513587407bb6ffdf57ad8feda06575c",
+    "cells/dhar.json": "15b8a7e87e828b9baa758a1b34e318bc7ecf47cb08efeb31ae518290f433ab17",
+    "cells/dharashiv.json": "97b6ba58bd8e97d5be2f7452f5d4c638b2f99f76241e6b9625f94f6d842c5856",
+    "cells/dharmapuri.json": "83a973042b05ea1f14fa080813ad1add0f7c58357d5ff9b778ae681a84081ee4",
+    "cells/dharwad.json": "dc76ef0637f765791b5fbd32b3b862b90afc4f322667b76f618e88250a59fa2a",
+    "cells/dhubri.json": "5aa7654da694c04f12abc7fd0425aeccc72a23e46826fafe96d689881bab6bd8",
+    "cells/dimapur.json": "e7c68c821be5777e66f902b8dc1ccae07b47569cb75b208526409ea97d6f8b74",
+    "cells/dindigul.json": "7b2961fda35ad82fa246cce81ccef8ea4b6ae196478775a7165d2e64fdc6b0c9",
+    "cells/durg.json": "3ee43a15dcc0d9f44958a1164fd544ec565b093a2b9dd9dad1ce2cb3f6908985",
+    "cells/east-godavari.json": "2c46875acc9829bf9ab988cebe70e421d291c65647f4e151ea6263be66775669",
+    "cells/east-khasi-hills.json": "c6402bbc506aca636a3294bdd4280fda674d3cce982505801300bd4306512330",
+    "cells/east-sikkim.json": "685650fa5af25d9ae859d69754ed10b6e52347e4ac1e1fda556d836bbb1370f1",
+    "cells/ernakulam.json": "b0d8d9f66d0b3e19df0e84a58068e2d5867539375e7910503a306a575d37dd84",
+    "cells/erode.json": "b65b671bbc578d48ce0efa4e7714eef7d24f027cfc9ff34059b85bf7437b6bf9",
+    "cells/faridabad.json": "45a1aace70b0264cf733a77f14be919a7795bb9412f32f4cbce5c4a2385911cc",
+    "cells/faridkot.json": "12b171b7464f524fdac68db465a18a71264f2bec49e28d78b2268ad702d43cbe",
+    "cells/fazilka.json": "93f9b6e0bfa8d501fd1a228eff8fc27f4e4e630134d78e458dab35a77c3a029b",
+    "cells/gandhinagar.json": "a8410d6ffe14c7123d63139ab29ea635dcc3ffd54dc17190741517b3376b9e11",
+    "cells/garhwal.json": "9576d7ba0a015f6b7683a11413e0c8c25e0f7990dcb3df3a53bba301fdaf4aeb",
+    "cells/gautam-buddha-nagar.json": "60378064d5a40fb3dc35932e66d77ad68f38b4549d0ed282b857c292c36ac269",
+    "cells/ghaziabad.json": "7c9366704fb838a1ee7a227666dc6ae70e690b9a047c8542f73a5dd794c42f7e",
+    "cells/ghazipur.json": "4553e719eeb032e3851e7ad8d5a9f7c0439963a35defacf83f2a46f31eb04454",
+    "cells/gorakhpur.json": "40c4ba424d2216b42fccc9f77acf0f4b41d6b26c56e4cec9f58d5bcf643957cd",
+    "cells/guntur.json": "2925a631eb9828b14b5c8ee170f1da7485e95b6ffef14bbb9deace0e39059ba1",
+    "cells/gurugram.json": "65fee0744319eb9345c99eac1aafcb5dfbb25fbbfd3a13385235b5f0752b9f12",
+    "cells/hapur.json": "123df3fc12e231ccb9222bdecacb0c4018faac862aaaede304c7efa43fa2fd6f",
+    "cells/haridwar.json": "8ef4eaa33708e50205bcad88d38ee2c99778ae430c0df082bce0bf82ed600e0d",
+    "cells/hassan.json": "ba915f1e1ce35d065ab6ba171fdb13ff0913539dd6b78e6e3e63e019aae00e59",
+    "cells/haveri.json": "a154072048010f7cd33528dcf885b27c82c4f2aedceb53c2a7346cc0ac7b29d9",
+    "cells/hooghly.json": "16b0b5ac1351dcdf1837a1e65798f960d7041f36ee9aac340ac08600301da350",
+    "cells/hoshiarpur.json": "e17c020e83d5ec7ca83ca7d2eb3ab4f1144c9a4e99c09c54d94f065a5c48a067",
+    "cells/howrah.json": "aa5b52451d6655947055907c2416322a5814eb2517b131814dc0c80c2bb04547",
+    "cells/hyderabad.json": "b43bb5b78db40df6a0738536c268f3a57673b6fdae7515564a13cfd7693f92ce",
+    "cells/idukki.json": "1f05a7d7bfade83b21d89e401b2770a28817bfdf3527dc6d498a71e9f1385666",
+    "cells/imphal-east.json": "75547057a42f2ae7c325b9fa19747fc634aa6819c08f2a441adcc6a40be671c0",
+    "cells/indore.json": "0a2cead1e7816916834b25e34c01c1a04646c2e6e6f9a59bd2c6fd1b7cb7583c",
+    "cells/jabalpur.json": "1561c3070f39cfae74ff7026a0f86354e50c3e5a143a568f789e928e90aa37f4",
+    "cells/jaipur.json": "f2ac39db696856e621d58618756941aff218bb1ec6180d502ce479ace236159d",
+    "cells/jaisalmer.json": "1425efe0f1ef5f41ce28f66cafca8eb04ee1de9e9445f39c44397bd95b0d3eda",
+    "cells/jajapur.json": "83d5f090cb5cf510a99d397da08db1d2fbfbb64272ca88d04159e34410c6d6c8",
+    "cells/jalandhar.json": "565a1dcafbc4c48e45b1192d728dabbd17467a0d6ebce36d65e765d9a33c226b",
+    "cells/jalgaon.json": "46823bd4f04f9b11dd93c530b996994cae1c56e1c3130efd648358e3047c3c45",
+    "cells/jalna.json": "3e382a59a5b600647557d64061329a11bf4e08809c9d1032c1a8853800747ab4",
+    "cells/jalor.json": "da46dabba751a25528f8c330d7c99267ff9b5b79304a6ab079959d69f8653ab9",
+    "cells/jalpaiguri.json": "161660d189598006a29d5c9f52e3014e7aae464a1bb76ac4042c6bed51fe424e",
+    "cells/jammu.json": "c644b19e00cad9b9d484a4c83be20dc2fac86e013885784c7fa3df25f59fd4a9",
+    "cells/jhajjar.json": "47a81d17c21a21d2b07843397d4c34fee7478e7b2671d7b96cb6dd9dbcac3946",
+    "cells/jhansi.json": "e63714e3563017348b5b5c8e3d7875061bc5e552ebc2cb2864c5066e88899112",
+    "cells/jharsuguda.json": "dda2df779d5f8ce7dafe214b76d3999eb1de7e9ef33226dc36c7c334cce0e794",
+    "cells/jhunjhunun.json": "f87d0ccd15f59cf45e03f4b44926941dcbdf65d3751c3fe9cbbd12f7069f600e",
+    "cells/jind.json": "b1b9709bedccd1e5d6f0240c1ad83142d6673bce631d43502dadc2e595fec06f",
+    "cells/jorhat.json": "88b42c8b19dd3255474abe8c13885d2b03ac1966f8d232ba21ddff8988089ea5",
+    "cells/junagadh.json": "1b771768f329703a994f6c8151325d5f76eac10b9cc3c6ee8e3a542c1bafb8b2",
+    "cells/kachchh.json": "9370aed70e05f7e75b54c69860026c5661ce6abaa515d597395478e815e32720",
+    "cells/kalahandi.json": "644ea6fb2c15a610135d44ef9e4c62b63651647d50e017be9fa68542531e3144",
+    "cells/kamrup-metropolitan.json": "94a43f5e42ad58569f280d0929288bc492c74a1448a1fe0d30ecf933b69fae0c",
+    "cells/kamrup.json": "23d03f74ed4afd65d5811ad85f13b91649c3c01ba3011ad587a9308c0be0752f",
+    "cells/kanchipuram.json": "7b6d2473bd6e82d8787f5d592b1de389f9064a948d547b692418b45a2086d3e7",
+    "cells/kangra.json": "8611e31eb0d92b23ae617e994f0762b3d3f0f1e22deb6ba091c45257d2c1fe24",
+    "cells/kannauj.json": "6414106316e1d1cd9af46008740f52505d68a7aa4948d4c6c45084c284434613",
+    "cells/kanniyakumari.json": "9b155db9749c964bf5dea7f6b21955fdcb8d5ff34fc7d308f0f7155b86d5bff6",
+    "cells/kannur.json": "440f2bea1012127cc7c32c430ca4423a2b933dddbb5c4397b8b5ebcb70908494",
+    "cells/kanpur-nagar.json": "918fa2050974efe5436d03bb628fa7a6575f2631246863a383d4a90e56c94b9a",
+    "cells/kapurthala.json": "61d6305131023709c3a2f3b029d723c85b11c82bc8055fd002972c763aefeb77",
+    "cells/karaikal.json": "769aec2a874a1bcd5ff14e355f855bc0e260cffe347f756351cfa287ea3cf0c4",
+    "cells/karbi-anglong.json": "da77231807af2eb3a5c44885b58bbbf9d87e6fa252ea1ad409d57684e4b1fb90",
+    "cells/kaushambi.json": "a16e61c170d236b8312b97695061e531250570daa42aafe8f9c2c2974cdbcd40",
+    "cells/khordha.json": "c5ae131bf450343e88382e1cb7eb23ef817411dc49bcbd24a35e08832143a15b",
+    "cells/koch-bihar.json": "ce96f59587fd73e62d7ade8eaf488bccb5bd25f46d6799fe79f1879f1e234ec3",
+    "cells/kodagu.json": "afdddb749c14b2a4da80727e5003e70fb1c9fec8c1bdc091e710084eaaff00c2",
+    "cells/kohima.json": "76b53cfcc22bc9943de61b4679d21f6df377bab8926ad0bdc80c92750f1f165a",
+    "cells/kolar.json": "cc81ded9ce58a5c2cc7017fbeecdbfffbfb7cc5d493f0598c09c4a2ea0ff56c9",
+    "cells/kolkata.json": "f9bc1f7a0efa1477e9adf1c5f80bbf37a0d3708a152d07b47d89de5fb8ff4635",
+    "cells/kollam.json": "71b8498314aa4d8d1cb057c78ea68101e07f8f12b09f7859e054adfff1469775",
+    "cells/koppal.json": "b36b4e9666d1934f9d5e6dd3f48cb280fb14b0791eb04a3311c741742899fca9",
+    "cells/koraput.json": "5ce54004c8ba9b9b405b64eeb0f3c67b5dd214ef2a6b04989fdbcabea333b231",
+    "cells/korba.json": "22930ab32cfe52e011553764a5bb58152e6fe020976480c81f7e732f10d49016",
+    "cells/kottayam.json": "ca665e8c8adfc0b8cf8dbc2d5e137b24e65880986f17ead05a49c9c9db87a386",
+    "cells/kozhikode.json": "40e87051b6b43c87d2328f36b7bcb20d4fbd87f795110c398738c9c13156e721",
+    "cells/krishna.json": "3325bafec649edc0076b8710a58717627e8d317238e205343da863ff8b797e53",
+    "cells/krishnagiri.json": "981f7bd5a572505283863fc36964e764724442998a59d9cb426fb0003b9e76f0",
+    "cells/kupwara.json": "de6a30c221b4bdaa8b6afbfc57d18c43d68444b6b9701c2ad37e2b6d844fbc2a",
+    "cells/kurnool.json": "546594259a79c0d3f6190623b3b601fde69dfc10a33983ebc315299145734955",
+    "cells/kushinagar.json": "c1467e5845cc333c21e8006b58998b069808ff52a9ae167ff5180c1f41f524ee",
+    "cells/lakhisarai.json": "87fb6f94d290f06aa5d0ce31a2f37ae566fb9ac1ac34ad4cb0db0e10559a8764",
+    "cells/latehar.json": "322af84e27dd2e00694ca8fd18cfe1db413626d21398a1e2b5a890725b5eaca5",
+    "cells/lucknow.json": "54722e8093920760b3ed68dfb1bb1160b6d809f1d49c0e9009d75916502d6b1d",
+    "cells/ludhiana.json": "9eaa7cd05cc37b5ccae6c1611ccfc95d538fc56019898b6e588f1755231dd0b3",
+    "cells/madhubani.json": "eb15e2a9f1a5ff8de42bda21f7cfb3e54ab1914bcad5813e614f9862b7a80683",
+    "cells/madurai.json": "693d4267a9ad48caf1672c55aea13880bf7f88de1587745aa04c921b9ae60d83",
+    "cells/maharajganj.json": "bd24fe94cba4f74ec835fe92b84fab382ae2730f8417c0a783fab4f69d1b8682",
+    "cells/mainpuri.json": "67c56c65050c9cb9e2d98c8bddfa60f57a0ed125abbfe889ee88963dbb43892f",
+    "cells/mathura.json": "c855c9537c5b1cb43dbfe86fce39ffd398d158a652eaed4966808dc6244a221c",
+    "cells/mau.json": "76da9d1932c7b7dcc4a1f957c24b0e59565a93277c5014723b8d52113edb46a7",
+    "cells/medak.json": "64160caee7c24b82724dc062f911098a5a3c922243afcd1cd6658f8dadf8c433",
+    "cells/meerut.json": "aefdd96c4658fa5f5de4efd9d6b8b504a20c65af381ca5c1c1b7ff9aa807caaf",
+    "cells/moradabad.json": "c0f0c88c6e24b0a9f1b560177ec9ad3c5792043114a8f94d86f0312bd2059226",
+    "cells/morbi.json": "5e3037a1cd17bfbe37bd8fc83804b90fa7e9311c58302326d4a4b5ed475baeb0",
+    "cells/morigaon.json": "490cd0e2d602a30257315c902935a71e32f550ed8499ec4440745a39fa37fc83",
+    "cells/mumbai.json": "727d7ddbe66eefed366567315d8b460804572df6f0bec8259ac9dc8aaafbb5b8",
+    "cells/muzaffarpur.json": "11335b2d720b21e4305184fd3176bc0510a6cc17ffdde3a27f0d308ab3359a07",
+    "cells/mysuru.json": "64bf68950fa924f6c4504871561a4e1656a40539f965cfc733e35d0140d9a8d0",
+    "cells/nadia.json": "e30de13f433ff9055360dee8bf3fcf3bbe27459a9778bb43f9c60b3f9c79e75c",
+    "cells/nagaon.json": "d46bd9ab6aa54519cb3abe737e166a2ba22c29d1e8b99e3b22f18ca02c24c193",
+    "cells/nagappattinam.json": "19783d74d7a46dcf7ffd08bbc4bf71036b796c94c1ac92039bb76301c028ecbd",
+    "cells/nagpur.json": "c2a9fbabdd99aaf93d17cf8184ec9c7ea7c022082dde4d8fb003605637a9464b",
+    "cells/nainital.json": "08226b8db3e8ea8336e9c7081c1e23c79f8193140e40c882a42f96e2f2289b6f",
+    "cells/nalanda.json": "f1f194c93c23e1b705798dcdd1d735c85b9357c50182e3730ed2177a4205a669",
+    "cells/nalgonda.json": "acc5728ae231155b97f6ea3a5b4d2af3e489b94fb0c9742ecd55b26cea056071",
+    "cells/namsai.json": "3afbc6fa74395a120d2cf2a5f52a1047d069722bfedef60cacf439d21c987472",
+    "cells/nanded.json": "7e9a9fd4f37a3896999add9f9cbc017b5c9f8621907864fc3406babd263770d9",
+    "cells/nandurbar.json": "4b2f1346fae631003b6f3bce192fc609d427b7614edc908d0061f79a02842dd4",
+    "cells/nashik.json": "e775a10163e4e0f0f6ea89113665837b29db49624617a37ebb6987f62893de3c",
+    "cells/nellore.json": "43937fc4a8663ea2d3ce4b60470ca32e1705a309f2cc6da0745e12657a2061cd",
+    "cells/nizamabad.json": "2bdd99d90084f6643fb0dd6d80dadfc899abcfd8af7a5cddcea51e3efc95126b",
+    "cells/north-24-parganas.json": "a13f118b93d898646a548b39b2d2b663592ead1279e367b99aeed9069480df5a",
+    "cells/north-garo-hills.json": "84a6213d70abaea5c2b3ac458fdfe2c07e0a4767908ba9f2a7877fd73766ecbb",
+    "cells/north-goa.json": "5b5ee076e781581242ce464451410df73229151c79813a35633f365e42bc6d12",
+    "cells/palakkad.json": "8cca2efc8fa7aab8aec12a2f5f419fc96c8fd2a7cac4ded1c1d7ef83fa32f398",
+    "cells/palghar.json": "b510663112f6287eb223eb43877959c447eb700d1fbc7e0b256d587c1114945c",
+    "cells/pali.json": "25a169b0da4a54f7b2f45d37b771aee99c0eb1fc81407ad9a01bafa3b0972960",
+    "cells/panchkula.json": "74490f9785d78977450bccf2fa2277a354c616c4939dc5b0b14f0605fc4ac145",
+    "cells/panipat.json": "a805a3b3cf151d4f7965c35961906bb25494eac2fc852c4c0de1a6f47e15cc66",
+    "cells/pashchim-medinipur.json": "0e1f1a3da55d1a68497ed15c2435282f34a733fc582422fe018fa5acb1d3137d",
+    "cells/patan.json": "5b05cf71b6700d7edf697d39a2ffc4f8436b56a82c73f6897638b1cef0e159ea",
+    "cells/pathanamthitta.json": "06a59887ab26f926a3fcd89b657ead49ca714782a1d1228a91a000ac72e317c2",
+    "cells/patiala.json": "133e8aad39603ac9d148734b801f5c14b3f5aec21315ed639581aa456d94f9c8",
+    "cells/patna.json": "a6aecbdbe61d783a198b9193c739ea73b7679d9a2f1bc62b0fe5c5c1ece0675f",
+    "cells/perambalur.json": "1d54618f244ad6e4e807b9bcdb14175534d04796e1a3edba7c0f8b286fee4bdd",
+    "cells/prakasam.json": "c53b71e5422c4da44dff6c2a5577dcc1bdd807b20513948e6ebeaa5154ad09e9",
+    "cells/pratapgarh.json": "7ddf40127f12789986e15ad59a3432724cc90e172411887709a6066b81abab1d",
+    "cells/prayagraj.json": "2a97a3edd41bfaa89d29b3fba70dec5cfad592632b170ee9a097f7d966bfad4b",
+    "cells/pulwama.json": "1852fccd3c03153ab528bd4c3ef0dd0b6612e6c9d96edcaf376ecb29b6b293b3",
+    "cells/pune.json": "ecc126d67f0d20db97c2391a56e7454691f08991078c4b98aa78d33e3499d3fa",
+    "cells/purba-medinipur.json": "de989e36f46919bad8ec116b7b6a1dfd19ca000601bb133a4e8922ba6a298617",
+    "cells/purbi-singhbhum.json": "9b4dc54541d3b86a1c5dbc9aef1c35eefec9b80b497805eeefb08774ebfe3147",
+    "cells/purnia.json": "67face30daa9ee9e46609cba261c82b27b68887cfc6cfee9fda3dbdb83a33e44",
+    "cells/puruliya.json": "9b6301e43651ccfe5074db5f3a3a2f42f719826f675b837db80dd66477ae511c",
+    "cells/rae-bareli.json": "4968b6fcf80bd19774726a2874ce8024c3c0313d8c23691b69a60a5f9c7540e9",
+    "cells/raigad.json": "fe1e35db0f1b7370d858c69986ca2da467b2fda32f879ea85b760d7b85c90b11",
+    "cells/raipur.json": "f66b674944540524406b0bef8c1136701f23407c2372a5f531ba8f0fb19b7653",
+    "cells/raisen.json": "03f98d9d71cd44a62798db7ea60db4e36e240af1c021affa08dd1190c1f2f1f9",
+    "cells/rajkot.json": "f9436c5779775b0f991f1b65b02c038b5d2ec81cc863e013be799e4130a8a194",
+    "cells/ramanagara.json": "59ab8ff88b90c6bc716423fc740ae75eefe57efba4c106b72c73034d1706339d",
+    "cells/ramanathapuram.json": "f0fe3fcca58138bfb174d3a04e0b4e536fba07f6c749b40bd7efbf5711472b0a",
+    "cells/ranchi.json": "1bcbf74ad0e2356dc3da95660acc4ce574fab08ddbc072345e08c5ca2c3019e3",
+    "cells/rewari.json": "8177eccf30f8fa6afe2a5f5fffa3846edb22e0a9b507a79526d2d8c81f2b6319",
+    "cells/rohtak.json": "fcca14f560f24d669387d60f505bc8f43f91e816ce1653b8715c6cf224c4d044",
+    "cells/sabar-kantha.json": "ee89ceb1646b400fd9cc18625e95037d15e7c29c0361cb8b77c72ae585279919",
+    "cells/sagar.json": "94a840758cf7313b410a6953372e6c7cf9937022b30b82016e5a25cccfc08d20",
+    "cells/salem.json": "018b3316ea471681de92f4eb9373a69604cb2104ef7fe7d131f540e83f94767a",
+    "cells/sambalpur.json": "5b5b00575afb81716ad2cc595b9692bc4921c5c2d821fe1a086c0b1a1f2f6247",
+    "cells/sambhal.json": "db958606aa6a034f5145531969e028de9f5c50c50d0e957800b1a3ed77ae30ed",
+    "cells/saraikela-kharsawan.json": "8f18ad3494f2f618dcce8d58a980de563e9e90634c8422c0d50038e767e089c0",
+    "cells/saran.json": "957c2b70b137389f1e9ba15bd4f98c1c835b7688421ebc4d33c367bcf0689ef0",
+    "cells/sas-nagar.json": "98f4db4d349eccc5074ba9b5106c0d968d5fc26f5d98875d9a37fc50a380afc6",
+    "cells/satara.json": "26774a2ede071e8e623d53f73fcc961bbdf96cbf17c9c536f8d7c9ba1fd025d5",
+    "cells/satna.json": "e5bb31ff1ae9ebd3227a5448c43b5c180554e39eafd06a7e7347c8d545ed97ec",
+    "cells/sawai-madhopur.json": "bc698d8bc4845f3afdcc47cf95f79ee3f124c49a14e5bb0ddb385525898c8872",
+    "cells/sehore.json": "6bded76301a63c7c86b165d7cacdaf835d09feebb14d429e7b3aa08c8f2ec80d",
+    "cells/sikar.json": "72666068e421ff6d98a7d15348448a84a6330aea17d8acf53248dd066275d9cf",
+    "cells/sipahijala.json": "8440b96edb195aba3d358d6cf1610f61b09c5148a41aabdc9d294222f2a8429c",
+    "cells/sirmaur.json": "9986ea0d38eee605c2a3cc3baa2f96f727912cb191ff41e077ede3fa24b28495",
+    "cells/sirohi.json": "3d132ec4679cb2efd080ffaca79f4bf547d35dd39227217ef97eeca14a1c5c17",
+    "cells/sitamarhi.json": "b43b689968d2e10e60f5f7e3a2661004ce8e2fb38eac08b789cddf1f6b533301",
+    "cells/sivasagar.json": "452456fc026f7572473339c657cf30f0de55c969df12ad5d65011c1d76a02fcc",
+    "cells/solan.json": "405ce7e33481130350c1a320bdfee819d20b375b7bf41a2f240f0273b2536942",
+    "cells/solapur.json": "37697c146c83c9feaea08c58e0bb114a25ae1a24cbf75dad44e52549a7d06e32",
+    "cells/sonipat.json": "245b200fa93093cca9ef8ff5d7f6a5f411ffeeaa9b9f7048b2df239e3b626eed",
+    "cells/south-24-parganas.json": "953a33d78901a2bba8aba8284e6398a968d4c2c8ef7a54234c4524a35a294182",
+    "cells/south-andaman.json": "4be18c95e310962e12f6085a9214e94e59b5309449a7db696990d90b7bf49826",
+    "cells/south-goa.json": "517cff43e3e9270112623f1d592de3084465e724ea774e32b9312ff17a0abe13",
+    "cells/south-west-garo-hills.json": "48a07a6bd270984f1a739509431a2f45d47bc52f397275bb66f92b1f55c0d131",
+    "cells/srinagar.json": "fac1db6448ca8488b214f21611d6a49445d8c4cfabe6a21264f6d66df13dfdb9",
+    "cells/supaul.json": "cec7b82846d7bfb6ac85c21b8d7c9c6914ca811f1700997eaaad8b0412023ffb",
+    "cells/surat.json": "d14a8b8b436f1037fbf4ade2c282ca4de98117f0547e968e6d6a6d6f266f0506",
+    "cells/surendranagar.json": "f68c1b123a788f7c6963eaf0467f7abff09f708d77151c78040eee86e8629d93",
+    "cells/tarn-taran.json": "24bc445bde4d91985c943f6e613da702ae90479e1407df47d163b41e440a012c",
+    "cells/thane.json": "a442d424c494da70ce04a9bc5f5a91b81eea3ac0e9317eaa0d09b707be9ed82f",
+    "cells/thanjavur.json": "88d5411d8bcb72f92509750b46120d2826d2a31ca1326694c78c59cd3629199b",
+    "cells/theni.json": "89b38522b64dc27f281024d61e60ec279222c5dbc135158e383ba20e6add9d25",
+    "cells/thiruvallur.json": "d81e8a574d69ad89af461c1969a38ad454be4930511ce63356f3dd6d52162831",
+    "cells/thiruvananthapuram.json": "07f939a185c7717ddf9c399df459ac5ef1c1e28c79a9dbe750261f294f541bde",
+    "cells/thiruvarur.json": "a245932ffbb6240d029d6705d553a2e6dd2afe0617e04f86159ca170cd90c1b4",
+    "cells/thoothukkudi.json": "c0240efb5835c9e0f26200eab38b3e0320d70acae33840d5bea138b07e31620b",
+    "cells/thrissur.json": "e897ebd179d2dcb39e33f3776ee19a5edf0b6cd5895b44825030294af9d7e102",
+    "cells/tiruchirappalli.json": "143466be60f22095f1ff1030205a9a616bf866de79197c0b335ffb4e6d4642eb",
+    "cells/tirunelveli.json": "a0c8926202036652191aa1dedafcd79a62919c0cd88a4c288e705a9c36d1d82b",
+    "cells/tiruppur.json": "c26a3b4a8742f4cc7885d1675552d5766b30e8eed888a7bec56ae8a38e57d2f7",
+    "cells/tumakuru.json": "5cfc64bf3b6a03e0fbec964b20bc6f1833837f0382c063c8dc11d7ce85590e98",
+    "cells/udaipur.json": "d22ccb3bc7347e740f449076c09d5815236c71e50007d32b3e6545d5363c9f33",
+    "cells/udham-singh-nagar.json": "983a75379ff3e19f228aecdfcb9e04422143567458855cb7292c56797ab6c11f",
+    "cells/udupi.json": "2b124d343f9b2110516372169cbdf68f3ab6f026eed2f6303faefafb578781b0",
+    "cells/ujjain.json": "78a86a4ddbc27ff53256a67203e6350f43bedec234882e35df71af42a3bbae7a",
+    "cells/uttara-kannada.json": "ff4836a9bee75cbc6f7d25ae9e36ba40de71ef14bca3a92344653f3be48a2b2c",
+    "cells/vadodara.json": "78f098d05ab549ebc0922b4628662f3b77c4a27a9666d9674e3b52f3dde0931c",
+    "cells/vaishali.json": "68bb7130b05747bd86c789579e8cfe9e883c9df36ee3af2f157f73e248466f5c",
+    "cells/valsad.json": "a9113fdbfc78a53ce308a37f603b8aad2fb9bb90fdfadd60ec107e76fbff195b",
+    "cells/varanasi.json": "f8b08700d1cfd076219baf819993b547d9f3dcd8f9b6b185823eb6e15fbdc6b3",
+    "cells/vellore.json": "15f3de22535dc0df7b07b8e98427a02674cec2eb95afcfb175a545907cde4053",
+    "cells/vijayapura.json": "6157527ad75171f9478c9bba69aa6b0672251d3f07ccadf0d069b3c988c1dd3f",
+    "cells/viluppuram.json": "ac84f0eb2e729aef5dd96f6aeaa6f56700b6b9c250848f4f917c98ef650b0dee",
+    "cells/virudhunagar.json": "d20c6468089e8cb722eb80fdee6cf6898121d9f0f9fc41d840af1467cf8d2df1",
+    "cells/visakhapatnam.json": "7a8ce9f6ec65d0aef7c75146adf364e2ba4ea8884bfffdd8ebbd5b4067451c90",
+    "cells/warangal.json": "42938580ecb54b9917d766348d9581e6668f58b066428bbebc0eaf76682c1b37",
+    "cells/wayanad.json": "41d634c2d47c6fb3118009f40510617045cb126c630135d0fb77a102560cec94",
+    "cells/west-godavari.json": "445375dac337d4474fa0d38ccdb185e9f4a33e621c6c7c89d2d40a99955e30c1",
+    "cells/yamunanagar.json": "d402c51c93ad8710fda019099d124d56a224abd373a95402d395404d46f44552",
+    "cells/yavatmal.json": "4e98c0fe5244b93db9239242f296dac74b63c4846a718bf7d6ac4e09cd18ff54",
+    "cells/ysr-kadapa.json": "32fbcae7e389804ba8e9c8ba99bf7518db444391e652ffeba0c49fa22abd73ef",
+    "places.json": "c897ed960fc100db2aea8f08919cf01ef3141966430922eeb960bef9b1cef1ce"
+  },
+  "attribution": "Contains NoiseCapture data © Université Gustave Eiffel / CNRS (noise-planet.org), ODbL 1.0",
+  "bytes": 65241436,
+  "citation": "Picaut et al., \"An open-science crowdsourcing approach for producing community noise maps using smartphones\", Building and Environment 148 (2019) 20–33",
+  "code_sha": "3468dbb20f8655b3e4335dff13506248d9acb74f",
+  "last_modified": "Mon, 14 Jul 2025 11:26:20 GMT",
+  "licence": "ODbL-1.0",
+  "params": {
+    "cell_level": "energetic Leq of per-track Leqs, per legal period",
+    "cleaning": {
+      "level_range_db": [
+        25.0,
+        115.0
+      ],
+      "max_gps_accuracy_m": 25.0,
+      "max_speed_ms": 7.0,
+      "min_track_samples": 10
+    },
+    "day_hours": [
+      6,
+      22
+    ],
+    "publishable_rule": "publish unless the cell is built only from Maunam contributors and has fewer than 3",
+    "rules": {
+      "bbox_pad_m": 1000,
+      "bbox_percentiles": [
+        1,
+        99
+      ],
+      "cell_m": 150,
+      "tiers": [
+        {
+          "min_publishable_cells": 300,
+          "min_tracks": 100,
+          "name": "modelled"
+        },
+        {
+          "min_publishable_cells": 20,
+          "min_tracks": 5,
+          "name": "measured"
+        },
+        {
+          "min_publishable_cells": 0,
+          "min_tracks": 1,
+          "name": "sparse"
+        }
+      ]
+    },
+    "time_zone": "Asia/Kolkata",
+    "utm_zone": "per place, from the median longitude of its cleaned points"
+  },
+  "retrieved_at": "2026-12-19T19:07:04+00:00",
+  "sha256": "f7a2c206eca4d6ffdfc0524a5f7a54d99961601ad9b7bcd7097dce0c8120f293",
+  "summary": {
+    "dropped": {
+      "bad_coordinates": 0,
+      "bad_time": 0,
+      "duplicate": 31601,
+      "implausible_level": 64630,
+      "in_vehicle_speed": 199003,
+      "no_geometry": 0,
+      "poor_gps": 298655,
+      "short_track": 5911
+    },
+    "excluded_no_clean_data": [
+      {
+        "id": "agar-malwa",
+        "raw_points": 18,
+        "sources": [
+          "Madhya Pradesh_Agar Malwa"
+        ]
+      },
+      {
+        "id": "amravati",
+        "raw_points": 76,
+        "sources": [
+          "Maharashtra_Amravati"
+        ]
+      },
+      {
+        "id": "amritsar",
+        "raw_points": 6,
+        "sources": [
+          "Punjab_Amritsar"
+        ]
+      },
+      {
+        "id": "anand",
+        "raw_points": 11,
+        "sources": [
+          "Gujarat_Anand"
+        ]
+      },
+      {
+        "id": "azamgarh",
+        "raw_points": 71,
+        "sources": [
+          "Uttar Pradesh_Azamgarh"
+        ]
+      },
+      {
+        "id": "bagalkot",
+        "raw_points": 10,
+        "sources": [
+          "Karnataka_Bagalkot"
+        ]
+      },
+      {
+        "id": "baghpat",
+        "raw_points": 50,
+        "sources": [
+          "Uttar Pradesh_Baghpat"
+        ]
+      },
+      {
+        "id": "balrampur",
+        "raw_points": 9,
+        "sources": [
+          "Chhattisgarh_Balrampur"
+        ]
+      },
+      {
+        "id": "beed",
+        "raw_points": 66,
+        "sources": [
+          "Maharashtra_Bid"
+        ]
+      },
+      {
+        "id": "bikaner",
+        "raw_points": 75,
+        "sources": [
+          "Rajasthan_Bikaner"
+        ]
+      },
+      {
+        "id": "bilaspur",
+        "raw_points": 99,
+        "sources": [
+          "Chhattisgarh_Bilaspur"
+        ]
+      },
+      {
+        "id": "bishnupur",
+        "raw_points": 14,
+        "sources": [
+          "Manipur_Bishnupur"
+        ]
+      },
+      {
+        "id": "cachar",
+        "raw_points": 3,
+        "sources": [
+          "Assam_Cachar"
+        ]
+      },
+      {
+        "id": "dadra-and-nagar-haveli",
+        "raw_points": 122,
+        "sources": [
+          "Dadra and Nagar Haveli_Dadra and Nagar Haveli"
+        ]
+      },
+      {
+        "id": "dakshin-dinajpur",
+        "raw_points": 289,
+        "sources": [
+          "West Bengal_Dakshin Dinajpur"
+        ]
+      },
+      {
+        "id": "deoria",
+        "raw_points": 29,
+        "sources": [
+          "Uttar Pradesh_Deoria"
+        ]
+      },
+      {
+        "id": "dhenkanal",
+        "raw_points": 31,
+        "sources": [
+          "Odisha_Dhenkanal"
+        ]
+      },
+      {
+        "id": "dibrugarh",
+        "raw_points": 2,
+        "sources": [
+          "Assam_Dibrugarh"
+        ]
+      },
+      {
+        "id": "east-nimar",
+        "raw_points": 3,
+        "sources": [
+          "Madhya Pradesh_East Nimar"
+        ]
+      },
+      {
+        "id": "firozabad",
+        "raw_points": 9,
+        "sources": [
+          "Uttar Pradesh_Firozabad"
+        ]
+      },
+      {
+        "id": "gadag",
+        "raw_points": 145,
+        "sources": [
+          "Karnataka_Gadag"
+        ]
+      },
+      {
+        "id": "ganganagar",
+        "raw_points": 88,
+        "sources": [
+          "Rajasthan_Ganganagar"
+        ]
+      },
+      {
+        "id": "gir-somnath",
+        "raw_points": 10,
+        "sources": [
+          "Gujarat_Gir Somnath"
+        ]
+      },
+      {
+        "id": "giridih",
+        "raw_points": 7,
+        "sources": [
+          "Jharkhand_Giridih"
+        ]
+      },
+      {
+        "id": "gonda",
+        "raw_points": 13,
+        "sources": [
+          "Uttar Pradesh_Gonda"
+        ]
+      },
+      {
+        "id": "gurdaspur",
+        "raw_points": 3,
+        "sources": [
+          "Punjab_Gurdaspur"
+        ]
+      },
+      {
+        "id": "gwalior",
+        "raw_points": 4,
+        "sources": [
+          "Madhya Pradesh_Gwalior"
+        ]
+      },
+      {
+        "id": "harda",
+        "raw_points": 52,
+        "sources": [
+          "Madhya Pradesh_Harda"
+        ]
+      },
+      {
+        "id": "hathras",
+        "raw_points": 20,
+        "sources": [
+          "Uttar Pradesh_Hathras"
+        ]
+      },
+      {
+        "id": "hisar",
+        "raw_points": 16,
+        "sources": [
+          "Haryana_Hisar"
+        ]
+      },
+      {
+        "id": "imphal-west",
+        "raw_points": 350,
+        "sources": [
+          "Manipur_Imphal West"
+        ]
+      },
+      {
+        "id": "jalaun",
+        "raw_points": 12,
+        "sources": [
+          "Uttar Pradesh_Jalaun"
+        ]
+      },
+      {
+        "id": "jamnagar",
+        "raw_points": 22,
+        "sources": [
+          "Gujarat_Jamnagar"
+        ]
+      },
+      {
+        "id": "jamui",
+        "raw_points": 11,
+        "sources": [
+          "Bihar_Jamui"
+        ]
+      },
+      {
+        "id": "janjgir-champa",
+        "raw_points": 7,
+        "sources": [
+          "Chhattisgarh_Janjgir-Champa"
+        ]
+      },
+      {
+        "id": "jehanabad",
+        "raw_points": 146,
+        "sources": [
+          "Bihar_Jehanabad"
+        ]
+      },
+      {
+        "id": "jodhpur",
+        "raw_points": 77,
+        "sources": [
+          "Rajasthan_Jodhpur"
+        ]
+      },
+      {
+        "id": "kaimur",
+        "raw_points": 36,
+        "sources": [
+          "Bihar_Kaimur"
+        ]
+      },
+      {
+        "id": "kaithal",
+        "raw_points": 44,
+        "sources": [
+          "Haryana_Kaithal"
+        ]
+      },
+      {
+        "id": "kalaburagi",
+        "raw_points": 224,
+        "sources": [
+          "Karnataka_Gulbarga"
+        ]
+      },
+      {
+        "id": "kanpur-dehat",
+        "raw_points": 58,
+        "sources": [
+          "Uttar Pradesh_Kanpur Dehat"
+        ]
+      },
+      {
+        "id": "karimganj",
+        "raw_points": 7,
+        "sources": [
+          "Assam_Karimganj"
+        ]
+      },
+      {
+        "id": "karimnagar",
+        "raw_points": 98,
+        "sources": [
+          "Telangana_Karimnagar"
+        ]
+      },
+      {
+        "id": "karnal",
+        "raw_points": 2,
+        "sources": [
+          "Haryana_Karnal"
+        ]
+      },
+      {
+        "id": "kasaragod",
+        "raw_points": 9,
+        "sources": [
+          "Kerala_Kasaragod"
+        ]
+      },
+      {
+        "id": "kendrapara",
+        "raw_points": 39,
+        "sources": [
+          "Odisha_Kendrapara"
+        ]
+      },
+      {
+        "id": "kendujhar",
+        "raw_points": 36,
+        "sources": [
+          "Odisha_Kendujhar"
+        ]
+      },
+      {
+        "id": "khammam",
+        "raw_points": 24,
+        "sources": [
+          "Telangana_Khammam"
+        ]
+      },
+      {
+        "id": "kishanganj",
+        "raw_points": 28,
+        "sources": [
+          "Bihar_Kishanganj"
+        ]
+      },
+      {
+        "id": "lakhimpur-kheri",
+        "raw_points": 9,
+        "sources": [
+          "Uttar Pradesh_Lakhimpur Kheri"
+        ]
+      },
+      {
+        "id": "latur",
+        "raw_points": 25,
+        "sources": [
+          "Maharashtra_Latur"
+        ]
+      },
+      {
+        "id": "mahbubnagar",
+        "raw_points": 3,
+        "sources": [
+          "Telangana_Mahbubnagar"
+        ]
+      },
+      {
+        "id": "mahe",
+        "raw_points": 19,
+        "sources": [
+          "Puducherry_Mahe"
+        ]
+      },
+      {
+        "id": "mahendragarh",
+        "raw_points": 2,
+        "sources": [
+          "Haryana_Mahendragarh"
+        ]
+      },
+      {
+        "id": "malappuram",
+        "raw_points": 49,
+        "sources": [
+          "Kerala_Malappuram"
+        ]
+      },
+      {
+        "id": "maldah",
+        "raw_points": 34,
+        "sources": [
+          "West Bengal_Maldah"
+        ]
+      },
+      {
+        "id": "malkangiri",
+        "raw_points": 6,
+        "sources": [
+          "Odisha_Malkangiri"
+        ]
+      },
+      {
+        "id": "mandi",
+        "raw_points": 9,
+        "sources": [
+          "Himachal Pradesh_Mandi"
+        ]
+      },
+      {
+        "id": "moga",
+        "raw_points": 76,
+        "sources": [
+          "Punjab_Moga"
+        ]
+      },
+      {
+        "id": "morena",
+        "raw_points": 54,
+        "sources": [
+          "Madhya Pradesh_Morena"
+        ]
+      },
+      {
+        "id": "munger",
+        "raw_points": 1,
+        "sources": [
+          "Bihar_Munger"
+        ]
+      },
+      {
+        "id": "murshidabad",
+        "raw_points": 45,
+        "sources": [
+          "West Bengal_Murshidabad"
+        ]
+      },
+      {
+        "id": "muzaffarnagar",
+        "raw_points": 70,
+        "sources": [
+          "Uttar Pradesh_Muzaffarnagar"
+        ]
+      },
+      {
+        "id": "nagaur",
+        "raw_points": 10,
+        "sources": [
+          "Rajasthan_Nagaur"
+        ]
+      },
+      {
+        "id": "namakkal",
+        "raw_points": 305,
+        "sources": [
+          "Tamil Nadu_Namakkal"
+        ]
+      },
+      {
+        "id": "narmadapuram",
+        "raw_points": 27,
+        "sources": [
+          "Madhya Pradesh_Hoshangabad"
+        ]
+      },
+      {
+        "id": "navsari",
+        "raw_points": 4,
+        "sources": [
+          "Gujarat_Navsari"
+        ]
+      },
+      {
+        "id": "nayagarh",
+        "raw_points": 89,
+        "sources": [
+          "Odisha_Nayagarh"
+        ]
+      },
+      {
+        "id": "nuh",
+        "raw_points": 62,
+        "sources": [
+          "Haryana_Mewat"
+        ]
+      },
+      {
+        "id": "pathankot",
+        "raw_points": 13,
+        "sources": [
+          "Punjab_Pathankot"
+        ]
+      },
+      {
+        "id": "porbandar",
+        "raw_points": 21,
+        "sources": [
+          "Gujarat_Porbandar"
+        ]
+      },
+      {
+        "id": "puducherry",
+        "raw_points": 35,
+        "sources": [
+          "Puducherry_Puducherry"
+        ]
+      },
+      {
+        "id": "pudukkottai",
+        "raw_points": 4,
+        "sources": [
+          "Tamil Nadu_Pudukkottai"
+        ]
+      },
+      {
+        "id": "purba-champaran",
+        "raw_points": 20,
+        "sources": [
+          "Bihar_Purba Champaran"
+        ]
+      },
+      {
+        "id": "puri",
+        "raw_points": 11,
+        "sources": [
+          "Odisha_Puri"
+        ]
+      },
+      {
+        "id": "raichur",
+        "raw_points": 84,
+        "sources": [
+          "Karnataka_Raichur"
+        ]
+      },
+      {
+        "id": "ratnagiri",
+        "raw_points": 17,
+        "sources": [
+          "Maharashtra_Ratnagiri"
+        ]
+      },
+      {
+        "id": "rayagada",
+        "raw_points": 5,
+        "sources": [
+          "Odisha_Rayagada"
+        ]
+      },
+      {
+        "id": "rohtas",
+        "raw_points": 40,
+        "sources": [
+          "Bihar_Rohtas"
+        ]
+      },
+      {
+        "id": "rupnagar",
+        "raw_points": 116,
+        "sources": [
+          "Punjab_Rupnagar"
+        ]
+      },
+      {
+        "id": "saharanpur",
+        "raw_points": 52,
+        "sources": [
+          "Uttar Pradesh_Saharanpur"
+        ]
+      },
+      {
+        "id": "sahibganj",
+        "raw_points": 7,
+        "sources": [
+          "Jharkhand_Sahibganj"
+        ]
+      },
+      {
+        "id": "samba",
+        "raw_points": 6,
+        "sources": [
+          "Jammu and Kashmir_Samba"
+        ]
+      },
+      {
+        "id": "sangli",
+        "raw_points": 116,
+        "sources": [
+          "Maharashtra_Sangli"
+        ]
+      },
+      {
+        "id": "sangrur",
+        "raw_points": 456,
+        "sources": [
+          "Punjab_Sangrur"
+        ]
+      },
+      {
+        "id": "seoni",
+        "raw_points": 2,
+        "sources": [
+          "Madhya Pradesh_Seoni"
+        ]
+      },
+      {
+        "id": "shivpuri",
+        "raw_points": 29,
+        "sources": [
+          "Madhya Pradesh_Shivpuri"
+        ]
+      },
+      {
+        "id": "siddharth-nagar",
+        "raw_points": 4,
+        "sources": [
+          "Uttar Pradesh_Siddharth Nagar"
+        ]
+      },
+      {
+        "id": "sirsa",
+        "raw_points": 6,
+        "sources": [
+          "Haryana_Sirsa"
+        ]
+      },
+      {
+        "id": "siwan",
+        "raw_points": 3,
+        "sources": [
+          "Bihar_Siwan"
+        ]
+      },
+      {
+        "id": "sundargarh",
+        "raw_points": 8,
+        "sources": [
+          "Odisha_Sundargarh"
+        ]
+      },
+      {
+        "id": "surguja",
+        "raw_points": 167,
+        "sources": [
+          "Chhattisgarh_Surguja"
+        ]
+      },
+      {
+        "id": "tinsukia",
+        "raw_points": 8,
+        "sources": [
+          "Assam_Tinsukia"
+        ]
+      },
+      {
+        "id": "unnao",
+        "raw_points": 70,
+        "sources": [
+          "Uttar Pradesh_Unnao"
+        ]
+      },
+      {
+        "id": "vidisha",
+        "raw_points": 3,
+        "sources": [
+          "Madhya Pradesh_Vidisha"
+        ]
+      },
+      {
+        "id": "vizianagaram",
+        "raw_points": 2,
+        "sources": [
+          "Andhra Pradesh_Vizianagaram"
+        ]
+      },
+      {
+        "id": "wardha",
+        "raw_points": 21,
+        "sources": [
+          "Maharashtra_Wardha"
+        ]
+      }
+    ],
+    "kept_points": 1533384,
+    "places": 283,
+    "raw_points": 2133184,
+    "tiers": {
+      "measured": 35,
+      "modelled": 5,
+      "sparse": 243
+    }
+  },
+  "url": "https://data.noise-planet.org/dump/India.zip"
+}

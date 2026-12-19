@@ -63,15 +63,15 @@ export default function ReportPage() {
           <form onSubmit={search} role="search" style={{ display: "flex", gap: 8, marginBottom: 8 }}>
             <label htmlFor="q" className="sr-only">{t("report.searchLabel", { city: city.name })}</label>
             <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("report.searchPlaceholder")} autoComplete="street-address" />
-            <button className="btn" aria-label="Search"><Icon name="search" /></button>
+            <button className="btn" aria-label={t("common.search")}><Icon name="search" /></button>
           </form>
           <p className="small muted">{t("report.tapHint")}</p>
           {searchErr && <ErrorState message={searchErr} />}
           {results && (results.length ? (
-            <ul className="list" aria-label="Search results">
+            <ul className="list" aria-label={t("report.results")}>
               {results.map((r) => <li key={`${r.lat},${r.lon}`}><button className="btn ghost" style={{ textAlign: "left" }} onClick={() => choose(r)}>{r.label}</button></li>)}
             </ul>
-          ) : <Empty title="No matches in this city" icon="search"><p className="small">Try a landmark or a main road name.</p></Empty>)}
+          ) : <Empty title={t("report.noMatches")} icon="search"><p className="small">{t("report.noMatchesHint")}</p></Empty>)}
 
           {place && report.loading && <Skeleton lines={6} height={20} />}
           {place && report.error && <ErrorState message={report.error.includes("outside") ? t("report.outside") : report.error} onRetry={report.reload} />}
@@ -91,8 +91,8 @@ function PeriodBlock({ name, p }: { name: "day" | "night"; p: Period }) {
   const { t } = useTranslation();
   const label = name === "day" ? t("report.dayScore") : t("report.nightScore");
   return (
-    <div className="period">
-      <span className="eyebrow">{label}</span>
+    <div className="period" role="group" aria-labelledby={`period-${name}`}>
+      <span className="eyebrow" id={`period-${name}`}>{label}</span>
       <div className="stat">
         <span className={`value ${p.exceeds_by_db !== null && p.exceeds_by_db > 0 ? "over" : ""}`}>
           {p.level_db === null ? "—" : p.level_db.toFixed(0)}<small>dB(A)</small>
@@ -106,7 +106,7 @@ function PeriodBlock({ name, p }: { name: "day" | "night"; p: Period }) {
             ? t("report.verdictOver", { period: label, limit: p.limit_db, level: p.level_db.toFixed(0), by: p.exceeds_by_db?.toFixed(0) })
             : t("report.verdictUnder", { period: label, limit: p.limit_db, level: p.level_db.toFixed(0) })}
       </p>
-      <span className="small muted">{t("common.confidence")}: {t(`common.${p.confidence}`)}</span>
+      <span className="small muted">{t("common.limit")}: <span className="mono">{p.limit_db} dB(A)</span> · {t("common.confidence")}: {t(`common.${p.confidence}`)}</span>
     </div>
   );
 }

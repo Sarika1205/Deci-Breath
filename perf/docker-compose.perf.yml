@@ -1,0 +1,16 @@
+# Load-test override, applied on top of docker-compose.yml + docker-compose.e2e.yml.
+# All k6 traffic comes from one container (one IP) and one API key, so the per-IP and per-key rate
+# limits are lifted here; otherwise the test would measure the limiter, not the service.
+# The server runs with the production uvicorn flags (see Dockerfile).
+services:
+  api:
+    environment:
+      RATE_ANON: "[100000000, 60]"
+      RATE_PUBLIC_API: "[100000000, 60]"
+      RATE_AUTH: "[100000, 60]"
+      RATE_WRITE: "[100000, 60]"
+      LOG_FORMAT: json
+    command: >-
+      sh -c "alembic upgrade head && maunam bootstrap && exec uvicorn maunam.main:app
+      --host 0.0.0.0 --port 8000 --workers 1 --limit-concurrency 100 --timeout-keep-alive 5
+      --no-access-log"

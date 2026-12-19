@@ -1,0 +1,78 @@
+name: Analysis
+on:
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "analysis-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  selection-bias:
+    # Regenerate data/validation/selection_bias.json from the committed snapshots (no database)
+    # and fail if it differs from the committed file anywhere outside the environment
+    # provenance (git SHA, Python and package versions). Then check that the docs render from
+    # the committed file.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MAUNAM_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/pyproject.toml }
+      - run: pip install -e backend
+      - name: Regenerate selection_bias.json
+        working-directory: backend
+        run: >-
+          python -m maunam.analysis.selection_bias --data-dir ../data
+          --out "$RUNNER_TEMP/selection_bias.json"
+      - name: Compare with the committed selection_bias.json
+        # Everything is seeded and deterministic. Floats are compared with an absolute
+        # tolerance of 1e-9 to absorb BLAS/platform round-off; the JSON stores rounded values,
+        # so a difference beyond that means the analysis changed and the file must be
+        # regenerated and committed.
+        run: |
+          python - data/validation/selection_bias.json "$RUNNER_TEMP/selection_bias.json" <<'EOF'
+          import json, math, sys
+
+          TOL = 1e-9
+
+          def load(path):
+              data = json.load(open(path, encoding="utf-8"))
+              prov = data.get("provenance", {})
+              for key in ("code_version", "python", "packages", "generated_at"):
+                  prov.pop(key, None)
+              data.pop("generated_at", None)
+              return data
+
+          def diff(a, b, path="$"):
+              if isinstance(a, bool) or isinstance(b, bool):
+                  if a is not b:
+                      yield f"{path}: {a!r} != {b!r}"
+              elif isinstance(a, (int, float)) and isinstance(b, (int, float)):
+                  if not (math.isclose(a, b, rel_tol=0.0, abs_tol=TOL)):
+                      yield f"{path}: {a!r} != {b!r}"
+              elif isinstance(a, dict) and isinstance(b, dict):
+                  for k in sorted(set(a) | set(b)):
+                      if k not in a or k not in b:
+                          yield f"{path}.{k}: only in {'committed' if k in a else 'regenerated'}"
+                      else:
+                          yield from diff(a[k], b[k], f"{path}.{k}")
+              elif isinstance(a, list) and isinstance(b, list):
+                  if len(a) != len(b):
+                      yield f"{path}: length {len(a)} != {len(b)}"
+                  for i, (x, y) in enumerate(zip(a, b)):
+                      yield from diff(x, y, f"{path}[{i}]")
+              elif a != b:
+                  yield f"{path}: {a!r} != {b!r}"
+
+          problems = list(diff(load(sys.argv[1]), load(sys.argv[2])))
+          for p in problems[:200]:
+              print(p)
+          if problems:
+              print(f"{len(problems)} difference(s): regenerate data/validation/selection_bias.json "
+                    "(see docs/selection-bias.md) and commit it", file=sys.stderr)
+              sys.exit(1)
+          print("selection_bias.json reproduced (ignoring environment provenance)")
+          EOF
+      - name: Docs match the committed JSON files
+        run: python scripts/render_tables.py --check

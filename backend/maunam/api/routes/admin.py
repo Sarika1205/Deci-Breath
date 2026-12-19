@@ -1,12 +1,14 @@
 """Administration: roles and the audit trail. Admin accounts only."""
 
 import uuid
+from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import StringConstraints
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, tuple_
 
+from maunam.api.pagination import Cursor, Limit, decode_cursor, page
 from maunam.api.schemas import Strict, UserOut, user_out
 from maunam.auth.deps import DB, Admin, WriteLimit
 from maunam.auth.tokens import revoke_all
@@ -20,10 +22,21 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 def users(
     admin: Admin,
     db: DB,
+    response: Response,
     q: Annotated[str | None, Query(max_length=100)] = None,
     role: Role | None = None,
+    limit: Limit = None,
+    cursor: Cursor = None,
 ) -> list[UserOut]:
-    stmt = select(User).order_by(User.created_at.desc()).limit(200)
+    size = limit or 200  # without `limit`: the first 200, as before pagination existed
+    stmt = select(User).order_by(User.created_at.desc(), User.id.desc()).limit(size + 1)
+    if cursor:
+        at, uid = decode_cursor(cursor, 2)
+        try:
+            key = (datetime.fromisoformat(at), uuid.UUID(uid))
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid cursor.") from exc
+        stmt = stmt.where(tuple_(User.created_at, User.id) < tuple_(*key))
     if q:
         like = f"%{q.lower()}%"
         stmt = stmt.where(
@@ -33,7 +46,8 @@ def users(
         )
     if role:
         stmt = stmt.where(User.role == role)
-    return [user_out(u) for u in db.scalars(stmt).all()]
+    rows = page(list(db.scalars(stmt).all()), size, response, lambda u: [u.created_at, u.id])
+    return [user_out(u) for u in rows]
 
 
 class RoleIn(Strict):
@@ -99,12 +113,21 @@ def official_requests(admin: Admin, db: DB) -> list[dict[str, Any]]:
 def audit_log(
     admin: Admin,
     db: DB,
+    response: Response,
     action: Annotated[str | None, Query(max_length=64)] = None,
+    # Up to 500 (not 100 like other lists): the admin page already asks for 200 at once.
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    cursor: Cursor = None,
 ) -> list[dict[str, Any]]:
-    stmt = select(AuditLog).order_by(AuditLog.id.desc()).limit(limit)
+    stmt = select(AuditLog).order_by(AuditLog.id.desc()).limit(limit + 1)
     if action:
         stmt = stmt.where(AuditLog.action.startswith(action))
+    if cursor:
+        (before,) = decode_cursor(cursor, 1)
+        if not isinstance(before, int):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid cursor.")
+        stmt = stmt.where(AuditLog.id < before)
+    rows = page(list(db.scalars(stmt).all()), limit, response, lambda a: [a.id])
     return [
         {
             "id": a.id,
@@ -116,5 +139,5 @@ def audit_log(
             "ip": a.ip,
             "meta": a.meta,
         }
-        for a in db.scalars(stmt).all()
+        for a in rows
     ]

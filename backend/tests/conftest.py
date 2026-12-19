@@ -1,16 +1,19 @@
 """Test harness: a dedicated PostGIS database, migrated with Alembic, truncated between tests.
 
-External services (Nominatim, Overpass, OSRM, SMTP) are never called from tests.
+The database is opt-in: only tests that use `client`, `make_user`, `login`, `seeded_city` or
+`clean_db` touch PostgreSQL, and those are marked `db` automatically. Pure tests run without it
+(`pytest -m "not db"`).
+
+External services (Nominatim, Overpass, OSRM, SMTP) are never called from tests: the geocoder
+and router run in stub mode and mail is captured.
 Synthetic measurements created here are test fixtures only; they never reach a real database.
 """
 
 import os
 import re
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import numpy as np
 import pytest
 from sqlalchemy import create_engine, text
 
@@ -26,6 +29,8 @@ os.environ["SMTP_HOST"] = ""
 os.environ["DATA_DIR"] = os.environ.get("TEST_DATA_DIR", "/tmp/maunam-test-data")  # noqa: S108
 os.environ["CORS_ORIGINS"] = '["http://testserver"]'
 os.environ["PUBLIC_WEB_URL"] = "http://testserver"
+os.environ["GEOCODER"] = "stub"
+os.environ["ROUTER"] = "stub"
 
 
 def _create_db() -> None:
@@ -37,7 +42,13 @@ def _create_db() -> None:
     admin.dispose()
 
 
-@pytest.fixture(scope="session", autouse=True)
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    for item in items:
+        if "clean_db" in getattr(item, "fixturenames", ()):
+            item.add_marker(pytest.mark.db)
+
+
+@pytest.fixture(scope="session")
 def database() -> Iterator[None]:
     _create_db()
     from alembic.config import Config
@@ -75,7 +86,7 @@ TABLES = [
 ]
 
 
-@pytest.fixture(autouse=True)
+@pytest.fixture
 def clean_db(database: None) -> Iterator[None]:
     from maunam.db import get_engine
     from maunam.services import ratelimit
@@ -100,7 +111,7 @@ def mailbox(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
 
 
 @pytest.fixture
-def client() -> Any:
+def client(clean_db: None) -> Any:
     from fastapi.testclient import TestClient
 
     from maunam.main import app
@@ -113,7 +124,7 @@ def csrf(client: Any) -> dict[str, str]:
 
 
 @pytest.fixture
-def make_user() -> Any:
+def make_user(clean_db: None) -> Any:
     from maunam.auth.users import create_user
     from maunam.db import new_session
     from maunam.models import Role
@@ -147,56 +158,11 @@ def login(client: Any, make_user: Any) -> Any:
 
 
 @pytest.fixture
-def seeded_city(monkeypatch: pytest.MonkeyPatch) -> str:
+def seeded_city(clean_db: None, monkeypatch: pytest.MonkeyPatch) -> str:
     """A small synthetic Chennai: one loud corridor, quiet surroundings, a school in the corridor."""
-    from maunam.cities import CITIES
-    from maunam.db import new_session
-    from maunam.ingest.load import load_cities, load_sources
     from maunam.ml import pipeline
-    from maunam.models import Measurement, Poi, Provenance
+    from maunam.seed_e2e import seed_synthetic_city
 
     monkeypatch.setattr(pipeline, "reverse_label", lambda lat, lon: "Test Road, Test Nagar")
-    rng = np.random.default_rng(7)
-    city = CITIES["chennai"]
-    with new_session() as db:
-        load_sources(db, {})
-        load_cities(db)
-        db.flush()
-        t0 = datetime(2023, 3, 1, 8, tzinfo=UTC)
-        rows = []
-        for track in range(40):
-            loud = track % 2 == 0
-            lon0 = 80.2400 if loud else 80.2600
-            lat0 = 13.0500 + (track % 10) * 0.0006
-            for k in range(60):
-                lon = lon0 + rng.normal(0, 0.0012)
-                lat = lat0 + rng.normal(0, 0.0012)
-                hour_shift = timedelta(hours=(track * 3) % 24, seconds=k)
-                level = (74 if loud else 52) + rng.normal(0, 2.5)
-                rows.append(
-                    Measurement(
-                        city_id=city.id,
-                        geom=f"SRID=4326;POINT({lon} {lat})",
-                        measured_at=t0 + hour_shift + timedelta(days=track),
-                        laeq_db=float(level),
-                        period="day",
-                        provenance=Provenance.crowd,
-                        source_id="noisecapture-india",
-                        track_ref=f"t{track}",
-                        accuracy_m=5.0,
-                    )
-                )
-        db.add_all(rows)
-        db.add(
-            Poi(
-                city_id=city.id,
-                osm_ref="n1",
-                kind="school",
-                name="Test Higher Secondary School",
-                is_sensitive=True,
-                geom="SRID=4326;POINT(80.2402 13.0525)",
-            )
-        )
-        db.commit()
-    pipeline.run_city("chennai")
+    seed_synthetic_city("chennai")
     return "chennai"

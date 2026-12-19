@@ -1,0 +1,10 @@
+{
+  "bbox_pad_m": 1000,
+  "bbox_percentiles": [1, 99],
+  "cell_m": 150,
+  "tiers": [
+    {"name": "modelled", "min_tracks": 100, "min_publishable_cells": 300},
+    {"name": "measured", "min_tracks": 5, "min_publishable_cells": 20},
+    {"name": "sparse", "min_tracks": 1, "min_publishable_cells": 0}
+  ]
+}

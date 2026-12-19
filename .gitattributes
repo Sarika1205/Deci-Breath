@@ -1,0 +1,4 @@
+# Snapshot files are verified byte-for-byte against data/snapshots/manifest.json:
+# never convert their line endings (cpcb_*.csv are written with CRLF by csv.writer).
+data/snapshots/** -text
+data/snapshots/*.md text

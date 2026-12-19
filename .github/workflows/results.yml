@@ -1,0 +1,76 @@
+name: Results
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "results-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  docs-drift:
+    # README/case-study tables must match data/validation/results.json, and every snapshot must
+    # match its sha256 in data/snapshots/manifest.json. Standard library only.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        # check out the PR head itself (not the merge commit), the commit the reproduce job
+        # records as MAUNAM_GIT_SHA
+        with: { ref: "${{ github.event.pull_request.head.sha || github.sha }}" }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: python scripts/render_tables.py --check
+
+  reproduce:
+    # Rebuild results.json from the committed snapshots on a fresh PostGIS. The regenerated
+    # file is uploaded as an artifact; the diff against the committed one is informational.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults: { run: { working-directory: backend } }
+    services:
+      db:
+        image: postgis/postgis:17-3.5
+        env: { POSTGRES_USER: maunam, POSTGRES_PASSWORD: maunam, POSTGRES_DB: maunam }
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U maunam" --health-interval 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://maunam:maunam@localhost:5433/maunam
+      DATA_DIR: ${{ github.workspace }}/data
+      MAUNAM_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        # check out the PR head itself (not the merge commit), so the code that runs is the
+        # commit recorded as MAUNAM_GIT_SHA
+        with: { ref: "${{ github.event.pull_request.head.sha || github.sha }}" }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/pyproject.toml }
+      - run: pip install -e .
+      - name: Keep the committed results for comparison
+        run: cp "$DATA_DIR/validation/results.json" "$RUNNER_TEMP/results.committed.json"
+      - run: alembic upgrade head
+      - run: maunam load
+      - run: maunam validate > "$RUNNER_TEMP/validate.log"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: results-json
+          path: data/validation/results.json
+          if-no-files-found: error
+      - name: Diff against committed results.json (informational, ignores generated_at)
+        run: |
+          python - "$RUNNER_TEMP/results.committed.json" "$DATA_DIR/validation/results.json" <<'EOF'
+          import difflib, json, sys
+
+          def norm(path):
+              data = json.load(open(path, encoding="utf-8"))
+              data.pop("generated_at", None)
+              for key in ("code_version", "python", "packages"):
+                  data.get("provenance", {}).pop(key, None)
+              return json.dumps(data, indent=2, sort_keys=True).splitlines(keepends=True)
+
+          old, new = norm(sys.argv[1]), norm(sys.argv[2])
+          diff = list(difflib.unified_diff(old, new, "committed", "regenerated"))
+          sys.stdout.writelines(diff or ["results.json reproduced exactly (ignoring generated_at and environment provenance)\n"])
+          EOF
+      - name: Would the docs change with the regenerated results?
+        working-directory: .
+        run: python scripts/render_tables.py --check || true

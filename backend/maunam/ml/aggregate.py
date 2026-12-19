@@ -6,8 +6,8 @@ import pandas as pd
 from maunam.legal import DAY_START_HOUR, NIGHT_START_HOUR
 from maunam.ml.acoustics import leq, leq_of_groups, percentile_level
 from maunam.ml.grid import MetricGrid
+from maunam.ml.raster import BANDS
 
-BANDS = [f"{h:02d}" for h in range(0, 24, 3)]  # 3-hour bands for the time slider
 PERIODS = ("day", "night")
 
 

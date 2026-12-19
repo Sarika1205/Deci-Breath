@@ -3,9 +3,10 @@
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile, status
 from sqlalchemy import select, text
 
+from maunam.api.http_cache import public_cache
 from maunam.auth.deps import DB, ReadLimit, VerifiedUser, WriteLimit
 from maunam.config import get_settings
 from maunam.models import Complaint, ComplaintCase, ComplaintCategory
@@ -104,10 +105,12 @@ def mine(user: VerifiedUser, db: DB) -> list[dict[str, Any]]:
 
 
 @router.get("/cities/{city_id}/cases", dependencies=[ReadLimit])
-def public_cases(city_id: str, db: DB) -> dict[str, Any]:
+def public_cases(city_id: str, db: DB, response: Response) -> dict[str, Any]:
     """Public view: where people are complaining, how many, and whether anything is happening.
     Locations are case centroids rounded to ~100 m; no descriptions, photos or people."""
     city = city_or_404(city_id)
+    # Same for every caller and already anonymised; a minute of staleness is fine on a map.
+    public_cache(response, max_age=60, swr=300)
     rows = (
         db.execute(
             text("""SELECT ref, category, status, complaint_count, last_at,

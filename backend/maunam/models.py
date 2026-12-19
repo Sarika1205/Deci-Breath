@@ -18,6 +18,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -140,6 +141,7 @@ class Measurement(Base):
     city_id: Mapped[str] = mapped_column(ForeignKey("city.id"), index=True)
     geom: Mapped[Any] = mapped_column(Point)
     measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # The corrected level as submitted: any calibration offset is already included.
     laeq_db: Mapped[float] = mapped_column(Float)
     period: Mapped[str] = mapped_column(String(8))
     provenance: Mapped[Provenance] = mapped_column(_enum(Provenance, "provenance"))
@@ -147,11 +149,15 @@ class Measurement(Base):
     track_ref: Mapped[str | None] = mapped_column(String(64), index=True)
     accuracy_m: Mapped[float | None] = mapped_column(Float)
     confidence: Mapped[float] = mapped_column(Float, default=0.5)
+    # Metadata: the offset already applied to laeq_db (meter − phone). Never add it again.
     calibration_offset_db: Mapped[float] = mapped_column(Float, default=0.0)
     contributor_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("app_user.id", ondelete="CASCADE"), index=True
     )
     created_at: Mapped[datetime] = _now()
+    __table_args__ = (
+        Index("ix_measurement_geog", text("(geom::geography)"), postgresql_using="gist"),
+    )  # metre-radius searches (migration 0002)
 
 
 class Poi(Base):
@@ -163,7 +169,12 @@ class Poi(Base):
     name: Mapped[str | None] = mapped_column(String(200))
     is_sensitive: Mapped[bool] = mapped_column(Boolean, default=False)
     geom: Mapped[Any] = mapped_column(Point)
-    __table_args__ = (UniqueConstraint("city_id", "osm_ref"),)
+    # Address reports search by metres (`ST_DWithin(geom::geography, …)`), which the geometry
+    # index cannot serve; this expression index can (migration 0002).
+    __table_args__ = (
+        UniqueConstraint("city_id", "osm_ref"),
+        Index("ix_poi_geog", text("(geom::geography)"), postgresql_using="gist"),
+    )
 
 
 class Road(Base):
@@ -174,6 +185,9 @@ class Road(Base):
     highway: Mapped[str] = mapped_column(String(32))
     name: Mapped[str | None] = mapped_column(String(200))
     geom: Mapped[Any] = mapped_column(Geometry("LINESTRING", srid=4326, spatial_index=True))
+    __table_args__ = (
+        Index("ix_road_geog", text("(geom::geography)"), postgresql_using="gist"),
+    )  # metre-radius searches (migration 0002)
 
 
 class LandUse(Base):
@@ -216,6 +230,8 @@ class GridCell(Base):
     publishable: Mapped[bool] = mapped_column(Boolean, default=True)
     cluster: Mapped[int] = mapped_column(Integer, default=-1)
     hotspot_id: Mapped[int | None] = mapped_column(ForeignKey("hotspot.id", ondelete="SET NULL"))
+    # Map calls filter `run_id = :r AND publishable` (migration 0002).
+    __table_args__ = (Index("ix_grid_cell_run_pub", "run_id", "publishable"),)
 
 
 class Surface(Base):
@@ -248,6 +264,8 @@ class Hotspot(Base):
     sensitive_sites: Mapped[int] = mapped_column(Integer, default=0)
     persistence: Mapped[float] = mapped_column(Float)
     score: Mapped[float] = mapped_column(Float)
+    # `WHERE run_id = :r ORDER BY rank` on every hotspot list (migration 0002).
+    __table_args__ = (Index("ix_hotspot_run_rank", "run_id", "rank"),)
 
 
 # ---------------------------------------------------------------- people
@@ -353,6 +371,8 @@ class Complaint(Base):
     is_duplicate: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _now()
     case: Mapped[ComplaintCase | None] = relationship(back_populates="complaints")
+    # Weekly complaint counts per city on the dashboard (migration 0002).
+    __table_args__ = (Index("ix_complaint_city_created", "city_id", "created_at"),)
 
 
 class CaseEvent(Base):

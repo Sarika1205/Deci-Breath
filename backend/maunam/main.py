@@ -1,16 +1,21 @@
 """FastAPI application. In production the same process serves the built web app, so cookies
 stay first-party and SameSite=Lax holds."""
 
+import os
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+import email_validator
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from maunam.api.http_cache import HttpCacheMiddleware
 from maunam.api.routes import (
     admin,
+    air,
     auth,
     complaints,
     contributions,
@@ -21,10 +26,28 @@ from maunam.api.routes import (
     routing,
     world,
 )
+from maunam.api.routes import places as india_places
 from maunam.api.security import SecurityMiddleware
 from maunam.config import get_settings
+from maunam.observability import routes as ops_routes
+from maunam.observability.client_ip import ClientIpMiddleware
+from maunam.observability.logs import configure_logging
+from maunam.observability.middleware import RequestContextMiddleware
 
 settings = get_settings()
+configure_logging(settings.log_format, settings.log_level)
+
+if settings.sentry_dsn:
+    try:  # optional: only if the deployment installed sentry-sdk
+        import sentry_sdk
+
+        sentry_sdk.init(dsn=settings.sentry_dsn, environment=settings.env, traces_sample_rate=0)
+    except ImportError:
+        pass
+
+if settings.env == "test":
+    # Allow reserved *.test addresses (RFC 6761) for seeded e2e accounts. Never in dev or prod.
+    email_validator.TEST_ENVIRONMENT = True
 
 app = FastAPI(
     title="Maunam API",
@@ -39,7 +62,10 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
 )
 
+# Middleware runs outermost-last-added: request context > CORS > gzip > HTTP cache > security.
 app.add_middleware(SecurityMiddleware)
+app.add_middleware(HttpCacheMiddleware)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
@@ -51,8 +77,12 @@ app.add_middleware(
         "x-ratelimit-remaining",
         "x-ratelimit-reset",
         "retry-after",
+        "x-next-cursor",
+        "x-request-id",
     ],
 )
+app.add_middleware(RequestContextMiddleware)
+app.add_middleware(ClientIpMiddleware, hops=settings.trusted_proxies)
 
 
 @app.exception_handler(RequestValidationError)
@@ -69,21 +99,37 @@ async def validation_error(_: Request, exc: RequestValidationError) -> JSONRespo
 for module in (auth, me, world, reports, routing, contributions, complaints, dashboard, admin):
     app.include_router(module.router, prefix="/api/v1")
 app.include_router(public_api.router, prefix="/api/public/v1")
-
-
-@app.get("/api/health", include_in_schema=False)
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+app.include_router(air.router, prefix="/api/v1")  # also merges the air refresher lifespan
+app.include_router(india_places.router, prefix="/api/v1")
+app.include_router(ops_routes.router)  # /api/health, /api/health/deep, /metrics
 
 
 # ----------------------------------------------------------------- web app (production build)
 WEB_DIST = Path(__file__).resolve().parent.parent / "web"
-if WEB_DIST.exists():
-    app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
 
-    @app.get("/{path:path}", include_in_schema=False)
-    def spa(path: str) -> FileResponse:
-        candidate = (WEB_DIST / path).resolve()
-        if path and candidate.is_file() and WEB_DIST in candidate.parents:
+
+def mount_web(target: FastAPI, dist: Path) -> None:
+    """Serve the built web app: static assets, then index.html for client-side routes.
+
+    Unknown /api/* paths stay JSON 404s so API clients never receive the HTML shell."""
+    dist = dist.resolve()
+    root = os.path.realpath(dist)
+    target.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+    @target.api_route(
+        "/{path:path}",
+        methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+        include_in_schema=False,
+    )
+    def spa(path: str, request: Request) -> FileResponse:
+        if path == "api" or path.startswith("api/") or request.method not in ("GET", "HEAD"):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Not Found")
+        # realpath + prefix check: a request can never read outside the built web app.
+        candidate = os.path.realpath(os.path.join(root, path))
+        if path and candidate.startswith(root + os.sep) and os.path.isfile(candidate):
             return FileResponse(candidate)
-        return FileResponse(WEB_DIST / "index.html")
+        return FileResponse(os.path.join(root, "index.html"))
+
+
+if WEB_DIST.exists():
+    mount_web(app, WEB_DIST)

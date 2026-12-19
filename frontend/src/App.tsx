@@ -1,14 +1,17 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink, Route, Routes } from "react-router-dom";
 import { atLeast, useAuth } from "./auth";
-import { Icon, Logo, type IconName } from "./components/Icon";
+import { NAME, ASSETS, TITLE } from "./brand";
+import { Icon, type IconName } from "./components/Icon";
 import { Onboarding } from "./components/Onboarding";
+import { Settings } from "./components/Settings";
 import { Skeleton } from "./components/ui";
 import { ThemeCtx } from "./lib/city";
 import { useTheme } from "./lib/theme";
-import MapPage from "./pages/MapPage";
 
+const MapPage = lazy(() => import("./pages/MapPage"));
+const HerePage = lazy(() => import("./pages/HerePage"));
 const ReportPage = lazy(() => import("./pages/ReportPage"));
 const RecordPage = lazy(() => import("./pages/RecordPage"));
 const RoutesPage = lazy(() => import("./pages/RoutesPage"));
@@ -24,11 +27,14 @@ export default function App() {
   const { t } = useTranslation();
   const [dark, toggleTheme] = useTheme();
   const { user } = useAuth();
+  useEffect(() => { document.title = TITLE; }, []);
+  // On phones the bottom bar fits five tools; Quiet routes moves to Account → "More in".
   const links: [string, string, IconName, boolean?][] = [
     ["/", "nav.map", "contour"],
+    ["/here", "nav.here", "locate"],
     ["/report", "nav.report", "pin"],
     ["/record", "nav.record", "mic"],
-    ["/routes", "nav.routes", "route"],
+    ["/routes", "nav.routes", "route", true],
     ["/complain", "nav.complain", "megaphone"],
     ["/sources", "nav.sources", "source", true],
   ];
@@ -36,16 +42,17 @@ export default function App() {
   if (atLeast(user, "admin")) links.push(["/admin", "nav.admin", "shield", true]);
   return (
     <ThemeCtx.Provider value={dark}>
-      <a className="skip" href="#main">Skip to content</a>
+      <a className="skip" href="#main">{t("app.skip")}</a>
       <div className="shell">
         <header className="topbar">
-          <NavLink to="/" className="brand" aria-label="Maunam home"><Logo />Maunam</NavLink>
+          <NavLink to="/" className="brand" aria-label={t("app.home", { name: NAME })}><img src={ASSETS.logo} alt="" width={28} height={28} />{NAME}</NavLink>
           <nav className="nav" aria-label="Main">
             {links.map(([to, key, icon, extra]) => (
               <NavLink key={to} to={to} end={to === "/"} className={extra ? "nav-extra" : undefined}><Icon name={icon} />{t(key)}</NavLink>
             ))}
           </nav>
           <div className="tools">
+            <Settings />
             <button className="btn ghost" onClick={toggleTheme} aria-label={t("common.theme")}><Icon name={dark ? "sun" : "moon"} /></button>
             <NavLink to={user ? "/account" : "/signin"} className="btn secondary"><Icon name="user" /><span className="nav-extra">{user ? user.display_name : t("nav.signin")}</span></NavLink>
           </div>
@@ -54,6 +61,7 @@ export default function App() {
           <Suspense fallback={<div className="page"><Skeleton lines={5} /></div>}>
             <Routes>
               <Route path="/" element={<MapPage />} />
+              <Route path="/here" element={<HerePage />} />
               <Route path="/report" element={<ReportPage />} />
               <Route path="/r/:slug" element={<ReportPage />} />
               <Route path="/record" element={<RecordPage />} />
@@ -69,7 +77,7 @@ export default function App() {
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/sources" element={<SourcesPage />} />
               <Route path="/design-system" element={<DesignSystemPage />} />
-              <Route path="*" element={<div className="page"><h1>Nothing here</h1><p>This page doesn't exist. <NavLink to="/">Back to the map</NavLink>.</p></div>} />
+              <Route path="*" element={<div className="page"><h1>{t("app.notFoundTitle")}</h1><p>{t("app.notFoundBody")} <NavLink to="/">{t("app.backToMap")}</NavLink>.</p></div>} />
             </Routes>
           </Suspense>
         </main>

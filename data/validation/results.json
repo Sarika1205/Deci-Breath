@@ -1,5 +1,40 @@
 {
-  "generated_at": "2026-12-19T10:34:18+00:00",
+  "generated_at": "2026-12-19T18:44:51+00:00",
+  "provenance": {
+    "code_version": {
+      "git_sha": "d1e99e80c087acd2bb0541efba0030eff1fb641f",
+      "source": "MAUNAM_GIT_SHA"
+    },
+    "python": "3.12.16",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.10.0",
+      "pandas": "3.1.2",
+      "shapely": "2.2.0",
+      "pyproj": "3.8.0",
+      "maunam": "0.1.0"
+    },
+    "clustering_implementation": "sklearn.cluster.HDBSCAN",
+    "seeds": {
+      "bootstrap_track_resample": 42,
+      "gp_fit": 0
+    },
+    "bootstraps": 12,
+    "crowd_source": "noisecapture-india",
+    "snapshots": {
+      "cpcb_readings.csv": "c03c9a98c2d69cd4eb2ad5f11670865ff65671d64b09d570d3126dd35abd0e02",
+      "cpcb_stations.csv": "9caf82a94602b02abf9ac4a9f6e6c210747b2ea91ec73253829086105685532f",
+      "noisecapture_bengaluru.csv.gz": "583b94d93fb4e251b11aac2735c239b0921d7a46067735ad9ae69b77093862f1",
+      "noisecapture_chennai.csv.gz": "560ff7a18bbe01ab850464958f2f9fe7fc27433fa075e43c51d1a840597e9494",
+      "nyc311_noise_sample.csv.gz": "9eec9802eb4e223b98eda1a83e1c03ba318c8d44f15d08cdc1c497b728eda056",
+      "osm_bengaluru_pois.geojson": "99ea795bb3e5768d9791076ccb90c5052e55b4740b005158bcdf0acedf7922d8",
+      "osm_chennai_landuse.geojson": "1f7d097b564da4e35ad3c77aa75ecd8cf9a84dfdb0280a18ffba3653f6d2b8bb",
+      "osm_chennai_pois.geojson": "3616d912432dcc846eb5b24c42108d9e785dbc3fec667d8da7ad34df95a7ac42",
+      "osm_chennai_roads.geojson": "8e79e67bbfaa03102c829e16c5d7bf997022833cfa1e89bbd46579ec279c85bf"
+    },
+    "snapshots_verified_against": "data/snapshots/manifest.json"
+  },
   "cities": {
     "chennai": {
       "internal": {
@@ -16,6 +51,7 @@
         "test_cells": 51,
         "test_cells_also_measured_in_train": 4,
         "base_rate_exceeding": 0.941,
+        "base_rate_exceeding_on_unseen_cells": 0.936,
         "clustering": {
           "precision": 1.0,
           "recall": 0.146,
@@ -28,6 +64,12 @@
           "f1": 0.154,
           "n": 51
         },
+        "flag_all": {
+          "precision": 0.941,
+          "recall": 1.0,
+          "f1": 0.97,
+          "n": 51
+        },
         "clustering_on_unseen_cells": {
           "precision": 1.0,
           "recall": 0.068,
@@ -38,6 +80,12 @@
           "precision": 0.0,
           "recall": 0.0,
           "f1": 0.0,
+          "n": 47
+        },
+        "flag_all_on_unseen_cells": {
+          "precision": 0.936,
+          "recall": 1.0,
+          "f1": 0.967,
           "n": 47
         }
       },
@@ -219,15 +267,58 @@
             "confident": false
           }
         ],
-        "n_confident": 0
+        "n_confident": 0,
+        "min_confident_pairs": 3,
+        "calibration_estimated": false
+      },
+      "headline": {
+        "scope": "along measured routes: only the 150 m cells that NoiseCapture phones passed through, not a city-wide estimate",
+        "rule": "measured cell Leq (0.1 dB) > zone limit; imputed levels counted separately",
+        "n_points": 17217,
+        "n_tracks": 46,
+        "n_cells_measured": 168,
+        "day": {
+          "n_measured_cells": 156,
+          "n_over_limit": 153,
+          "share_over_limit": 0.981,
+          "n_imputed_cells": 12,
+          "n_imputed_over_limit": 11
+        },
+        "night": {
+          "n_measured_cells": 15,
+          "n_over_limit": 13,
+          "share_over_limit": 0.867,
+          "n_imputed_cells": 153,
+          "n_imputed_over_limit": 150
+        },
+        "n_clusters": 7,
+        "n_hotspots": 7,
+        "hotspot_rule": "cluster energetic mean \u2265 3 dB over its zone limit",
+        "top_hotspot": {
+          "cluster": 4,
+          "centroid_lat": 12.9773,
+          "centroid_lon": 80.2394,
+          "zone": "residential",
+          "laeq_day": 84.7,
+          "laeq_night": 75.9,
+          "exceed_day": 29.7,
+          "exceed_night": 30.9,
+          "n_cells": 83,
+          "n_cells_measured_day": 80,
+          "n_cells_measured_night": 5,
+          "night_level_basis": "partly imputed",
+          "n_tracks": 95,
+          "sensitive_sites": 99,
+          "score": 364.8
+        }
       }
     },
     "bengaluru": {
       "internal": {
         "n_clusters": 17,
-        "noise_fraction": 0.24,
-        "silhouette": 0.575,
-        "davies_bouldin": 0.585
+        "noise_fraction": 0.235,
+        "silhouette": 0.576,
+        "davies_bouldin": 0.579
       },
       "threshold_baseline_regions": 127,
       "temporal_holdout": {
@@ -237,10 +328,11 @@
         "test_cells": 106,
         "test_cells_also_measured_in_train": 8,
         "base_rate_exceeding": 0.896,
+        "base_rate_exceeding_on_unseen_cells": 0.888,
         "clustering": {
           "precision": 1.0,
-          "recall": 0.189,
-          "f1": 0.319,
+          "recall": 0.2,
+          "f1": 0.333,
           "n": 106
         },
         "threshold": {
@@ -249,10 +341,16 @@
           "f1": 0.155,
           "n": 106
         },
+        "flag_all": {
+          "precision": 0.896,
+          "recall": 1.0,
+          "f1": 0.945,
+          "n": 106
+        },
         "clustering_on_unseen_cells": {
           "precision": 1.0,
-          "recall": 0.126,
-          "f1": 0.224,
+          "recall": 0.138,
+          "f1": 0.242,
           "n": 98
         },
         "threshold_on_unseen_cells": {
@@ -260,12 +358,18 @@
           "recall": 0.0,
           "f1": 0.0,
           "n": 98
+        },
+        "flag_all_on_unseen_cells": {
+          "precision": 0.888,
+          "recall": 1.0,
+          "f1": 0.941,
+          "n": 98
         }
       },
       "stability": {
         "bootstraps": 12,
         "jaccard_flagged_clustering": {
-          "mean": 0.851,
+          "mean": 0.849,
           "sd": 0.063
         },
         "jaccard_flagged_threshold": {
@@ -273,8 +377,8 @@
           "sd": 0.006
         },
         "ari_cluster_labels": {
-          "mean": 0.683,
-          "sd": 0.114
+          "mean": 0.677,
+          "sd": 0.11
         }
       },
       "crowd_vs_official": {
@@ -440,7 +544,238 @@
             "confident": false
           }
         ],
-        "n_confident": 0
+        "n_confident": 0,
+        "min_confident_pairs": 3,
+        "calibration_estimated": false
+      },
+      "headline": {
+        "scope": "along measured routes: only the 150 m cells that NoiseCapture phones passed through, not a city-wide estimate",
+        "rule": "measured cell Leq (0.1 dB) > zone limit; imputed levels counted separately",
+        "n_points": 44081,
+        "n_tracks": 298,
+        "n_cells_measured": 392,
+        "day": {
+          "n_measured_cells": 364,
+          "n_over_limit": 344,
+          "share_over_limit": 0.945,
+          "n_imputed_cells": 28,
+          "n_imputed_over_limit": 25
+        },
+        "night": {
+          "n_measured_cells": 35,
+          "n_over_limit": 31,
+          "share_over_limit": 0.886,
+          "n_imputed_cells": 357,
+          "n_imputed_over_limit": 352
+        },
+        "n_clusters": 17,
+        "n_hotspots": 17,
+        "hotspot_rule": "cluster energetic mean \u2265 3 dB over its zone limit",
+        "top_hotspot": {
+          "cluster": 15,
+          "centroid_lat": 12.9448,
+          "centroid_lon": 77.6243,
+          "zone": "residential",
+          "laeq_day": 85.1,
+          "laeq_night": 85.7,
+          "exceed_day": 30.1,
+          "exceed_night": 40.7,
+          "n_cells": 43,
+          "n_cells_measured_day": 43,
+          "n_cells_measured_night": 1,
+          "night_level_basis": "partly imputed",
+          "n_tracks": 66,
+          "sensitive_sites": 31,
+          "score": 475.85
+        }
+      }
+    }
+  },
+  "cpcb_stations": {
+    "rule": "n_over: annual Leq > limit (headline); n_at_or_over: Leq >= limit",
+    "limits": "Noise Rules 2000 limit for the station's published zone",
+    "cities": {
+      "Bengaluru": {
+        "2019": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 8,
+            "n_at_or_over": 8
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 8,
+            "n_at_or_over": 8
+          }
+        },
+        "2020": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 7,
+            "n_at_or_over": 7
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 8,
+            "n_at_or_over": 8
+          }
+        }
+      },
+      "Chennai": {
+        "2019": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 10,
+            "n_at_or_over": 10
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 10,
+            "n_at_or_over": 10
+          }
+        },
+        "2020": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 9,
+            "n_at_or_over": 9
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 10,
+            "n_at_or_over": 10
+          }
+        }
+      },
+      "Delhi": {
+        "2019": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 9,
+            "n_at_or_over": 9
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 10,
+            "n_at_or_over": 10
+          }
+        },
+        "2020": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 8,
+            "n_at_or_over": 8
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 10,
+            "n_at_or_over": 10
+          }
+        }
+      },
+      "Hyderabad": {
+        "2019": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 9,
+            "n_at_or_over": 9
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 10,
+            "n_at_or_over": 10
+          }
+        },
+        "2020": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 9,
+            "n_at_or_over": 9
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 9,
+            "n_at_or_over": 10
+          }
+        }
+      },
+      "Kolkata": {
+        "2019": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 8,
+            "n_at_or_over": 8
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 9,
+            "n_at_or_over": 9
+          }
+        },
+        "2020": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 8,
+            "n_at_or_over": 8
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 8,
+            "n_at_or_over": 8
+          }
+        }
+      },
+      "Lucknow": {
+        "2019": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 7,
+            "n_at_or_over": 7
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 7,
+            "n_at_or_over": 7
+          }
+        },
+        "2020": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 7,
+            "n_at_or_over": 7
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 8,
+            "n_at_or_over": 8
+          }
+        }
+      },
+      "Mumbai": {
+        "2019": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 8,
+            "n_at_or_over": 8
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 8,
+            "n_at_or_over": 8
+          }
+        },
+        "2020": {
+          "day": {
+            "n_stations": 10,
+            "n_over": 8,
+            "n_at_or_over": 8
+          },
+          "night": {
+            "n_stations": 10,
+            "n_over": 8,
+            "n_at_or_over": 8
+          }
+        }
       }
     }
   },
@@ -449,9 +784,9 @@
     "cases": 1966,
     "complaints_per_case": 4.47,
     "naive_exact_address_cases": 4334,
-    "multi_complaint_cases": 1080,
+    "multi_complaint_cases": 1081,
     "share_multi_cases_single_address": 0.195,
-    "median_case_spread_m": 96.1,
+    "median_case_spread_m": 96.3,
     "window": "2025-06-01 to 2025-06-14, Manhattan"
   }
 }

@@ -1,0 +1,293 @@
+{
+ "_recorded": "2026-12-20 ~01:00 IST from api.data.gov.in resource 3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69 (data.gov.in public sample key, 10 rows per page; key not stored). Source: CPCB via data.gov.in, GODL-India.",
+ "pages": [
+  {
+   "index_name": "3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69",
+   "title": "Real time Air Quality Index from various locations",
+   "org": [
+    "Ministry of Environment, Forest and Climate Change",
+    "Central Pollution Control Board"
+   ],
+   "total": 169,
+   "count": 10,
+   "limit": "10",
+   "offset": "0",
+   "records": [
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Kurnool",
+     "station": "Sita Rama Nagar, Kurnool - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "15.83411",
+     "longitude": "78.028546",
+     "pollutant_id": "NO2",
+     "min_value": "34",
+     "max_value": "62",
+     "avg_value": "47"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Kurnool",
+     "station": "Sita Rama Nagar, Kurnool - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "15.83411",
+     "longitude": "78.028546",
+     "pollutant_id": "OZONE",
+     "min_value": "40",
+     "max_value": "68",
+     "avg_value": "48"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Machilipatnam",
+     "station": "Srinivas Nagar Colony, Machilipatnam - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "16.186555",
+     "longitude": "81.13219",
+     "pollutant_id": "CO",
+     "min_value": "28",
+     "max_value": "68",
+     "avg_value": "47"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Nellore",
+     "station": "Ambedkar Nagar, Nellore - APPCB ",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "14.438164",
+     "longitude": "79.966814",
+     "pollutant_id": "NH3",
+     "min_value": "5",
+     "max_value": "5",
+     "avg_value": "5"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Amaravati",
+     "station": "Secretariat, Amaravati - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "16.5150833",
+     "longitude": "80.5181667",
+     "pollutant_id": "NO2",
+     "min_value": "19",
+     "max_value": "86",
+     "avg_value": "47"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Amaravati",
+     "station": "Secretariat, Amaravati - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "16.5150833",
+     "longitude": "80.5181667",
+     "pollutant_id": "SO2",
+     "min_value": "5",
+     "max_value": "9",
+     "avg_value": "7"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Anantapur",
+     "station": "Gulzarpet, Anantapur - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "14.675886",
+     "longitude": "77.593027",
+     "pollutant_id": "PM2.5",
+     "min_value": "31",
+     "max_value": "105",
+     "avg_value": "78"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Anantapur",
+     "station": "Gulzarpet, Anantapur - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "14.675886",
+     "longitude": "77.593027",
+     "pollutant_id": "PM10",
+     "min_value": "36",
+     "max_value": "103",
+     "avg_value": "81"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Anantapur",
+     "station": "Gulzarpet, Anantapur - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "14.675886",
+     "longitude": "77.593027",
+     "pollutant_id": "SO2",
+     "min_value": "14",
+     "max_value": "23",
+     "avg_value": "17"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Chittoor",
+     "station": "Gangineni Cheruvu, Chittoor - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "13.20488",
+     "longitude": "79.097889",
+     "pollutant_id": "PM10",
+     "min_value": "44",
+     "max_value": "141",
+     "avg_value": "66"
+    }
+   ]
+  },
+  {
+   "index_name": "3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69",
+   "title": "Real time Air Quality Index from various locations",
+   "org": [
+    "Ministry of Environment, Forest and Climate Change",
+    "Central Pollution Control Board"
+   ],
+   "total": 169,
+   "count": 10,
+   "limit": "10",
+   "offset": "10",
+   "records": [
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Chittoor",
+     "station": "Gangineni Cheruvu, Chittoor - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "13.20488",
+     "longitude": "79.097889",
+     "pollutant_id": "NO2",
+     "min_value": "16",
+     "max_value": "18",
+     "avg_value": "17"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Chittoor",
+     "station": "Gangineni Cheruvu, Chittoor - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "13.20488",
+     "longitude": "79.097889",
+     "pollutant_id": "SO2",
+     "min_value": "14",
+     "max_value": "16",
+     "avg_value": "15"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Guntur",
+     "station": "Rajendra Nagar North, Guntur - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "16.316553",
+     "longitude": "80.413302",
+     "pollutant_id": "CO",
+     "min_value": "20",
+     "max_value": "76",
+     "avg_value": "52"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Kadapa",
+     "station": "Yerramukkapalli, Kadapa - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "14.465052",
+     "longitude": "78.824187",
+     "pollutant_id": "PM10",
+     "min_value": "NA",
+     "max_value": "NA",
+     "avg_value": "NA"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Guntur",
+     "station": "Rajendra Nagar North, Guntur - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "16.316553",
+     "longitude": "80.413302",
+     "pollutant_id": "SO2",
+     "min_value": "14",
+     "max_value": "17",
+     "avg_value": "16"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Kakinada",
+     "station": "Rama Rao Peta, Kakinada - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "16.962488",
+     "longitude": "82.229513",
+     "pollutant_id": "SO2",
+     "min_value": "17",
+     "max_value": "20",
+     "avg_value": "18"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Ongole",
+     "station": "Jakrama Nagar, Ongole - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "15.499868",
+     "longitude": "80.046599",
+     "pollutant_id": "NO2",
+     "min_value": "10",
+     "max_value": "21",
+     "avg_value": "17"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Kadapa",
+     "station": "Yerramukkapalli, Kadapa - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "14.465052",
+     "longitude": "78.824187",
+     "pollutant_id": "OZONE",
+     "min_value": "10",
+     "max_value": "10",
+     "avg_value": "10"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Eluru",
+     "station": "District Court, Eluru - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "16.711754",
+     "longitude": "81.092095",
+     "pollutant_id": "CO",
+     "min_value": "21",
+     "max_value": "50",
+     "avg_value": "37"
+    },
+    {
+     "country": "India",
+     "state": "Andhra Pradesh",
+     "city": "Anantapur",
+     "station": "Gulzarpet, Anantapur - APPCB",
+     "last_update": "20-12-2026 00:00:00",
+     "latitude": "14.675886",
+     "longitude": "77.593027",
+     "pollutant_id": "NH3",
+     "min_value": "3",
+     "max_value": "8",
+     "avg_value": "5"
+    }
+   ]
+  }
+ ]
+}
