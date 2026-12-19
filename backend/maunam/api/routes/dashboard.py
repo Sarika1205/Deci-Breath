@@ -1,6 +1,7 @@
 """Official dashboard: ranked hotspots, complaint triage, trends, evidence exports.
 Every route here requires a verified official (or admin) account."""
 
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
@@ -8,6 +9,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import Field, StringConstraints
 from sqlalchemy import select, text
 
+from maunam.api.pagination import Cursor, Limit, decode_cursor, page
 from maunam.api.schemas import Strict
 from maunam.auth.deps import DB, Official, WriteLimit
 from maunam.config import get_settings
@@ -17,6 +19,12 @@ from maunam.services.audit import audit
 from maunam.services.runs import city_or_404, current_run
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
+
+CASE_SORT_KEYS: dict[str, tuple[str, ...]] = {
+    "priority": ("priority", "last_at", "id"),
+    "recent": ("last_at", "id"),
+    "reports": ("complaint_count", "id"),
+}
 
 TRANSITIONS: dict[CaseStatus, set[CaseStatus]] = {
     CaseStatus.new: {CaseStatus.triaged, CaseStatus.rejected},
@@ -92,8 +100,11 @@ def triage_queue(
     city_id: str,
     user: Official,
     db: DB,
+    response: Response,
     status_: Annotated[list[CaseStatus] | None, Query(alias="status")] = None,
     sort: Literal["priority", "recent", "reports"] = "priority",
+    limit: Limit = None,
+    cursor: Cursor = None,
 ) -> list[dict[str, Any]]:
     city = city_or_404(city_id)
     statuses = [
@@ -108,11 +119,23 @@ def triage_queue(
             ]
         )
     ]
-    order = {
-        "priority": "c.priority DESC, c.last_at DESC",
-        "recent": "c.last_at DESC",
-        "reports": "c.complaint_count DESC",
-    }[sort]
+    # Every sort ends in c.id so keyset pages are stable; all keys descend, so one row comparison
+    # `(keys) < (cursor)` continues the order.
+    keys = CASE_SORT_KEYS[sort]
+    order = ", ".join(f"c.{k} DESC" for k in keys)
+    size = limit or 200  # without `limit`: the first 200, as before pagination existed
+    params: dict[str, Any] = {"c": city.id, "s": statuses, "lim": size + 1}
+    after = ""
+    if cursor:
+        values = decode_cursor(cursor, len(keys))
+        try:
+            for i, (k, v) in enumerate(zip(keys, values, strict=True)):
+                params[f"k{i}"] = datetime.fromisoformat(v) if k == "last_at" else int(v)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid cursor.") from exc
+        cols = ", ".join(f"c.{k}" for k in keys)
+        marks = ", ".join(f":k{i}" for i in range(len(keys)))
+        after = f"AND ({cols}) < ({marks})"
     rows = (
         db.execute(
             text(f"""
@@ -122,13 +145,14 @@ def triage_queue(
                (SELECT count(*) FROM poi p WHERE p.city_id = c.city_id AND p.is_sensitive
                   AND ST_DWithin(p.geom::geography, c.geom::geography, 150)) AS sensitive_nearby
         FROM complaint_case c LEFT JOIN hotspot h ON h.id = c.hotspot_id
-        WHERE c.city_id = :c AND c.status = ANY(:s) ORDER BY {order} LIMIT 200"""),  # noqa: S608 — order is from a fixed map
-            {"c": city.id, "s": statuses},
+        WHERE c.city_id = :c AND c.status = ANY(:s) {after} ORDER BY {order} LIMIT :lim"""),  # noqa: S608 — order/after come from fixed maps
+            params,
         )
         .mappings()
         .all()
     )
-    return [dict(r) for r in rows]
+    kept = page([dict(r) for r in rows], size, response, lambda r: [r[k] for k in keys])
+    return kept
 
 
 @router.get("/cases/{case_id}")

@@ -12,7 +12,7 @@ import httpx
 
 from maunam.config import get_settings
 from maunam.ml.acoustics import exposure_leq
-from maunam.ml.interpolate import Raster, sample_raster
+from maunam.ml.raster import Raster, sample_raster
 from maunam.services.cache import cache_get, cache_set
 from maunam.services.cases import haversine_m
 

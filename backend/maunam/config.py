@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]
     cookie_secure: bool = True
     cookie_domain: str | None = None
+    # Proxies in front of the app that append to X-Forwarded-For; the client IP for rate limits is
+    # the N-th entry from the right. 0 = uvicorn's choice (leftmost, spoofable). See operations.md.
     trusted_proxies: int = 0
 
     # Google OAuth (optional — the button hides itself when unset)
@@ -63,6 +65,27 @@ class Settings(BaseSettings):
     rate_write: tuple[int, int] = (30, 60)
     rate_public_api: tuple[int, int] = (60, 60)
     rate_anon: tuple[int, int] = (120, 60)
+
+    # Database pool (per process). Free Postgres plans allow ~20-100 connections in total.
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+    db_pool_timeout_s: int = 10
+    db_pool_recycle_s: int = 300
+    db_connect_timeout_s: int = 10
+    # Server-side cap on any one statement (ms) for the web process; 0 disables. The `maunam` CLI
+    # (bootstrap, pipeline) ignores it: model builds legitimately run long statements.
+    db_statement_timeout_ms: int = 15_000
+
+    # Operations
+    # Run `maunam bootstrap` (load + pipeline when the DB is empty) in the background at container
+    # start. On by default because the free Render deployment has no other way to fill its DB.
+    bootstrap_on_start: bool = True
+    log_format: Literal["json", "text"] = "text"
+    log_level: str = "INFO"
+    # /metrics is 404 unless a token is set; scrapers send `Authorization: Bearer <token>`.
+    metrics_token: SecretStr | None = None
+    # Optional error reporting; used only if sentry-sdk happens to be installed.
+    sentry_dsn: str | None = None
 
     @model_validator(mode="after")
     def _no_stubs_in_prod(self) -> "Settings":

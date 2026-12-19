@@ -2,7 +2,8 @@
 # Redis is optional (Render allows one free Key Value per account); set REDIS_URL to use one.
 # Deploy: Render dashboard → New → Blueprint → pick this repo.
 # Free Postgres expires after 30 days; for a longer-lived free database use Neon
-# (set DATABASE_URL by hand) and Upstash Redis (set REDIS_URL). See docs/architecture.md.
+# (set DATABASE_URL by hand) and Upstash Redis (set REDIS_URL). See docs/architecture.md and
+# docs/operations.md.
 services:
   - type: web
     name: maunam
@@ -46,6 +47,12 @@ services:
       - key: BOOTSTRAP_ADMIN_EMAIL
         sync: false
       - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      # Fill the database at start (load snapshots + build models when empty). Keep "true" unless
+      # a scheduled job does this instead: see docs/operations.md.
+      - key: BOOTSTRAP_ON_START
+        value: "true"
+      - key: METRICS_TOKEN         # optional; /metrics is 404 until set
         sync: false
 
 databases:

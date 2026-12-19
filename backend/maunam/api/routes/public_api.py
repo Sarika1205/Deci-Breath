@@ -5,6 +5,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
+from maunam.api.http_cache import private_cache
 from maunam.api.routes import world
 from maunam.auth.deps import DB, ApiKeyAuth
 from maunam.services import report
@@ -12,26 +13,37 @@ from maunam.services.runs import city_for_point
 
 router = APIRouter(tags=["public api"])
 
+# Every response here is gated by an API key, so only the caller's own client may cache it: a shared
+# cache would hand it to callers without a key. `_private` overrides the public map headers.
+
+
+def _private[T](response: Response, value: T) -> T:
+    private_cache(response)
+    if isinstance(value, Response):  # a cached map response carries its own copy of the headers
+        private_cache(value)
+    return value
+
 
 @router.get("/cities")
 def cities(_: ApiKeyAuth, db: DB, response: Response) -> list[dict[str, Any]]:
-    return world.cities(db, response)
+    return _private(response, world.cities(db, response))
 
 
 @router.get("/cities/{city_id}/hotspots")
-def hotspots(city_id: str, _: ApiKeyAuth, db: DB, response: Response) -> dict[str, Any]:
-    return world.hotspots(city_id, db, response)
+def hotspots(city_id: str, _: ApiKeyAuth, db: DB, response: Response) -> Response:
+    return _private(response, world.hotspots(city_id, db, response))
 
 
 @router.get("/cities/{city_id}/summary")
-def summary(city_id: str, _: ApiKeyAuth, db: DB, response: Response) -> dict[str, Any]:
-    return world.summary(city_id, db, response)
+def summary(city_id: str, _: ApiKeyAuth, db: DB, response: Response) -> Response:
+    return _private(response, world.summary(city_id, db, response))
 
 
 @router.get("/levels")
 def levels(
     _: ApiKeyAuth,
     db: DB,
+    response: Response,
     lat: Annotated[float, Query(ge=-90, le=90)],
     lon: Annotated[float, Query(ge=-180, le=180)],
 ) -> dict[str, Any]:
@@ -40,14 +52,16 @@ def levels(
     if city is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Outside the modelled cities.")
     r = report.build(db, city, round(lon, 5), round(lat, 5))
-    return {k: r[k] for k in ("city", "point", "zone", "day", "night", "evidence")}
+    return _private(
+        response, {k: r[k] for k in ("city", "point", "zone", "day", "night", "evidence")}
+    )
 
 
 @router.get("/stations")
 def stations(_: ApiKeyAuth, db: DB, response: Response, city: str | None = None) -> dict[str, Any]:
-    return world.stations(db, response, city)
+    return _private(response, world.stations(db, response, city))
 
 
 @router.get("/sources")
 def sources(_: ApiKeyAuth, db: DB, response: Response) -> list[dict[str, Any]]:
-    return world.sources(db, response)
+    return _private(response, world.sources(db, response))

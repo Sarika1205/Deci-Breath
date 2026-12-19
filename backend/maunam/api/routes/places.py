@@ -11,6 +11,7 @@ import json
 import math
 import os
 import threading
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,14 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 
-from maunam.india.registry import fold
+
+# Same as maunam.india.registry.fold (a test keeps them equal). Copied rather than imported:
+# registry pulls in pandas, which the web process must not load (tests/test_ops_imports.py).
+def fold(text: str) -> str:
+    """Case- and diacritic-insensitive form used for ids and search."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+
 
 router = APIRouter(prefix="/places", tags=["places"])
 

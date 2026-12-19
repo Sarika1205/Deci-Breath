@@ -5,7 +5,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from maunam.cities import CITIES, CityDef
-from maunam.ml.interpolate import Raster
+from maunam.ml.raster import Raster
 from maunam.models import PipelineRun, Surface
 
 
