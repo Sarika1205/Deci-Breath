@@ -1,0 +1,200 @@
+/** "Is it healthy / too loud here?": modelled air, measured noise and honest notes for one spot. */
+import { useContext, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { DISCLAIMER } from "../brand";
+import { Icon } from "../components/Icon";
+import { Freshness, ModelledLabel, NaqiChip } from "../components/IndiaPanels";
+import { Db, Skeleton } from "../components/ui";
+import { ThemeCtx } from "../lib/city";
+import { useLowData } from "../lib/lowData";
+import { bestHours, NAQI_COLORS, resolveCategory, type NaqiCategory } from "../lib/naqi";
+import { INDIA_BBOX, modelledCityAt, optional, type AirAt, type Optional, type PlaceAt } from "../lib/places";
+import { NoiseMap } from "../map/NoiseMap";
+
+interface CityReport { zone: { class: string; limits: { day: number; night: number } }; night: { level_db: number | null; limit_db: number } }
+
+export default function HerePage() {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const nav = useNavigate();
+  const dark = useContext(ThemeCtx);
+  const low = useLowData();
+  const [locating, setLocating] = useState(false);
+  const [denied, setDenied] = useState(false);
+  const [mapWanted, setMapWanted] = useState(false);
+  const lat = Number(params.get("lat")), lon = Number(params.get("lon"));
+  const has = Number.isFinite(lat) && Number.isFinite(lon) && params.has("lat") && params.has("lon");
+  const [air, setAir] = useState<Optional<AirAt> | null>(null);
+  const [noise, setNoise] = useState<Optional<PlaceAt> | null>(null);
+  const [report, setReport] = useState<Optional<CityReport> | null>(null);
+  const city = has ? modelledCityAt(lon, lat) : null;
+
+  useEffect(() => {
+    if (!has) return;
+    let live = true;
+    setAir(null); setNoise(null); setReport(null);
+    const q = `lat=${lat}&lon=${lon}`;
+    void optional<AirAt>(`/air/at?${q}`).then((r) => live && setAir(r));
+    void optional<PlaceAt>(`/places/at?${q}`).then((r) => live && setNoise(r));
+    if (modelledCityAt(lon, lat)) void optional<CityReport>(`/report?${q}`).then((r) => live && setReport(r));
+    return () => { live = false; };
+  }, [has, lat, lon]);
+
+  const go = (lo: number, la: number) => nav(`/here?lat=${la.toFixed(5)}&lon=${lo.toFixed(5)}`);
+  const locate = () => {
+    if (!navigator.geolocation) { setDenied(true); return; }
+    setLocating(true); setDenied(false);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setLocating(false); go(p.coords.longitude, p.coords.latitude); },
+      () => { setLocating(false); setDenied(true); },
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 },
+    );
+  };
+  const showMap = !low.on || mapWanted;
+
+  return (
+    <div className="page">
+      <div className="split">
+        <div>
+          <span className="eyebrow">{t("nav.here")}</span>
+          <h1>{t("here.title")}</h1>
+          {has ? <p className="mono small">{t("here.at", { lat: lat.toFixed(4), lon: lon.toFixed(4) })}</p> : <p>{t("here.lead")}</p>}
+          <div className="row-wrap" style={{ marginBottom: 16 }}>
+            <button className="btn" onClick={locate} disabled={locating}><Icon name="locate" />{locating ? t("here.locating") : t("here.useLocation")}</button>
+            {!showMap && <button className="btn secondary" onClick={() => setMapWanted(true)}><Icon name="map" />{t("here.pickOnMap")}</button>}
+          </div>
+          {denied && <p className="small notice" role="alert">{t("here.locationDenied")}</p>}
+          {has && <>
+            <AirSection air={air} />
+            <NoiseSection noise={noise} report={report} cityName={city?.name ?? null} lat={lat} lon={lon} />
+            <Honest air={air} noise={noise} />
+            <p><Link className="btn secondary" to="/record"><Icon name="mic" />{t("here.helpMeasure")}</Link></p>
+          </>}
+          <p className="small muted rule-top">{DISCLAIMER}</p>
+        </div>
+        {showMap && <div className="here-map">
+          <NoiseMap city="" bbox={has ? [lon - 0.3, lat - 0.3, lon + 0.3, lat + 0.3] : INDIA_BBOX} layers={{ contours: false }} dark={dark} still={low.on}
+            pins={has ? [{ lon, lat, label: "" }] : []} onPick={go} label={t("here.pickOnMap")} />
+        </div>}
+      </div>
+    </div>
+  );
+}
+
+function fmtHour(iso: string, lang: string, withDay = true): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat(lang, withDay ? { weekday: "short", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" }).format(d);
+}
+
+function AirSection({ air }: { air: Optional<AirAt> | null }) {
+  const { t, i18n } = useTranslation();
+  const forecast = useMemo(() => (air?.kind === "ok" && Array.isArray(air.data.forecast) ? air.data.forecast : []), [air]);
+  const best = useMemo(() => bestHours(forecast, 3), [forecast]);
+  // Consecutive hours in the same category, so the strip can be read as text.
+  const runs = useMemo(() => {
+    const out: { from: string; to: string; cat: NaqiCategory | null; max: number | null }[] = [];
+    for (const f of forecast) {
+      const cat = resolveCategory(f.category, f.naqi);
+      const last = out[out.length - 1];
+      if (last && last.cat === cat) { last.to = f.hour; last.max = Math.max(last.max ?? 0, f.naqi ?? 0); }
+      else out.push({ from: f.hour, to: f.hour, cat, max: f.naqi });
+    }
+    return out;
+  }, [forecast]);
+
+  return (
+    <section className="rule-top" aria-labelledby="air-h">
+      <h2 id="air-h">{t("here.airHeading")}</h2>
+      {!air ? <Skeleton lines={3} />
+        : air.kind === "warming" ? <p className="notice" role="status">{t("air.warming")}</p>
+        : air.kind === "unavailable" ? <p className="notice" role="status">{t("common.notAvailable")}. {t("air.unavailable")}</p>
+        : (() => {
+          const a = air.data;
+          const cat = resolveCategory(a.modelled?.category, a.modelled?.naqi);
+          return <>
+            <p className="answer">{t(`here.answer_${cat ?? "unknown"}`)}</p>
+            {a.advice && <p className="small">{a.advice}</p>}
+            <p><span className="small">{t("air.aqi")}: </span><NaqiChip naqi={a.modelled?.naqi} category={a.modelled?.category} />
+              {a.modelled?.prominent && <span className="small"> · {t("air.prominent")}: <strong>{a.modelled.prominent.toUpperCase()}</strong></span>}</p>
+            <ModelledLabel model="CAMS" resolutionDeg={null} />
+            {typeof a.modelled?.distance_km === "number" && <p className="small muted">{t("here.distance", { km: a.modelled.distance_km.toFixed(0) })}</p>}
+            <Freshness iso={a.generated_at} />
+            {a.stale && <p className="small notice warn" role="status">{t("air.stale")}</p>}
+            {a.status === "degraded" && <p className="small notice warn" role="status">{t("air.degraded")}</p>}
+
+            <h3>{t("here.forecast")}</h3>
+            {forecast.length ? <>
+              <div className="forecast-strip" aria-hidden="true">
+                {forecast.map((f, i) => { const c = resolveCategory(f.category, f.naqi); return <span key={i} style={{ background: c ? NAQI_COLORS[c] : "var(--paper-3)" }} />; })}
+              </div>
+              <h3>{t("here.bestHours")}</h3>
+              <p className="small muted">{t("here.bestHoursHint")}</p>
+              <ul className="list" aria-label={t("here.bestHours")}>
+                {best.map((f) => <li key={f.hour}><span className="mono">{fmtHour(f.hour, i18n.language)}</span><NaqiChip naqi={f.naqi} category={f.category} /></li>)}
+              </ul>
+              <details className="forecast-details">
+                <summary>{t("here.forecast")}</summary>
+                <ul className="list forecast-runs" aria-label={t("here.forecast")}>
+                  {runs.map((r, i) => <li key={i}><span className="mono">{fmtHour(r.from, i18n.language)} – {fmtHour(r.to, i18n.language, false)}</span>
+                    <NaqiChip naqi={r.max} category={r.cat} /></li>)}
+                </ul>
+              </details>
+            </> : <p className="small muted">{t("here.forecastNone")}</p>}
+
+            <h3>{t("here.measuredNearby")}</h3>
+            {a.measured ? <p className="small"><span className="badge official"><Icon name="station" />{t("common.official")}</span>{" "}
+              {a.measured.name ?? a.measured.station} · <NaqiChip naqi={a.measured.naqi} category={a.measured.category} />
+              {typeof a.measured.distance_km === "number" && <> · <span className="mono">{t("common.km", { n: a.measured.distance_km.toFixed(1) })}</span></>}</p>
+              : <p className="small muted">{t("here.noStation")}</p>}
+            {(a.notes ?? []).map((n, i) => <p key={i} className="small muted">{n}</p>)}
+            {a.attribution && <p className="small muted">{t("here.attribution")}: {a.attribution}</p>}
+          </>;
+        })()}
+    </section>
+  );
+}
+
+function NoiseSection({ noise, report, cityName, lat, lon }: { noise: Optional<PlaceAt> | null; report: Optional<CityReport> | null; cityName: string | null; lat: number; lon: number }) {
+  const { t } = useTranslation();
+  const fmtDist = (m?: number) => (m === undefined ? "" : m >= 1000 ? t("common.km", { n: (m / 1000).toFixed(1) }) : t("common.m", { n: Math.round(m) }));
+  const fmt = (v: number | null) => (v === null || v === undefined ? "—" : v.toFixed(0));
+  return (
+    <section className="rule-top" aria-labelledby="noise-h">
+      <h2 id="noise-h">{t("here.noiseHeading")}</h2>
+      {cityName && report?.kind === "ok" && report.data.night?.level_db !== null && report.data.night?.level_db !== undefined && <p>
+        {t("here.cityNight", { level: report.data.night.level_db.toFixed(0), zone: t(`zone.${report.data.zone.class}`).toLowerCase(), limit: report.data.night.limit_db })}{" "}
+        <Link to={`/report?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`}>{t("here.cityReport")} →</Link></p>}
+      {cityName && report?.kind !== "ok" && <p><Link to={`/report?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`}>{t("here.cityReport")} →</Link></p>}
+      {!noise ? <Skeleton lines={2} />
+        : noise.kind !== "ok" ? <p className="small notice" role="status">{t("here.noiseUnavailable")}</p>
+        : <>
+          {noise.data.place && <p className="small"><strong>{noise.data.place.name}</strong>, {noise.data.place.state} · {t(`place.tier_${noise.data.place.tier}`)}</p>}
+          {noise.data.nearest_cells?.length ? <ul className="list" aria-label={t("here.noiseHeading")}>
+            {noise.data.nearest_cells.slice(0, 5).map((c, i) => <li key={i}><span className="small">
+              {t("here.cellLine", { d: fmtDist(c.distance_m), day: fmt(c.laeq_day), night: fmt(c.laeq_night), n: (c.n_tracks_day ?? 0) + (c.n_tracks_night ?? 0) })}</span>
+              <span><Db value={c.laeq_night} /></span></li>)}
+          </ul> : <p className="small muted">{t("here.noiseNone")}</p>}
+          {noise.data.note && <p className="small muted">{noise.data.note}</p>}
+        </>}
+      {!cityName && <p className="small muted">{t("place.noLimit")}</p>}
+    </section>
+  );
+}
+
+function Honest({ air, noise }: { air: Optional<AirAt> | null; noise: Optional<PlaceAt> | null }) {
+  const { t } = useTranslation();
+  const place = noise?.kind === "ok" ? noise.data.place : null;
+  return (
+    <section className="rule-top" aria-labelledby="honest-h">
+      <h2 id="honest-h">{t("here.honest")}</h2>
+      <ul className="small honest">
+        <li>{t("here.honestAir", { km: 45 })}</li>
+        {air?.kind === "ok" && air.data.measured && <li>{t("here.honestStation")}</li>}
+        <li>{t("here.honestNoise")}</li>
+        {place && <li>{t("here.honestTier", { place: place.name, tier: t(`place.tier_${place.tier}`) })} {t("place.stats", { tracks: place.stats?.tracks ?? 0, cells: place.stats?.cells ?? 0 })}</li>}
+      </ul>
+    </section>
+  );
+}

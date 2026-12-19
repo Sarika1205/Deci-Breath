@@ -1,3 +1,4 @@
+import { NAME } from "../brand";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate } from "react-router-dom";
@@ -38,9 +39,10 @@ export default function AccountPage() {
         <button className="btn ghost" onClick={() => run(() => post("/auth/verify/resend"), t("auth.sent"))}>{t("auth.resend")}</button></p>}
 
       {/* The phone bottom bar only fits the five core tools; the rest of the app is reached from here. */}
-      <nav className="card mobile-only" aria-label={t("nav.more")}>
-        <h2>{t("nav.more")}</h2>
+      <nav className="card mobile-only" aria-label={t("nav.more", { name: NAME })}>
+        <h2>{t("nav.more", { name: NAME })}</h2>
         <ul className="list">
+          <li><Link to="/routes"><Icon name="route" /> {t("nav.routes")}</Link></li>
           {atLeast(user, "official") && <li><Link to="/dashboard"><Icon name="ledger" /> {t("nav.dashboard")}</Link></li>}
           {atLeast(user, "admin") && <li><Link to="/admin"><Icon name="shield" /> {t("nav.admin")}</Link></li>}
           <li><Link to="/sources"><Icon name="source" /> {t("nav.sources")}</Link></li>

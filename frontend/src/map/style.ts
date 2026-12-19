@@ -3,8 +3,8 @@ import type { StyleSpecification } from "maplibre-gl";
 /** Basemap: OpenFreeMap vector tiles (OpenMapTiles schema), restyled as a printed paper map. */
 export function paperStyle(dark: boolean): StyleSpecification {
   const c = dark
-    ? { paper: "#17150f", land: "#1d1a14", water: "#22303a", park: "#1f251c", road: "#3a3428", major: "#544a38", building: "#241f18", label: "#cfc6b2", halo: "#17150f", rail: "#4a4336" }
-    : { paper: "#f4efe4", land: "#efe9dc", water: "#c9d6d8", park: "#e3e4d0", road: "#fbf8f1", major: "#e6dcc6", building: "#e5ddcc", label: "#4a453b", halo: "#f4efe4", rail: "#b3a991" };
+    ? { paper: "#14172E", land: "#181B36", water: "#1F2C4A", park: "#1B2338", road: "#2D3258", major: "#434A7A", building: "#1E2240", label: "#D3D6EA", halo: "#14172E", rail: "#3E4470" }
+    : { paper: "#F4EFE6", land: "#EFE9DE", water: "#CBD5E6", park: "#E2E5D6", road: "#FBF8F2", major: "#E3DCD0", building: "#E6DFD3", label: "#3A3F5C", halo: "#F4EFE6", rail: "#B1ACBB" };
   return {
     version: 8,
     glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
