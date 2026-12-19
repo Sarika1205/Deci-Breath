@@ -2,7 +2,7 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 
 const en = {
-  nav: { map: "Map", report: "Address report", record: "Record", routes: "Quiet routes", complain: "Complain", dashboard: "Dashboard", admin: "Admin", sources: "Data", account: "Account", signin: "Sign in" },
+  nav: { map: "Map", report: "Address report", record: "Record", routes: "Quiet routes", complain: "Complain", dashboard: "Dashboard", admin: "Admin", sources: "Data", account: "Account", signin: "Sign in", more: "More in Maunam" },
   common: {
     day: "Day", night: "Night", byHour: "By hour", limit: "Limit", over: "over", under: "under the limit",
     loading: "Loading…", retry: "Try again", close: "Close", undo: "Undo", save: "Save", cancel: "Cancel",

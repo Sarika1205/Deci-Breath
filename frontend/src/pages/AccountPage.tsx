@@ -32,15 +32,25 @@ export default function AccountPage() {
   return (
     <div className="page" style={{ maxWidth: 760 }}>
       <span className="eyebrow">{user.role}</span>
-      <h1>{user.display_name}</h1>
+      <h1 className="wrap-any">{user.display_name}</h1>
       {err && <ErrorState message={err} />}
       {!user.email_verified && <p role="note"><Icon name="warn" /> {t("auth.unverified")}{" "}
         <button className="btn ghost" onClick={() => run(() => post("/auth/verify/resend"), t("auth.sent"))}>{t("auth.resend")}</button></p>}
 
+      {/* The phone bottom bar only fits the five core tools; the rest of the app is reached from here. */}
+      <nav className="card mobile-only" aria-label={t("nav.more")}>
+        <h2>{t("nav.more")}</h2>
+        <ul className="list">
+          {atLeast(user, "official") && <li><Link to="/dashboard"><Icon name="ledger" /> {t("nav.dashboard")}</Link></li>}
+          {atLeast(user, "admin") && <li><Link to="/admin"><Icon name="shield" /> {t("nav.admin")}</Link></li>}
+          <li><Link to="/sources"><Icon name="source" /> {t("nav.sources")}</Link></li>
+        </ul>
+      </nav>
+
       <section className="card">
         <h2>Profile</h2>
         <Field id="dn" label={t("auth.name")}><input id="dn" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <p className="small muted">{user.email}</p>
+        <p className="small muted wrap-any">{user.email}</p>
         <button className="btn" onClick={() => run(async () => setUser(await patch<User>("/me", { display_name: name })), "Saved.")}>Save</button>
       </section>
 
@@ -66,11 +76,11 @@ export default function AccountPage() {
         <h2><Icon name="key" /> API keys</h2>
         {keys.loading ? <Skeleton /> : keys.data?.length ? (
           <ul className="list">{keys.data.map((k) => <li key={k.id}><span><strong>{k.name}</strong> <span className="mono">{k.prefix}…</span></span>
-            <button className="btn ghost" aria-label={`Revoke ${k.name}`} onClick={() => run(async () => { await del(`/me/api-keys/${k.id}`); keys.reload(); }, "Key revoked.")}><Icon name="trash" /></button></li>)}</ul>
+            <button className="btn ghost" style={{ flexShrink: 0 }} aria-label={`Revoke ${k.name}`} onClick={() => run(async () => { await del(`/me/api-keys/${k.id}`); keys.reload(); }, "Key revoked.")}><Icon name="trash" /></button></li>)}</ul>
         ) : <p className="small muted">No keys yet. Keys give read access to the open data API.</p>}
-        {newKey && <p role="status">Copy this key now; it won't be shown again: <code className="mono">{newKey}</code></p>}
+        {newKey && <p role="status">Copy this key now; it won't be shown again: <code className="mono secret">{newKey}</code></p>}
         <div style={{ display: "flex", gap: 8 }}>
-          <input aria-label="Key name" value={keyName} onChange={(e) => setKeyName(e.target.value)} placeholder="Research notebook" />
+          <input aria-label="Key name" style={{ minWidth: 0 }} value={keyName} onChange={(e) => setKeyName(e.target.value)} placeholder="Research notebook" />
           <button className="btn secondary" disabled={!keyName} onClick={() => run(async () => { const r = await post<{ key: string }>("/me/api-keys", { name: keyName }); setNewKey(r.key); setKeyName(""); keys.reload(); }, "Key created.")}>Create</button>
         </div>
       </section>

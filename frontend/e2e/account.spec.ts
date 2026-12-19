@@ -12,6 +12,8 @@ test.describe("account", () => {
     await expect(shown).toBeVisible();
     const key = (await shown.locator("code").innerText()).trim();
     expect(key.length).toBeGreaterThan(16);
+    // The long key wraps: nothing pushes the page wider than the viewport (phones included).
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBeTruthy();
     await expect(keys.getByRole("listitem").filter({ hasText: name })).toBeVisible();
 
     const res = await page.request.get("/api/public/v1/cities", { headers: { "x-api-key": key } });

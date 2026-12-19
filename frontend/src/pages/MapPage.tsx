@@ -81,8 +81,10 @@ export default function MapPage() {
         <span className="eyebrow">{t("map.legend")}</span>
         <div className="ramp">{ramp.map((c) => <span key={c} style={{ background: c }} />)}</div>
         <div className="ticks">{ISOPHONES.map((v) => <span key={v}>{v}</span>)}</div>
-        <p className="small muted" style={{ margin: "6px 0 0", maxWidth: 220 }}>{t("map.uncertainFade")}</p>
-        <p className="small" style={{ margin: "4px 0 0" }}><span className="over">- - -</span> {t("map.hotspots")}</p>
+        <div className="legend-notes">
+          <p className="small muted" style={{ margin: "6px 0 0", maxWidth: 220 }}>{t("map.uncertainFade")}</p>
+          <p className="small" style={{ margin: "4px 0 0" }}><span className="over">- - -</span> {t("map.hotspots")}</p>
+        </div>
       </aside>
 
       {picked && <FeaturePanel f={picked} onClose={() => setPicked(null)} />}

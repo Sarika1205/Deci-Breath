@@ -1,4 +1,4 @@
-import { expect, loginAs, test } from "./fixtures";
+import { accountLink, expect, loginAs, test } from "./fixtures";
 
 test.describe("official dashboard", () => {
   test("citizen cannot open the dashboard", async ({ page }) => {
@@ -38,12 +38,29 @@ test.describe("official dashboard", () => {
     await expect(page.getByRole("status").getByText(new RegExp(`: ${target}$`))).toBeVisible();
   });
 
+  test("official reaches the dashboard from the navigation", async ({ page, isMobile }) => {
+    await loginAs(page, "official");
+    if (isMobile) {
+      await accountLink(page).click();
+      await expect(page.getByRole("navigation", { name: "More in Maunam" }).getByRole("link", { name: "Admin" })).toHaveCount(0);
+      await page.getByRole("navigation", { name: "More in Maunam" }).getByRole("link", { name: "Dashboard" }).click();
+    } else {
+      await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Dashboard" }).click();
+    }
+    await expect(page.getByRole("heading", { name: "Noise cell dashboard" })).toBeVisible();
+  });
+
   test("evidence pack downloads as PDF and CSV", async ({ page }) => {
     await loginAs(page, "official");
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { name: /Ranked hotspots/ })).toBeVisible();
     const pdf = page.getByRole("link", { name: "PDF", exact: true }).first();
     await expect(pdf).toBeVisible({ timeout: 20_000 });
+    await expect(pdf).toHaveAttribute("download", "");
+    // The hotspots table scrolls inside its own box; the page itself never scrolls sideways on a phone.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBeTruthy();
+    // Every row names a real zone class (or "—"), never a raw i18n key.
+    await expect(page.getByRole("cell", { name: /^zone\./ })).toHaveCount(0);
 
     const [pdfDownload] = await Promise.all([page.waitForEvent("download"), pdf.click()]);
     expect(pdfDownload.suggestedFilename()).toMatch(/^maunam-hotspot-\d+-run\d+\.pdf$/);

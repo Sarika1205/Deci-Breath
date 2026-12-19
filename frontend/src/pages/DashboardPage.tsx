@@ -10,7 +10,7 @@ import { useCity } from "../lib/city";
 import { useFetch } from "../lib/useFetch";
 
 interface Overview { [k: string]: number | string | null }
-interface Hot { id: number; rank: number; label: string; zone: string; laeq_night: number; exceed_night: number; open_cases: number; complaints: number; provenance: string }
+interface Hot { id: number; rank: number; label: string; zone_class: string | null; laeq_night: number; exceed_night: number; open_cases: number; complaints: number; provenance: string }
 interface Case { id: string; ref: string; category: string; status: string; priority: number; complaint_count: number; last_at: string; zone?: string }
 interface CaseDetail extends Case { allowed_next: string[]; complaints: { id: string; description: string; occurred_at: string }[]; events: { at: string; from: string | null; to: string; note: string | null; by: string }[] }
 interface Trends { official_stations: { name: string; zone_class: string; year: number; period: string; leq_db: number }[]; crowd_monthly: { month: string; period: string; leq_db: number }[] }
@@ -62,11 +62,11 @@ export default function DashboardPage() {
       <section>
         <h2>Ranked hotspots <Badge kind="crowd" /></h2>
         {hot.loading ? <Skeleton lines={5} /> : hot.error ? <ErrorState message={hot.error} onRetry={hot.reload} /> : !hot.data?.length ? <Empty title="No hotspots computed for this city yet" /> : (
-          <div style={{ overflowX: "auto" }}><table className="data">
+          <div className="table-wrap"><table className="data">
             <thead><tr><th>#</th><th>Area</th><th>Zone</th><th>Night LAeq</th><th>Over limit</th><th>Open cases</th><th>Evidence</th></tr></thead>
-            <tbody>{hot.data.map((h) => <tr key={h.id}><td className="mono">{h.rank}</td><td>{h.label}</td><td>{t(`zone.${h.zone}`)}</td><td><Db value={h.laeq_night} /></td>
+            <tbody>{hot.data.map((h) => <tr key={h.id}><td className="mono">{h.rank}</td><td>{h.label}</td><td>{h.zone_class ? t(`zone.${h.zone_class}`, { defaultValue: h.zone_class }) : "—"}</td><td><Db value={h.laeq_night} /></td>
               <td className="db over">+{h.exceed_night.toFixed(1)}</td><td className="mono">{h.open_cases} / {h.complaints}</td>
-              <td><a href={`/api/v1/dashboard/hotspots/${h.id}/evidence.pdf`}>PDF</a> · <a href={`/api/v1/dashboard/hotspots/${h.id}/evidence.csv`}>CSV</a></td></tr>)}</tbody>
+              <td className="nowrap"><a href={`/api/v1/dashboard/hotspots/${h.id}/evidence.pdf`} download>PDF</a> · <a href={`/api/v1/dashboard/hotspots/${h.id}/evidence.csv`} download>CSV</a></td></tr>)}</tbody>
           </table></div>)}
       </section>
 

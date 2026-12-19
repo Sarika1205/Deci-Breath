@@ -60,6 +60,7 @@ body {
   font: 400 16px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "ss01", "tnum";
+  overflow-wrap: break-word;
 }
 h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.01em; line-height: 1.12; margin: 0 0 var(--s3); font-variation-settings: "opsz" 72, "SOFT" 50; }
 h1 { font-size: clamp(1.9rem, 4.6vw, 3rem); }
@@ -74,6 +75,8 @@ a:hover { text-decoration-thickness: 2px; }
 .small { font-size: 0.85rem; }
 .eyebrow { font: 500 0.72rem/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); margin-bottom: var(--s2); display: block; }
 .over { color: var(--signal); }
+.wrap-any { overflow-wrap: anywhere; }
+.nowrap { white-space: nowrap; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
@@ -97,11 +100,13 @@ a:hover { text-decoration-thickness: 2px; }
   .nav .nav-extra { display: none; }
   main { padding-bottom: 72px; }
 }
+@media (min-width: 761px) { .mobile-only { display: none !important; } }
 
 .page { max-width: 1120px; margin: 0 auto; padding: var(--s6) var(--s4) var(--s8); width: 100%; }
 .page.narrow { max-width: 560px; }
 .split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: var(--s6); align-items: start; }
-@media (max-width: 860px) { .split { grid-template-columns: 1fr; } }
+/* minmax(0, …): a plain 1fr track grows to its widest child and pushes the page sideways on phones. */
+@media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------------------------------------------------------------- controls */
 .btn { font: 500 0.95rem/1 var(--sans); display: inline-flex; align-items: center; gap: var(--s2); padding: 11px 16px; border-radius: var(--r); border: 1px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; text-decoration: none; transition: transform var(--t-fast), background var(--t-fast); min-height: 44px; }
@@ -150,7 +155,7 @@ table.data th { text-align: left; font: 500 0.72rem/1.2 var(--mono); text-transf
 table.data td { border-bottom: 1px solid var(--rule); padding: 10px 8px; vertical-align: top; }
 table.data td.num { font-family: var(--mono); text-align: right; white-space: nowrap; }
 table.data tbody tr:hover { background: var(--paper-2); }
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
 
 .skeleton { background: linear-gradient(90deg, var(--paper-2) 0 40%, var(--paper-3) 50%, var(--paper-2) 60% 100%); background-size: 300% 100%; animation: shimmer 1.4s linear infinite; border-radius: 2px; min-height: 1em; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
@@ -174,7 +179,11 @@ table.data tbody tr:hover { background: var(--paper-2); }
 .panel.detail { right: var(--s3); top: var(--s3); width: min(340px, calc(100% - 24px)); padding: var(--s4); max-height: calc(100% - 120px); overflow: auto; }
 @media (max-width: 760px) {
   .panel.detail { top: auto; bottom: var(--s3); left: var(--s3); right: var(--s3); width: auto; max-height: 55%; }
-  .panel.legend { display: none; }
+  /* Phones keep a compact colour key (title, ramp, ticks) bottom-left; the explanatory notes are desktop-only. */
+  .panel.legend { right: auto; left: var(--s3); bottom: var(--s3); padding: var(--s2); }
+  .panel.legend .eyebrow { margin-bottom: 4px; font-size: 0.65rem; }
+  .panel.legend .ramp span, .panel.legend .ticks span { width: 22px; }
+  .panel.legend .legend-notes { display: none; }
 }
 .legend .ramp { display: flex; }
 .legend .ramp span { width: 26px; height: 10px; }
@@ -195,7 +204,13 @@ table.data tbody tr:hover { background: var(--paper-2); }
 .meter .fill.over { background: var(--signal); }
 .meter .limit { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--ink); }
 .list { list-style: none; padding: 0; margin: 0; }
-.list li { display: flex; justify-content: space-between; gap: var(--s3); padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.list li { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: 8px 0; border-bottom: 1px solid var(--rule); }
+/* Long names, prefixes and refs wrap inside the row instead of widening it; row actions keep their size. */
+.list li > * { min-width: 0; overflow-wrap: anywhere; }
+.list li > a { display: inline-flex; gap: var(--s2); align-items: center; min-height: 44px; flex: 1; }
+.list li > a svg { width: 18px; height: 18px; }
+/* One-time secrets (API keys): break anywhere, and select the whole value on tap. */
+code.secret { display: block; margin-top: var(--s2); padding: var(--s2); background: var(--paper-2); border-radius: var(--r); word-break: break-all; overflow-wrap: anywhere; user-select: all; }
 
 /* ---------------------------------------------------------------- recorder */
 .needle-wrap { display: grid; justify-items: center; gap: var(--s2); }
