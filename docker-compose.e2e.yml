@@ -21,6 +21,8 @@ services:
       RATE_AUTH: "[1000, 60]"
       RATE_WRITE: "[1000, 60]"
       RATE_ANON: "[5000, 60]"
+      # Air quality: no background calls to Open-Meteo from CI.
+      AIR_REFRESH: "0"
     depends_on:
       mail: { condition: service_started }
     # No --reload: a file watcher has nothing to do in CI and can restart mid-test.
