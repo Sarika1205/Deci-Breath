@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from maunam.api.routes import (
     admin,
+    air,
     auth,
     complaints,
     contributions,
@@ -75,6 +76,7 @@ async def validation_error(_: Request, exc: RequestValidationError) -> JSONRespo
 for module in (auth, me, world, reports, routing, contributions, complaints, dashboard, admin):
     app.include_router(module.router, prefix="/api/v1")
 app.include_router(public_api.router, prefix="/api/public/v1")
+app.include_router(air.router, prefix="/api/v1")  # also merges the air refresher lifespan
 
 
 @app.get("/api/health", include_in_schema=False)
