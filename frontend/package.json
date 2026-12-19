@@ -17,7 +17,7 @@
     "@fontsource/ibm-plex-mono": "^5.1.0",
     "@fontsource/schibsted-grotesk": "^5.1.0",
     "d3-contour": "^4.0.2",
-    "i18next": "^24.0.0",
+    "i18next": "^27.2.13",
     "maplibre-gl": "^5.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
