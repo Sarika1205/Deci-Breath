@@ -1,17 +1,62 @@
-# Maunam
+# Anila — air & noise for India
 
-[![Live demo](https://img.shields.io/badge/demo-maunam.vercel.app-0b7285)](https://maunam.vercel.app)
+[![Live demo](https://img.shields.io/badge/demo-maunam.vercel.app-3A3F8F)](https://maunam.vercel.app)
 [![API status](https://img.shields.io/website?url=https%3A%2F%2Fmaunam.onrender.com%2Fapi%2Fhealth&label=api&up_message=up&down_message=down)](https://maunam.onrender.com/api/health)
 
-**Open noise-pollution intelligence for Indian cities.** Maunam turns real, published noise
-measurements into plain answers for residents ("Night limit: 45 dB. This lane averages 61.")
-and ranked, evidence-backed hotspots for the officials who enforce the law.
+**Clean air. Quiet streets. Open data for every Indian city.**
+साफ़ हवा, शांत शहर — हर भारतीय के लिए खुला डेटा।
 
-**Live demo: <https://maunam.vercel.app>.** The web app is hosted on Vercel and `/api` is
-proxied to the API on Render's free tier (<https://maunam.onrender.com>), which sleeps when
-idle, so the first request can take a minute. Chennai is live. Bengaluru currently returns
-HTTP 503 on the demo because its model has not been built on that instance yet; the fix is
-scheduled for milestone M4. Deploy your own with the Render blueprint (`render.yaml`).
+**Anila** (अनिल, Sanskrit for air or wind) is an open, non-commercial platform for air-quality
+and noise-pollution data in India. **Maunam** (मौनम्, silence) is its noise layer and the name
+of this repository and Python package. Anila turns published measurements into plain answers
+("Night limit: 45 dB. This lane averages 61.") and keeps measured and modelled values apart,
+with the uncertainty shown next to every number.
+
+> **Independent open project — not a Government of India service.** Anila is not affiliated
+> with or endorsed by CPCB, any State Pollution Control Board or any government body. See the
+> [disclaimer](#disclaimer).
+
+**Status (December 2026).** The live demo at <https://maunam.vercel.app> serves the v1 noise
+layer for Chennai. Bengaluru returns HTTP 503 on the demo because its model has not been built
+on that instance yet. The API runs on Render's free tier (<https://maunam.onrender.com>) and
+sleeps when idle, so the first request can take a minute. Everything marked **v2 (in review)**
+below is being built on the `v2` branch and is not live yet.
+
+## Who it is for
+
+- **Residents** who want to know whether the air or the noise where they live is a problem,
+  in plain language and with the uncertainty stated.
+- **Researchers and journalists** who need open data with provenance, open methods and
+  reproducible numbers.
+- **Pollution control boards and city officials** who need ranked, evidence-backed hotspots
+  and exportable evidence packs. Anila is meant to point a calibrated survey or an inspection
+  at the right place, not to replace one.
+
+## Measured vs modelled
+
+Every value on screen carries a provenance badge, and the two kinds are never blended into one
+number without saying so.
+
+| Layer | Kind | Source | Status |
+|---|---|---|---|
+| Noise, official stations | **Measured** (annual Leq, 2011–2020) | CPCB NANMN tables on data.gov.in | Live (station markers, tables) |
+| Noise, crowd measurements | **Measured** by uncalibrated phones | NoiseCapture India export; in-app recorder | Live for Chennai and Bengaluru |
+| Noise surface (Chennai, Bengaluru) | **Modelled** (Gaussian-process kriging) from crowd data | Maunam pipeline | Live for Chennai |
+| Noise, India-wide places | Measured where dense, with **confidence tiers** (modelled / measured / sparse) | NoiseCapture India export | v2 (in review), see [docs/india-coverage.md](docs/india-coverage.md) |
+| Air quality, modelled | **Modelled** (atmospheric model, ~0.4° grid) | Open-Meteo air-quality API (CAMS) | v2 (in review), see [docs/air-quality.md](docs/air-quality.md) |
+| Air quality, measured | **Measured** (CPCB CAAQMS stations) | data.gov.in, needs a free API key | v2 (in review), optional |
+| Indian National AQI | **Computed by Anila** from the values above | CPCB NAQI breakpoints | v2 (in review); not the official CPCB bulletin |
+
+## Coverage
+
+- **Noise, modelled surface:** Chennai and Bengaluru (two cities). Other CPCB cities appear as
+  stations only.
+- **Noise, India-wide:** v2 (in review) extends the NoiseCapture layer to every district that
+  has data, with a confidence tier per place instead of hiding thin data. Counts and caveats:
+  see [docs/india-coverage.md](docs/india-coverage.md).
+- **Air quality:** v2 (in review) adds a modelled layer for all of India and, where a key is
+  configured, measured CPCB station readings. Resolution, update frequency and caveats: see
+  [docs/air-quality.md](docs/air-quality.md).
 
 ## The problem
 
@@ -30,7 +75,14 @@ Rajya Sabha answers, a volunteer smartphone project and OpenStreetMap. Residents
 it; officials cannot rank it. In the CPCB's own 2020 figures, <!-- BEGIN:results:cpcb-chennai-night-2020 -->10 of Chennai's 10<!-- END:results:cpcb-chennai-night-2020 -->
 monitoring stations were above their night limit.
 
+Air-quality data has the opposite problem: CPCB's real-time stations are published, but as a
+rolling snapshot without history, concentrated in large cities, and most of India has no
+station nearby. v2 adds a clearly labelled modelled layer to fill that gap and keeps station
+readings separate.
+
 ## What it does
+
+Live (v1, noise):
 
 - **Live map** — a Gaussian-process (kriging) noise surface for day, night and eight 3-hour
   bands, drawn as isophone contours that move with the time slider. Unknown areas are left
@@ -46,74 +98,25 @@ monitoring stations were above their night limit.
 - **Public API** — read-only, API keys, 60 requests/min ([docs/api.md](docs/api.md)).
 - **Record** — contributors measure with their phone (Web Audio, A-weighted, calibration
   offset). Phone microphones are **uncalibrated**; readings are labelled as such and capped
-  in confidence.
+  in confidence. Only levels are sent, never audio.
 
-Every number on screen carries a provenance badge: **Official**, **Crowd-sourced** or
-**Simulated**. Nothing simulated is shown in the product; synthetic data exists only in tests.
+v2 (in review):
 
-## Architecture
+- India-wide noise places with confidence tiers (`/api/v1/places`).
+- Air-quality layer: modelled everywhere, measured where CPCB stations exist (`/api/v1/air/*`),
+  with the Indian National AQI computed by Anila and labelled as such.
+- Search for any Indian place and a plain "Is the air healthy / is it too loud here?" report.
+- Low-bandwidth mode, and Hindi, Tamil and Kannada interfaces (machine-assisted translations,
+  under review by native speakers).
 
-```mermaid
-flowchart LR
-  subgraph Sources
-    CPCB[data.gov.in CPCB tables]
-    NC[NoiseCapture India export]
-    OSM[OpenStreetMap / Overpass]
-    NYC[NYC 311 — validation only]
-  end
-  Sources -->|maunam fetch| SNAP[(data/snapshots\nversioned, committed)]
-  SNAP -->|maunam load| PG[(PostgreSQL + PostGIS)]
-  PG -->|maunam pipeline| ML[Cells → GP surfaces → HDBSCAN hotspots]
-  ML --> PG
-  PG --> API[FastAPI\nauth · RBAC · rate limits]
-  REDIS[(Redis\ncache + limits)] --- API
-  API --> WEB[React PWA\nMapLibre · English UI]
-  API --> PUB[Public API\nX-API-Key]
-  OSRM[OSRM foot router] --> API
-  NOM[Nominatim] --> API
-```
-
-More in [docs/architecture.md](docs/architecture.md).
-
-## Data sources
-
-Each source was checked for reachability and licence on 19 Dec 2026. Full log:
-[docs/data-sources.md](docs/data-sources.md).
-
-| Source | Use | Licence | Status |
-|---|---|---|---|
-| CPCB NANMN zone-wise noise, 7 cities, 2019–20 (data.gov.in) | Official station levels, 70 stations | GODL-India | Verified |
-| CPCB NANMN 2015 and 2011–14 tables | Trend | GODL-India | Verified |
-| KSPCB Bengaluru monthly station series | — | GODL-India | **Unavailable** (HTTP 403, not API-enabled) |
-| NoiseCapture India export (Univ. Gustave Eiffel / CNRS) | Crowd measurements, Chennai + Bengaluru | ODbL 1.0 | Verified |
-| OpenStreetMap via Overpass | Schools, hospitals, courts, markets, roads, land use | ODbL 1.0 | Verified |
-| NYC 311 noise complaints | Validates complaint de-duplication only | NYC Open Data ToU | Verified (validation only) |
-| Barcelona noise monitoring network | — | CC BY 4.0 | **Unavailable** (readings HTTP 403) |
-| SONYC-UST (Zenodo) | — | CC BY 4.0 | **Not usable** (audio + labels, no SPL series) |
-
-CPCB does not publish station coordinates; stations are placed by geocoding their published
-names and are marked approximate. One (Lucknow P.G.I.) could not be placed and is shown in
-tables only.
-
-## Methodology (short)
-
-1. **Clean** NoiseCapture samples: drop duplicates, GPS accuracy > 25 m, speed > 7 m/s
-   (in-vehicle), implausible levels, tracks under 10 s.
-2. **Aggregate** to 150 m UTM cells. Leq is energy-averaged, and each phone track counts once.
-3. **Zone** each cell: 100 m silence buffer around sensitive sites, else OSM land use, else
-   residential (labelled *assumed*).
-4. **Interpolate** with Gaussian-process regression (Matérn ν=1.5 + white noise), per-cell
-   noise variance shrinking with the number of independent tracks. Mask where σ > 4.5 dB.
-5. **Cluster** cells on location + day Leq + night Leq + variability with HDBSCAN. A cluster is
-   a hotspot when its energetic mean exceeds its limit by ≥ 3 dB.
-6. **Rank** by worst exceedance × evidence (tracks, persistence) × sensitive sites.
-
-Details and equations: [docs/methodology.md](docs/methodology.md).
+Nothing simulated is shown in the product; synthetic data exists only in tests.
 
 ## Validation
 
 Real data, from `data/validation/results.json`; the tables below are generated from it by
-`scripts/render_tables.py` (full write-up: [docs/case-study.md](docs/case-study.md)).
+`scripts/render_tables.py` (full write-up: [docs/case-study.md](docs/case-study.md)). They cover
+the v1 noise model for Chennai and Bengaluru only. Nothing in this section validates the
+air-quality layer or the India-wide noise places.
 
 <!-- BEGIN:results:readme-headline -->
 | Along measured routes | Chennai | Bengaluru |
@@ -208,17 +211,32 @@ contributions); raw output in `data/validation/results.json`.
 Provenance: code `d1e99e80c087`, Python 3.12.16, maunam 0.1.0, numpy 2.5.5, pandas 3.1.2, pyproj 3.8.0, scikit-learn 1.10.0, scipy 1.18.1, shapely 2.2.0. Seeds: bootstrap_track_resample=42, gp_fit=0. 9 snapshot files, sha256-verified against `data/snapshots/manifest.json`; crowd data restricted to `noisecapture-india`.
 <!-- END:results:provenance -->
 
+The phone-calibration study and ground-truth field campaign (milestone M5) have protocols and
+analysis code ([docs/field/README.md](docs/field/README.md)) but no field data yet. Until they
+are done, the noise levels above rest on uncalibrated phones.
+
 ## Limitations
 
 - Phone microphones are uncalibrated (±5 dB or worse). Levels are indicative and are meant to
   direct a calibrated survey, not replace one.
 - Crowd coverage is uneven: dense along a few walked routes, absent elsewhere. The map shows
-  blanks rather than inventing values.
+  blanks rather than inventing values. In v2's India-wide layer, thin places are shown with a
+  *sparse* tier rather than hidden.
 - CPCB station figures are annual Leq for 2019–20; <!-- BEGIN:results:crowd-years -->crowd data spans 2017–2025 (Chennai 94.7% from 2021–23; Bengaluru 28.2% from 2021–23 but 50.2% from 2019 alone, by sample count)<!-- END:results:crowd-years -->.
   Comparisons across them are indicative.
 - Zone class comes from OSM land use and the silence-zone rule, not from notified zoning maps.
   Religious places are not treated as silence zones by default (the Rules' wording is ambiguous).
-- Two cities are modelled (Chennai, Bengaluru). Other CPCB cities appear as stations only.
+- Two cities have a modelled noise surface (Chennai, Bengaluru). Other CPCB cities appear as
+  stations only.
+- The hotspot model does not beat the trivial "flag every cell" predictor at current base
+  rates (see the model comparison above).
+- **Air quality (v2, in review):** the modelled layer is a coarse (~0.4°) atmospheric-model
+  estimate. It cannot resolve a single street, a construction site or a local fire, and it is
+  not a measurement. The AQI Anila computes uses CPCB's published breakpoints but is **not the
+  official CPCB bulletin**. CPCB station data is a rolling snapshot; history exists only from
+  the time Anila started archiving it.
+- Nothing here has been independently audited or validated against a calibrated field
+  campaign.
 
 ## Run it
 
@@ -233,18 +251,128 @@ Web app <http://localhost:5173>, API docs <http://localhost:8000/api/docs>, capt
 (a few minutes). Copy `.env.example` to `.env` to set an admin account or Google sign-in.
 
 Other tasks: `make test`, `make lint`, `make fetch` (re-pull sources), `make validate`.
+Contributor guide, including the rule that README numbers come only from
+`scripts/render_tables.py`: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Deploy: `render.yaml` is a free-tier Render blueprint (web + Postgres + Redis). See
 [docs/architecture.md](docs/architecture.md#deployment).
+
+## API overview
+
+Interactive reference on any instance at `/api/docs`.
+
+| Prefix | Use | Auth |
+|---|---|---|
+| `/api/v1/cities`, `/stations`, `/report`, `/routes/quiet`, `/sources`, `/legal` | Map, address report, quiet routes, provenance (used by the web app) | none; 120 requests/min per IP or account |
+| `/api/public/v1/*` | Read-only public API: cities, hotspots, levels, stations, sources ([docs/api.md](docs/api.md)) | `X-API-Key`; 60 requests/min per key |
+| `/api/v1/places` | India-wide noise places with confidence tiers | v2 (in review) |
+| `/api/v1/air/*` | Modelled and measured air quality, computed NAQI | v2 (in review) |
+
+Every level carries a `provenance` field. Crowd-derived responses are ODbL 1.0; attribute
+"Maunam, NoiseCapture contributors, OpenStreetMap contributors, CPCB".
+
+## Data sources and licences
+
+Each v1 source was checked for reachability and licence on 19 Dec 2026. Full log:
+[docs/data-sources.md](docs/data-sources.md). What we could add next, and what is not legally
+possible (traffic feeds, mobile-network data): [docs/data-collection-strategy.md](docs/data-collection-strategy.md).
+
+| Source | Use | Licence | Status |
+|---|---|---|---|
+| CPCB NANMN zone-wise noise, 7 cities, 2019–20 (data.gov.in) | Official station levels, 70 stations | GODL-India | Verified |
+| CPCB NANMN 2015 and 2011–14 tables | Trend | GODL-India | Verified |
+| KSPCB Bengaluru monthly station series | — | GODL-India | **Unavailable** (HTTP 403, not API-enabled) |
+| NoiseCapture India export (Univ. Gustave Eiffel / CNRS) | Crowd measurements | ODbL 1.0 | Verified |
+| OpenStreetMap via Overpass | Schools, hospitals, courts, markets, roads, land use | ODbL 1.0 | Verified |
+| NYC 311 noise complaints | Validates complaint de-duplication only | NYC Open Data ToU | Verified (validation only) |
+| Barcelona noise monitoring network | — | CC BY 4.0 | **Unavailable** (readings HTTP 403) |
+| SONYC-UST (Zenodo) | — | CC BY 4.0 | **Not usable** (audio + labels, no SPL series) |
+| Open-Meteo air-quality API (CAMS) | Modelled air quality | CC BY 4.0; free tier is non-commercial | v2 (in review) |
+| CPCB CAAQMS real-time stations (data.gov.in) | Measured air quality | GODL-India | v2 (in review), needs a free key |
+
+CPCB does not publish noise-station coordinates; stations are placed by geocoding their
+published names and are marked approximate. One (Lucknow P.G.I.) could not be placed and is
+shown in tables only.
+
+## Methodology (short, noise)
+
+1. **Clean** NoiseCapture samples: drop duplicates, GPS accuracy > 25 m, speed > 7 m/s
+   (in-vehicle), implausible levels, tracks under 10 s.
+2. **Aggregate** to 150 m UTM cells. Leq is energy-averaged, and each phone track counts once.
+3. **Zone** each cell: 100 m silence buffer around sensitive sites, else OSM land use, else
+   residential (labelled *assumed*).
+4. **Interpolate** with Gaussian-process regression (Matérn ν=1.5 + white noise), per-cell
+   noise variance shrinking with the number of independent tracks. Mask where σ > 4.5 dB.
+5. **Cluster** cells on location + day Leq + night Leq + variability with HDBSCAN. A cluster is
+   a hotspot when its energetic mean exceeds its limit by ≥ 3 dB.
+6. **Rank** by worst exceedance × evidence (tracks, persistence) × sensitive sites.
+
+Details and equations: [docs/methodology.md](docs/methodology.md). Air-quality method:
+see [docs/air-quality.md](docs/air-quality.md) (v2, in review). Design decisions:
+[docs/adr/](docs/adr/).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Sources
+    CPCB[data.gov.in CPCB tables]
+    NC[NoiseCapture India export]
+    OSM[OpenStreetMap / Overpass]
+    NYC[NYC 311 — validation only]
+  end
+  Sources -->|maunam fetch| SNAP[(data/snapshots\nversioned, committed)]
+  SNAP -->|maunam load| PG[(PostgreSQL + PostGIS)]
+  PG -->|maunam pipeline| ML[Cells → GP surfaces → HDBSCAN hotspots]
+  ML --> PG
+  PG --> API[FastAPI\nauth · RBAC · rate limits]
+  REDIS[(Redis\ncache + limits)] --- API
+  API --> WEB[React PWA\nMapLibre]
+  API --> PUB[Public API\nX-API-Key]
+  OSRM[OSRM foot router] --> API
+  NOM[Nominatim] --> API
+```
+
+This is the v1 data path. v2 adds committed India-wide noise artifacts and an air-quality
+fetcher (see [docs/adr/](docs/adr/)). More in [docs/architecture.md](docs/architecture.md).
+
+## How to help
+
+- **Record noise.** Sign in, become a contributor and use *Record* on your phone. Only the
+  level (dB) and a position snapped to a 100 m square are sent, never audio
+  ([docs/privacy.md](docs/privacy.md)). You can also record with
+  [NoiseCapture](https://noise-planet.org/noisecapture.html), whose open data Anila uses.
+- **Calibrate.** If you can borrow a Class 1 or 2 sound level meter, the phone-calibration
+  protocol is in [docs/field/](docs/field/README.md).
+- **Build an air sensor with a college, school or RWA.** Low-cost PM sensors need calibration
+  against a nearby CPCB station; see [docs/data-collection-strategy.md](docs/data-collection-strategy.md).
+- **Review a translation.** Hindi, Tamil and Kannada strings are machine-assisted and need
+  native-speaker review ([CONTRIBUTING.md](CONTRIBUTING.md)).
+- **Report a wrong number or place** by opening an issue; corrections follow
+  [docs/governance.md](docs/governance.md).
+
+## Disclaimer
+
+Anila is an independent open project. It is **not a Government of India service** and is not
+affiliated with, or endorsed by, CPCB, any State Pollution Control Board, or any government
+body. Station data is republished from public sources under their licences. Modelled values are
+estimates, not measurements. The AQI shown is computed by Anila and is not the official CPCB
+bulletin. Noise levels from phones are indicative. Nothing here is medical advice or, on its
+own, legal evidence. Map boundaries are indicative ([docs/adr/0006-map-boundary-policy.md](docs/adr/0006-map-boundary-policy.md)).
+Governance, corrections and independence: [docs/governance.md](docs/governance.md).
 
 ## History
 
 This repository began as a K-Means demo on randomly generated decibel values around
 Tiruchirappalli (commit `6ed7dc3`). That prototype and its simulated data were removed; the
-Tamil Nadu focus was kept.
+Tamil Nadu focus was kept. v1 (Maunam) covered noise in Chennai and Bengaluru. v2 adds air
+quality and India-wide coverage under the umbrella name Anila
+([ADR 0001](docs/adr/0001-umbrella-brand-anila.md), [CHANGELOG.md](CHANGELOG.md)).
 
 ## Licence
 
 Code: MIT ([LICENSE](LICENSE)). Data keeps its own licence — see
 [data/snapshots/LICENSES.md](data/snapshots/LICENSES.md). NoiseCapture-derived data is ODbL;
-please cite Bocher et al. 2017, *Data in Brief* 14, 498–503.
+please cite Bocher et al. 2017, *Data in Brief* 14, 498–503. Open-Meteo air-quality data is
+CC BY 4.0 (attribute Open-Meteo and the Copernicus Atmosphere Monitoring Service). CPCB data
+is GODL-India.
