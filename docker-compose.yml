@@ -1,0 +1,53 @@
+name: maunam
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    environment:
+      POSTGRES_USER: maunam
+      POSTGRES_PASSWORD: maunam
+      POSTGRES_DB: maunam
+    ports: ["5433:5432"]
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U maunam"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6380:6379"]
+
+  mail:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025"]
+
+  api:
+    build: { context: ./backend, target: dev }
+    env_file: [.env.example]
+    environment:
+      DATABASE_URL: postgresql+psycopg://maunam:maunam@db:5432/maunam
+      REDIS_URL: redis://redis:6379/0
+      SMTP_HOST: mail
+      SMTP_PORT: "1025"
+    volumes:
+      - ./backend:/app
+      - ./data:/data
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    command: sh -c "alembic upgrade head && maunam bootstrap && uvicorn maunam.main:app --host 0.0.0.0 --port 8000 --reload"
+
+  web:
+    image: node:22-alpine
+    working_dir: /web
+    volumes: [./frontend:/web]
+    environment:
+      VITE_API_URL: http://localhost:8000
+    ports: ["5173:5173"]
+    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0"
+    depends_on: [api]
+
+volumes:
+  dbdata:

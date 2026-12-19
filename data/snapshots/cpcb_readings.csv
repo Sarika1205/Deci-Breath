@@ -1,0 +1,693 @@
+city,station,year,period,leq_db
+Bengaluru,ParisarBhawan,2011,day,66.0
+Bengaluru,ParisarBhawan,2011,night,58.0
+Bengaluru,ParisarBhawan,2012,day,65.0
+Bengaluru,ParisarBhawan,2012,night,57.0
+Bengaluru,ParisarBhawan,2013,day,65.0
+Bengaluru,ParisarBhawan,2013,night,57.0
+Bengaluru,ParisarBhawan,2014,day,65.0
+Bengaluru,ParisarBhawan,2014,night,57.0
+Bengaluru,ParisarBhawan,2015,day,67.0
+Bengaluru,ParisarBhawan,2015,night,59.0
+Bengaluru,ParisarBhawan,2019,day,67.2
+Bengaluru,ParisarBhawan,2019,night,62.1
+Bengaluru,ParisarBhawan,2020,day,64.3
+Bengaluru,ParisarBhawan,2020,night,58.7
+Bengaluru,Peeniya,2011,day,56.0
+Bengaluru,Peeniya,2011,night,53.0
+Bengaluru,Peeniya,2012,day,56.0
+Bengaluru,Peeniya,2012,night,49.0
+Bengaluru,Peeniya,2013,day,58.0
+Bengaluru,Peeniya,2013,night,53.0
+Bengaluru,Peeniya,2014,day,58.0
+Bengaluru,Peeniya,2014,night,55.0
+Bengaluru,Peeniya,2015,day,61.0
+Bengaluru,Peeniya,2015,night,59.0
+Bengaluru,Peeniya,2019,day,63.4
+Bengaluru,Peeniya,2019,night,58.4
+Bengaluru,Peeniya,2020,day,62.6
+Bengaluru,Peeniya,2020,night,60.9
+Bengaluru,NisargaBhawan,2011,day,56.0
+Bengaluru,NisargaBhawan,2011,night,47.0
+Bengaluru,NisargaBhawan,2012,day,56.0
+Bengaluru,NisargaBhawan,2012,night,47.0
+Bengaluru,NisargaBhawan,2013,day,56.0
+Bengaluru,NisargaBhawan,2013,night,48.0
+Bengaluru,NisargaBhawan,2014,day,56.0
+Bengaluru,NisargaBhawan,2014,night,49.0
+Bengaluru,NisargaBhawan,2015,day,58.0
+Bengaluru,NisargaBhawan,2015,night,53.0
+Bengaluru,NisargaBhawan,2019,day,76.4
+Bengaluru,NisargaBhawan,2019,night,79.1
+Bengaluru,NisargaBhawan,2020,day,80.2
+Bengaluru,NisargaBhawan,2020,night,77.4
+Bengaluru,Marathali,2011,day,56.0
+Bengaluru,Marathali,2011,night,53.0
+Bengaluru,Marathali,2012,day,54.0
+Bengaluru,Marathali,2012,night,52.0
+Bengaluru,Marathali,2013,day,57.0
+Bengaluru,Marathali,2013,night,54.0
+Bengaluru,Marathali,2014,day,59.0
+Bengaluru,Marathali,2014,night,56.0
+Bengaluru,Marathali,2015,day,59.0
+Bengaluru,Marathali,2015,night,57.0
+Bengaluru,Marathali,2019,day,73.1
+Bengaluru,Marathali,2019,night,72.7
+Bengaluru,Marathali,2020,day,71.8
+Bengaluru,Marathali,2020,night,71.4
+Bengaluru,BTM,2011,day,66.0
+Bengaluru,BTM,2011,night,56.0
+Bengaluru,BTM,2012,day,66.0
+Bengaluru,BTM,2012,night,56.0
+Bengaluru,BTM,2013,day,66.0
+Bengaluru,BTM,2013,night,56.0
+Bengaluru,BTM,2014,day,66.0
+Bengaluru,BTM,2014,night,57.0
+Bengaluru,BTM,2015,day,66.0
+Bengaluru,BTM,2015,night,58.0
+Bengaluru,BTM,2019,day,64.7
+Bengaluru,BTM,2019,night,64.7
+Bengaluru,BTM,2020,day,62.5
+Bengaluru,BTM,2020,night,62.5
+Bengaluru,Yeshwantpur,2015,day,72.0
+Bengaluru,Yeshwantpur,2015,night,63.0
+Bengaluru,Yeshwantpur,2019,day,72.1
+Bengaluru,Yeshwantpur,2019,night,64.0
+Bengaluru,Yeshwantpur,2020,day,70.2
+Bengaluru,Yeshwantpur,2020,night,64.0
+Bengaluru,R.V.C.E.,2015,day,60.0
+Bengaluru,R.V.C.E.,2015,night,54.0
+Bengaluru,R.V.C.E.,2019,day,67.4
+Bengaluru,R.V.C.E.,2019,night,65.9
+Bengaluru,R.V.C.E.,2020,day,80.9
+Bengaluru,R.V.C.E.,2020,night,80.9
+Bengaluru,Whitefield,2015,day,67.0
+Bengaluru,Whitefield,2015,night,61.0
+Bengaluru,Whitefield,2019,day,66.2
+Bengaluru,Whitefield,2019,night,61.1
+Bengaluru,Whitefield,2020,day,63.9
+Bengaluru,Whitefield,2020,night,58.6
+Bengaluru,Dolmur,2015,day,66.0
+Bengaluru,Dolmur,2015,night,61.0
+Bengaluru,Dolmur,2019,day,64.3
+Bengaluru,Dolmur,2019,night,59.3
+Bengaluru,Dolmur,2020,day,62.9
+Bengaluru,Dolmur,2020,night,58.1
+Bengaluru,Nihmans,2015,day,63.0
+Bengaluru,Nihmans,2015,night,60.0
+Bengaluru,Nihmans,2019,day,72.0
+Bengaluru,Nihmans,2019,night,74.1
+Bengaluru,Nihmans,2020,day,70.1
+Bengaluru,Nihmans,2020,night,74.9
+Chennai,Eye Hospital,2011,day,64.0
+Chennai,Eye Hospital,2011,night,51.0
+Chennai,Eye Hospital,2012,day,62.0
+Chennai,Eye Hospital,2012,night,52.0
+Chennai,Eye Hospital,2013,day,64.0
+Chennai,Eye Hospital,2013,night,53.0
+Chennai,Eye Hospital,2014,day,61.0
+Chennai,Eye Hospital,2014,night,53.0
+Chennai,Eye Hospital,2015,day,66.0
+Chennai,Eye Hospital,2015,night,60.0
+Chennai,Eye Hospital,2019,day,69.2
+Chennai,Eye Hospital,2019,night,61.0
+Chennai,Eye Hospital,2020,day,72.8
+Chennai,Eye Hospital,2020,night,69.7
+Chennai,T.Nagar,2011,day,73.0
+Chennai,T.Nagar,2011,night,62.0
+Chennai,T.Nagar,2012,day,73.0
+Chennai,T.Nagar,2012,night,62.0
+Chennai,T.Nagar,2013,day,74.0
+Chennai,T.Nagar,2013,night,64.0
+Chennai,T.Nagar,2014,day,75.0
+Chennai,T.Nagar,2014,night,67.0
+Chennai,T.Nagar,2015,day,77.0
+Chennai,T.Nagar,2015,night,69.0
+Chennai,T.Nagar,2019,day,77.3
+Chennai,T.Nagar,2019,night,73.0
+Chennai,T.Nagar,2020,day,80.3
+Chennai,T.Nagar,2020,night,75.9
+Chennai,Perambur,2011,day,68.0
+Chennai,Perambur,2011,night,58.0
+Chennai,Perambur,2012,day,69.0
+Chennai,Perambur,2012,night,58.0
+Chennai,Perambur,2013,day,68.0
+Chennai,Perambur,2013,night,57.0
+Chennai,Perambur,2014,day,69.0
+Chennai,Perambur,2014,night,58.0
+Chennai,Perambur,2015,day,72.0
+Chennai,Perambur,2015,night,64.0
+Chennai,Perambur,2019,day,74.4
+Chennai,Perambur,2019,night,71.6
+Chennai,Perambur,2020,day,63.1
+Chennai,Perambur,2020,night,59.4
+Chennai,Guindy,2011,day,76.0
+Chennai,Guindy,2011,night,71.0
+Chennai,Guindy,2012,day,75.0
+Chennai,Guindy,2012,night,71.0
+Chennai,Guindy,2013,day,75.0
+Chennai,Guindy,2013,night,71.0
+Chennai,Guindy,2014,day,76.0
+Chennai,Guindy,2014,night,72.0
+Chennai,Guindy,2015,day,80.0
+Chennai,Guindy,2015,night,76.0
+Chennai,Guindy,2019,day,80.1
+Chennai,Guindy,2019,night,78.2
+Chennai,Guindy,2020,day,82.8
+Chennai,Guindy,2020,night,83.6
+Chennai,Triplicane,2011,day,68.0
+Chennai,Triplicane,2011,night,55.0
+Chennai,Triplicane,2012,day,68.0
+Chennai,Triplicane,2012,night,56.0
+Chennai,Triplicane,2013,day,68.0
+Chennai,Triplicane,2013,night,56.0
+Chennai,Triplicane,2014,day,68.0
+Chennai,Triplicane,2014,night,57.0
+Chennai,Triplicane,2015,day,73.0
+Chennai,Triplicane,2015,night,68.0
+Chennai,Triplicane,2019,day,60.9
+Chennai,Triplicane,2019,night,59.0
+Chennai,Triplicane,2020,day,70.0
+Chennai,Triplicane,2020,night,68.9
+Chennai,Pallikarnai,2015,day,74.0
+Chennai,Pallikarnai,2015,night,67.0
+Chennai,Pallikarnai,2019,day,84.4
+Chennai,Pallikarnai,2019,night,78.6
+Chennai,Pallikarnai,2020,day,72.0
+Chennai,Pallikarnai,2020,night,72.6
+Chennai,Velachery,2015,day,67.0
+Chennai,Velachery,2015,night,63.0
+Chennai,Velachery,2019,day,65.5
+Chennai,Velachery,2019,night,59.7
+Chennai,Velachery,2020,day,64.4
+Chennai,Velachery,2020,night,67.6
+Chennai,Washermanpet,2015,day,70.0
+Chennai,Washermanpet,2015,night,67.0
+Chennai,Washermanpet,2019,day,75.6
+Chennai,Washermanpet,2019,night,71.5
+Chennai,Washermanpet,2020,day,74.0
+Chennai,Washermanpet,2020,night,74.1
+Chennai,Anna Nagar,2015,day,67.0
+Chennai,Anna Nagar,2015,night,63.0
+Chennai,Anna Nagar,2019,day,75.0
+Chennai,Anna Nagar,2019,night,77.8
+Chennai,Anna Nagar,2020,day,73.4
+Chennai,Anna Nagar,2020,night,72.8
+Chennai,Sowcarpet,2015,day,67.0
+Chennai,Sowcarpet,2015,night,61.0
+Chennai,Sowcarpet,2019,day,62.3
+Chennai,Sowcarpet,2019,night,60.2
+Chennai,Sowcarpet,2020,day,65.1
+Chennai,Sowcarpet,2020,night,60.7
+Delhi,Dilshad Garden,2011,day,52.0
+Delhi,Dilshad Garden,2011,night,50.0
+Delhi,Dilshad Garden,2012,day,52.0
+Delhi,Dilshad Garden,2012,night,49.0
+Delhi,Dilshad Garden,2013,day,51.0
+Delhi,Dilshad Garden,2013,night,49.0
+Delhi,Dilshad Garden,2014,day,52.0
+Delhi,Dilshad Garden,2014,night,48.0
+Delhi,Dilshad Garden,2015,day,57.0
+Delhi,Dilshad Garden,2015,night,55.0
+Delhi,Dilshad Garden,2019,day,68.7
+Delhi,Dilshad Garden,2019,night,68.4
+Delhi,Dilshad Garden,2020,day,70.4
+Delhi,Dilshad Garden,2020,night,70.6
+Delhi,CPCB HQ.,2011,day,64.0
+Delhi,CPCB HQ.,2011,night,53.0
+Delhi,CPCB HQ.,2012,day,62.0
+Delhi,CPCB HQ.,2012,night,53.0
+Delhi,CPCB HQ.,2013,day,63.0
+Delhi,CPCB HQ.,2013,night,53.0
+Delhi,CPCB HQ.,2014,day,65.0
+Delhi,CPCB HQ.,2014,night,54.0
+Delhi,CPCB HQ.,2015,day,69.0
+Delhi,CPCB HQ.,2015,night,59.0
+Delhi,CPCB HQ.,2019,day,66.5
+Delhi,CPCB HQ.,2019,night,56.7
+Delhi,CPCB HQ.,2020,day,64.5
+Delhi,CPCB HQ.,2020,night,67.4
+Delhi,DCE,2011,day,52.0
+Delhi,DCE,2011,night,48.0
+Delhi,DCE,2012,day,51.0
+Delhi,DCE,2012,night,49.0
+Delhi,DCE,2013,day,52.0
+Delhi,DCE,2013,night,49.0
+Delhi,DCE,2014,day,52.0
+Delhi,DCE,2014,night,48.0
+Delhi,DCE,2015,day,60.0
+Delhi,DCE,2015,night,56.0
+Delhi,DCE,2019,day,62.2
+Delhi,DCE,2019,night,57.9
+Delhi,DCE,2020,day,57.2
+Delhi,DCE,2020,night,54.8
+Delhi,ITO,2011,day,73.0
+Delhi,ITO,2011,night,71.0
+Delhi,ITO,2012,day,72.0
+Delhi,ITO,2012,night,69.0
+Delhi,ITO,2013,day,74.0
+Delhi,ITO,2013,night,73.0
+Delhi,ITO,2014,day,74.0
+Delhi,ITO,2014,night,73.0
+Delhi,ITO,2015,day,74.0
+Delhi,ITO,2015,night,70.0
+Delhi,ITO,2019,day,75.1
+Delhi,ITO,2019,night,73.5
+Delhi,ITO,2020,day,79.8
+Delhi,ITO,2020,night,75.6
+Delhi,NSIT,2011,day,56.0
+Delhi,NSIT,2011,night,54.0
+Delhi,NSIT,2012,day,56.0
+Delhi,NSIT,2012,night,54.0
+Delhi,NSIT,2013,day,56.0
+Delhi,NSIT,2013,night,53.0
+Delhi,NSIT,2014,day,56.0
+Delhi,NSIT,2014,night,53.0
+Delhi,NSIT,2015,day,60.0
+Delhi,NSIT,2015,night,56.0
+Delhi,NSIT,2019,day,57.9
+Delhi,NSIT,2019,night,54.2
+Delhi,NSIT,2020,day,57.4
+Delhi,NSIT,2020,night,54.3
+Delhi,Civil Lines,2015,day,72.0
+Delhi,Civil Lines,2015,night,73.0
+Delhi,Civil Lines,2019,day,61.7
+Delhi,Civil Lines,2019,night,58.3
+Delhi,Civil Lines,2020,day,60.6
+Delhi,Civil Lines,2020,night,57.3
+Delhi,RK Puram,2015,day,62.0
+Delhi,RK Puram,2015,night,57.0
+Delhi,RK Puram,2019,day,66.8
+Delhi,RK Puram,2019,night,61.6
+Delhi,RK Puram,2020,day,63.3
+Delhi,RK Puram,2020,night,59.2
+Delhi,AnandVihar,2015,day,70.0
+Delhi,AnandVihar,2015,night,66.0
+Delhi,AnandVihar,2019,day,65.6
+Delhi,AnandVihar,2019,night,61.9
+Delhi,AnandVihar,2020,day,65.5
+Delhi,AnandVihar,2020,night,60.6
+Delhi,MandirMarg,2015,day,76.0
+Delhi,MandirMarg,2015,night,74.0
+Delhi,MandirMarg,2019,day,65.4
+Delhi,MandirMarg,2019,night,54.8
+Delhi,MandirMarg,2020,day,58.3
+Delhi,MandirMarg,2020,night,56.6
+Delhi,Punjabi Bagh,2015,day,86.0
+Delhi,Punjabi Bagh,2015,night,82.0
+Delhi,Punjabi Bagh,2019,day,61.3
+Delhi,Punjabi Bagh,2019,night,52.4
+Delhi,Punjabi Bagh,2020,day,57.3
+Delhi,Punjabi Bagh,2020,night,51.7
+Hyderabad,Abids,2011,day,72.0
+Hyderabad,Abids,2011,night,63.0
+Hyderabad,Abids,2012,day,72.0
+Hyderabad,Abids,2012,night,63.0
+Hyderabad,Abids,2013,day,72.0
+Hyderabad,Abids,2013,night,64.0
+Hyderabad,Abids,2014,day,74.0
+Hyderabad,Abids,2014,night,65.0
+Hyderabad,Abids,2015,day,78.0
+Hyderabad,Abids,2015,night,70.0
+Hyderabad,Abids,2019,day,73.1
+Hyderabad,Abids,2019,night,65.7
+Hyderabad,Abids,2020,day,72.7
+Hyderabad,Abids,2020,night,67.4
+Hyderabad,Punjagutta,2011,day,76.0
+Hyderabad,Punjagutta,2011,night,71.0
+Hyderabad,Punjagutta,2012,day,75.0
+Hyderabad,Punjagutta,2012,night,70.0
+Hyderabad,Punjagutta,2013,day,76.0
+Hyderabad,Punjagutta,2013,night,71.0
+Hyderabad,Punjagutta,2014,day,79.0
+Hyderabad,Punjagutta,2014,night,73.0
+Hyderabad,Punjagutta,2015,day,80.0
+Hyderabad,Punjagutta,2015,night,75.0
+Hyderabad,Punjagutta,2019,day,69.8
+Hyderabad,Punjagutta,2019,night,62.9
+Hyderabad,Punjagutta,2020,day,68.2
+Hyderabad,Punjagutta,2020,night,61.8
+Hyderabad,Jeedimetla,2011,day,62.0
+Hyderabad,Jeedimetla,2011,night,56.0
+Hyderabad,Jeedimetla,2012,day,63.0
+Hyderabad,Jeedimetla,2012,night,56.0
+Hyderabad,Jeedimetla,2013,day,63.0
+Hyderabad,Jeedimetla,2013,night,56.0
+Hyderabad,Jeedimetla,2014,day,65.0
+Hyderabad,Jeedimetla,2014,night,58.0
+Hyderabad,Jeedimetla,2015,day,69.0
+Hyderabad,Jeedimetla,2015,night,63.0
+Hyderabad,Jeedimetla,2019,day,72.6
+Hyderabad,Jeedimetla,2019,night,73.2
+Hyderabad,Jeedimetla,2020,day,71.7
+Hyderabad,Jeedimetla,2020,night,70.0
+Hyderabad,Zoo,2011,day,53.0
+Hyderabad,Zoo,2011,night,48.0
+Hyderabad,Zoo,2012,day,54.0
+Hyderabad,Zoo,2012,night,48.0
+Hyderabad,Zoo,2013,day,54.0
+Hyderabad,Zoo,2013,night,49.0
+Hyderabad,Zoo,2014,day,56.0
+Hyderabad,Zoo,2014,night,50.0
+Hyderabad,Zoo,2015,day,57.0
+Hyderabad,Zoo,2015,night,51.0
+Hyderabad,Zoo,2019,day,55.8
+Hyderabad,Zoo,2019,night,61.4
+Hyderabad,Zoo,2020,day,69.0
+Hyderabad,Zoo,2020,night,68.1
+Hyderabad,Jublee Hills,2011,day,58.0
+Hyderabad,Jublee Hills,2011,night,50.0
+Hyderabad,Jublee Hills,2012,day,56.0
+Hyderabad,Jublee Hills,2012,night,49.0
+Hyderabad,Jublee Hills,2013,day,56.0
+Hyderabad,Jublee Hills,2013,night,49.0
+Hyderabad,Jublee Hills,2014,day,57.0
+Hyderabad,Jublee Hills,2014,night,49.0
+Hyderabad,Jublee Hills,2015,day,60.0
+Hyderabad,Jublee Hills,2015,night,53.0
+Hyderabad,Jublee Hills,2019,day,59.7
+Hyderabad,Jublee Hills,2019,night,53.8
+Hyderabad,Jublee Hills,2020,day,74.4
+Hyderabad,Jublee Hills,2020,night,69.1
+Hyderabad,Tarnaka,2015,day,60.0
+Hyderabad,Tarnaka,2015,night,54.0
+Hyderabad,Tarnaka,2019,day,81.4
+Hyderabad,Tarnaka,2019,night,81.7
+Hyderabad,Tarnaka,2020,day,76.6
+Hyderabad,Tarnaka,2020,night,70.0
+Hyderabad,Gaddapothram,2015,day,65.0
+Hyderabad,Gaddapothram,2015,night,59.0
+Hyderabad,Gaddapothram,2019,day,83.3
+Hyderabad,Gaddapothram,2019,night,74.0
+Hyderabad,Gaddapothram,2020,day,77.3
+Hyderabad,Gaddapothram,2020,night,75.2
+Hyderabad,Gachibowli,2015,day,61.0
+Hyderabad,Gachibowli,2015,night,55.0
+Hyderabad,Gachibowli,2019,day,60.0
+Hyderabad,Gachibowli,2019,night,58.2
+Hyderabad,Gachibowli,2020,day,60.9
+Hyderabad,Gachibowli,2020,night,71.7
+Hyderabad,Secunderabad,2019,day,81.4
+Hyderabad,Secunderabad,2019,night,80.3
+Hyderabad,Secunderabad,2020,day,78.0
+Hyderabad,Secunderabad,2020,night,73.9
+Hyderabad,Kukatpalli,2015,day,70.0
+Hyderabad,Kukatpalli,2015,night,66.0
+Hyderabad,Kukatpalli,2019,day,69.9
+Hyderabad,Kukatpalli,2019,night,66.7
+Hyderabad,Kukatpalli,2020,day,68.2
+Hyderabad,Kukatpalli,2020,night,65.4
+Kolkata,SSKM Hospital,2011,day,61.0
+Kolkata,SSKM Hospital,2011,night,54.0
+Kolkata,SSKM Hospital,2012,day,62.0
+Kolkata,SSKM Hospital,2012,night,56.0
+Kolkata,SSKM Hospital,2013,day,62.0
+Kolkata,SSKM Hospital,2013,night,57.0
+Kolkata,SSKM Hospital,2014,day,62.0
+Kolkata,SSKM Hospital,2014,night,56.0
+Kolkata,SSKM Hospital,2015,day,64.0
+Kolkata,SSKM Hospital,2015,night,59.0
+Kolkata,SSKM Hospital,2019,day,70.4
+Kolkata,SSKM Hospital,2019,night,69.6
+Kolkata,SSKM Hospital,2020,day,64.7
+Kolkata,SSKM Hospital,2020,night,63.0
+Kolkata,Gole Park,2011,day,64.0
+Kolkata,Gole Park,2011,night,59.0
+Kolkata,Gole Park,2012,day,65.0
+Kolkata,Gole Park,2012,night,61.0
+Kolkata,Gole Park,2013,day,68.0
+Kolkata,Gole Park,2013,night,64.0
+Kolkata,Gole Park,2014,day,70.0
+Kolkata,Gole Park,2014,night,67.0
+Kolkata,Gole Park,2015,day,81.0
+Kolkata,Gole Park,2015,night,81.0
+Kolkata,Gole Park,2019,day,64.4
+Kolkata,Gole Park,2019,night,61.1
+Kolkata,Gole Park,2020,day,69.5
+Kolkata,Gole Park,2020,night,66.5
+Kolkata,Head Quarter,2011,day,62.0
+Kolkata,Head Quarter,2011,night,56.0
+Kolkata,Head Quarter,2012,day,61.0
+Kolkata,Head Quarter,2012,night,54.0
+Kolkata,Head Quarter,2013,day,62.0
+Kolkata,Head Quarter,2013,night,55.0
+Kolkata,Head Quarter,2014,day,64.0
+Kolkata,Head Quarter,2014,night,58.0
+Kolkata,Head Quarter,2015,day,64.0
+Kolkata,Head Quarter,2015,night,58.0
+Kolkata,Head Quarter,2019,day,63.4
+Kolkata,Head Quarter,2019,night,57.0
+Kolkata,Head Quarter,2020,day,66.4
+Kolkata,Head Quarter,2020,night,65.8
+Kolkata,Patauli,2011,day,55.0
+Kolkata,Patauli,2011,night,49.0
+Kolkata,Patauli,2012,day,55.0
+Kolkata,Patauli,2012,night,49.0
+Kolkata,Patauli,2013,day,55.0
+Kolkata,Patauli,2013,night,48.0
+Kolkata,Patauli,2014,day,55.0
+Kolkata,Patauli,2014,night,49.0
+Kolkata,Patauli,2015,day,69.0
+Kolkata,Patauli,2015,night,68.0
+Kolkata,Patauli,2019,day,73.4
+Kolkata,Patauli,2019,night,72.4
+Kolkata,Patauli,2020,day,70.6
+Kolkata,Patauli,2020,night,74.4
+Kolkata,New Market,2011,day,67.0
+Kolkata,New Market,2011,night,60.0
+Kolkata,New Market,2012,day,67.0
+Kolkata,New Market,2012,night,59.0
+Kolkata,New Market,2013,day,68.0
+Kolkata,New Market,2013,night,60.0
+Kolkata,New Market,2014,day,70.0
+Kolkata,New Market,2014,night,65.0
+Kolkata,New Market,2015,day,78.0
+Kolkata,New Market,2015,night,77.0
+Kolkata,New Market,2019,day,72.9
+Kolkata,New Market,2019,night,76.3
+Kolkata,New Market,2020,day,68.8
+Kolkata,New Market,2020,night,67.6
+Kolkata,Birati N.,2015,day,63.0
+Kolkata,Birati N.,2015,night,57.0
+Kolkata,Birati N.,2019,day,79.1
+Kolkata,Birati N.,2019,night,77.9
+Kolkata,Birati N.,2020,day,66.9
+Kolkata,Birati N.,2020,night,63.3
+Kolkata,RG Kar,2015,day,64.0
+Kolkata,RG Kar,2015,night,63.0
+Kolkata,RG Kar,2019,day,63.7
+Kolkata,RG Kar,2019,night,62.2
+Kolkata,RG Kar,2020,day,68.7
+Kolkata,RG Kar,2020,night,71.8
+Kolkata,Tollygunge,2015,day,67.0
+Kolkata,Tollygunge,2015,night,63.0
+Kolkata,Tollygunge,2019,day,66.8
+Kolkata,Tollygunge,2019,night,62.9
+Kolkata,Tollygunge,2020,day,65.5
+Kolkata,Tollygunge,2020,night,61.6
+Kolkata,Bag Bazar,2015,day,78.0
+Kolkata,Bag Bazar,2015,night,69.0
+Kolkata,Bag Bazar,2019,day,87.2
+Kolkata,Bag Bazar,2019,night,90.1
+Kolkata,Bag Bazar,2020,day,77.1
+Kolkata,Bag Bazar,2020,night,74.6
+Kolkata,Behala,2019,day,75.3
+Kolkata,Behala,2019,night,73.1
+Kolkata,Behala,2020,day,68.1
+Kolkata,Behala,2020,night,64.4
+Lucknow,Talkatora,2011,day,63.0
+Lucknow,Talkatora,2011,night,55.0
+Lucknow,Talkatora,2012,day,64.0
+Lucknow,Talkatora,2012,night,56.0
+Lucknow,Talkatora,2013,day,63.0
+Lucknow,Talkatora,2013,night,56.0
+Lucknow,Talkatora,2014,day,64.0
+Lucknow,Talkatora,2014,night,57.0
+Lucknow,Talkatora,2015,day,67.0
+Lucknow,Talkatora,2015,night,62.0
+Lucknow,Talkatora,2019,day,63.7
+Lucknow,Talkatora,2019,night,62.3
+Lucknow,Talkatora,2020,day,67.1
+Lucknow,Talkatora,2020,night,68.9
+Lucknow,HajratGunj,2011,day,67.0
+Lucknow,HajratGunj,2011,night,58.0
+Lucknow,HajratGunj,2012,day,72.0
+Lucknow,HajratGunj,2012,night,61.0
+Lucknow,HajratGunj,2013,day,72.0
+Lucknow,HajratGunj,2013,night,62.0
+Lucknow,HajratGunj,2014,day,72.0
+Lucknow,HajratGunj,2014,night,61.0
+Lucknow,HajratGunj,2015,day,73.0
+Lucknow,HajratGunj,2015,night,64.0
+Lucknow,HajratGunj,2019,day,74.0
+Lucknow,HajratGunj,2019,night,73.2
+Lucknow,HajratGunj,2020,day,68.0
+Lucknow,HajratGunj,2020,night,70.5
+Lucknow,P.G.I.,2011,day,55.0
+Lucknow,P.G.I.,2011,night,49.0
+Lucknow,P.G.I.,2012,day,58.0
+Lucknow,P.G.I.,2012,night,52.0
+Lucknow,P.G.I.,2013,day,60.0
+Lucknow,P.G.I.,2013,night,53.0
+Lucknow,P.G.I.,2014,day,62.0
+Lucknow,P.G.I.,2014,night,55.0
+Lucknow,P.G.I.,2015,day,64.0
+Lucknow,P.G.I.,2015,night,58.0
+Lucknow,P.G.I.,2019,day,66.7
+Lucknow,P.G.I.,2019,night,67.0
+Lucknow,P.G.I.,2020,day,81.7
+Lucknow,P.G.I.,2020,night,80.1
+Lucknow,Indira Nagar,2011,day,54.0
+Lucknow,Indira Nagar,2011,night,47.0
+Lucknow,Indira Nagar,2012,day,53.0
+Lucknow,Indira Nagar,2012,night,47.0
+Lucknow,Indira Nagar,2013,day,54.0
+Lucknow,Indira Nagar,2013,night,48.0
+Lucknow,Indira Nagar,2014,day,57.0
+Lucknow,Indira Nagar,2014,night,49.0
+Lucknow,Indira Nagar,2015,day,62.0
+Lucknow,Indira Nagar,2015,night,57.0
+Lucknow,Indira Nagar,2019,day,50.6
+Lucknow,Indira Nagar,2019,night,44.7
+Lucknow,Indira Nagar,2020,day,76.5
+Lucknow,Indira Nagar,2020,night,75.8
+Lucknow,Gomti Nagar,2011,day,71.0
+Lucknow,Gomti Nagar,2011,night,61.0
+Lucknow,Gomti Nagar,2012,day,63.0
+Lucknow,Gomti Nagar,2012,night,55.0
+Lucknow,Gomti Nagar,2013,day,66.0
+Lucknow,Gomti Nagar,2013,night,57.0
+Lucknow,Gomti Nagar,2014,day,69.0
+Lucknow,Gomti Nagar,2014,night,61.0
+Lucknow,Gomti Nagar,2015,day,93.0
+Lucknow,Gomti Nagar,2015,night,91.0
+Lucknow,Gomti Nagar,2019,day,66.9
+Lucknow,Gomti Nagar,2019,night,60.2
+Lucknow,Gomti Nagar,2020,day,64.5
+Lucknow,Gomti Nagar,2020,night,70.9
+Lucknow,Chinhat,2015,day,68.0
+Lucknow,Chinhat,2015,night,60.0
+Lucknow,Chinhat,2019,day,67.3
+Lucknow,Chinhat,2019,night,60.0
+Lucknow,Chinhat,2020,day,67.1
+Lucknow,Chinhat,2020,night,56.5
+Lucknow,IT College,2015,day,66.0
+Lucknow,IT College,2015,night,57.0
+Lucknow,IT College,2019,day,64.7
+Lucknow,IT College,2019,night,59.5
+Lucknow,IT College,2020,day,64.7
+Lucknow,IT College,2020,night,71.5
+Lucknow,CSS Airport,2015,day,75.0
+Lucknow,CSS Airport,2015,night,66.0
+Lucknow,CSS Airport,2019,day,76.3
+Lucknow,CSS Airport,2019,night,67.0
+Lucknow,CSS Airport,2020,day,62.7
+Lucknow,CSS Airport,2020,night,58.3
+Lucknow,RSC Aliganj,2015,day,63.0
+Lucknow,RSC Aliganj,2015,night,58.0
+Lucknow,RSC Aliganj,2019,day,65.1
+Lucknow,RSC Aliganj,2019,night,57.6
+Lucknow,RSC Aliganj,2020,day,73.6
+Lucknow,RSC Aliganj,2020,night,65.0
+Lucknow,UPPCB HQ.,2019,day,63.9
+Lucknow,UPPCB HQ.,2019,night,62.2
+Lucknow,UPPCB HQ.,2020,day,62.7
+Lucknow,UPPCB HQ.,2020,night,57.5
+Mumbai,Thane,2011,day,62.0
+Mumbai,Thane,2011,night,53.0
+Mumbai,Thane,2012,day,62.0
+Mumbai,Thane,2012,night,55.0
+Mumbai,Thane,2013,day,62.0
+Mumbai,Thane,2013,night,55.0
+Mumbai,Thane,2014,day,64.0
+Mumbai,Thane,2014,night,56.0
+Mumbai,Thane,2015,day,65.0
+Mumbai,Thane,2015,night,57.0
+Mumbai,Thane,2019,day,69.1
+Mumbai,Thane,2019,night,69.1
+Mumbai,Thane,2020,day,67.9
+Mumbai,Thane,2020,night,68.6
+Mumbai,Vashi Hospital,2011,day,68.0
+Mumbai,Vashi Hospital,2011,night,58.0
+Mumbai,Vashi Hospital,2012,day,69.0
+Mumbai,Vashi Hospital,2012,night,57.0
+Mumbai,Vashi Hospital,2013,day,69.0
+Mumbai,Vashi Hospital,2013,night,57.0
+Mumbai,Vashi Hospital,2014,day,69.0
+Mumbai,Vashi Hospital,2014,night,59.0
+Mumbai,Vashi Hospital,2015,day,69.0
+Mumbai,Vashi Hospital,2015,night,59.0
+Mumbai,Vashi Hospital,2019,day,75.8
+Mumbai,Vashi Hospital,2019,night,74.2
+Mumbai,Vashi Hospital,2020,day,69.4
+Mumbai,Vashi Hospital,2020,night,69.1
+Mumbai,Ashp,2011,day,66.0
+Mumbai,Ashp,2011,night,59.0
+Mumbai,Ashp,2012,day,65.0
+Mumbai,Ashp,2012,night,59.0
+Mumbai,Ashp,2013,day,65.0
+Mumbai,Ashp,2013,night,60.0
+Mumbai,Ashp,2014,day,66.0
+Mumbai,Ashp,2014,night,60.0
+Mumbai,Ashp,2015,day,77.0
+Mumbai,Ashp,2015,night,75.0
+Mumbai,Ashp,2019,day,70.1
+Mumbai,Ashp,2019,night,67.5
+Mumbai,Ashp,2020,day,71.7
+Mumbai,Ashp,2020,night,69.8
+Mumbai,Bandra,2011,day,70.0
+Mumbai,Bandra,2011,night,68.0
+Mumbai,Bandra,2012,day,69.0
+Mumbai,Bandra,2012,night,67.0
+Mumbai,Bandra,2013,day,69.0
+Mumbai,Bandra,2013,night,67.0
+Mumbai,Bandra,2014,day,70.0
+Mumbai,Bandra,2014,night,67.0
+Mumbai,Bandra,2015,day,68.0
+Mumbai,Bandra,2015,night,64.0
+Mumbai,Bandra,2019,day,67.5
+Mumbai,Bandra,2019,night,66.9
+Mumbai,Bandra,2020,day,74.7
+Mumbai,Bandra,2020,night,74.4
+Mumbai,"MPCB, Head Qarter",2011,day,67.0
+Mumbai,"MPCB, Head Qarter",2011,night,63.0
+Mumbai,"MPCB, Head Qarter",2012,day,66.0
+Mumbai,"MPCB, Head Qarter",2012,night,63.0
+Mumbai,"MPCB, Head Qarter",2013,day,68.0
+Mumbai,"MPCB, Head Qarter",2013,night,65.0
+Mumbai,"MPCB, Head Qarter",2014,day,71.0
+Mumbai,"MPCB, Head Qarter",2014,night,68.0
+Mumbai,"MPCB, Head Qarter",2015,day,71.0
+Mumbai,"MPCB, Head Qarter",2015,night,70.0
+Mumbai,"MPCB, Head Qarter",2019,day,70.2
+Mumbai,"MPCB, Head Qarter",2019,night,67.3
+Mumbai,"MPCB, Head Qarter",2020,day,72.9
+Mumbai,"MPCB, Head Qarter",2020,night,64.1
+Mumbai,M&M Kandivali,2015,day,62.0
+Mumbai,M&M Kandivali,2015,night,56.0
+Mumbai,M&M Kandivali,2019,day,60.4
+Mumbai,M&M Kandivali,2019,night,52.6
+Mumbai,M&M Kandivali,2020,day,60.8
+Mumbai,M&M Kandivali,2020,night,53.8
+Mumbai,CST,2019,day,74.5
+Mumbai,CST,2019,night,70.3
+Mumbai,CST,2020,day,74.2
+Mumbai,CST,2020,night,69.6
+Mumbai,L&T Powai,2015,day,60.0
+Mumbai,L&T Powai,2015,night,57.0
+Mumbai,L&T Powai,2019,day,59.4
+Mumbai,L&T Powai,2019,night,55.1
+Mumbai,L&T Powai,2020,day,62.2
+Mumbai,L&T Powai,2020,night,60.0
+Mumbai,PepsicoChembur,2015,day,67.0
+Mumbai,PepsicoChembur,2015,night,64.0
+Mumbai,PepsicoChembur,2019,day,68.1
+Mumbai,PepsicoChembur,2019,night,61.3
+Mumbai,PepsicoChembur,2020,day,76.5
+Mumbai,PepsicoChembur,2020,night,75.4
+Mumbai,Andheri,2015,day,71.0
+Mumbai,Andheri,2015,night,68.0
+Mumbai,Andheri,2019,day,78.9
+Mumbai,Andheri,2019,night,78.0
+Mumbai,Andheri,2020,day,80.1
+Mumbai,Andheri,2020,night,79.6

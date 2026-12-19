@@ -1,0 +1,54 @@
+{
+  "cpcb": {
+    "retrieved_at": "2026-12-19T09:32:17+00:00",
+    "stations": 70,
+    "unmatched_older_rows": [
+      "Hyderabad/Paradise",
+      "Kolkata/Tartala",
+      "Lucknow/VibhutiKhand",
+      "Mumbai/Ambassador Hotel"
+    ],
+    "files": {
+      "cpcb_stations.csv": "9caf82a94602b02abf9ac4a9f6e6c210747b2ea91ec73253829086105685532f",
+      "cpcb_readings.csv": "c03c9a98c2d69cd4eb2ad5f11670865ff65671d64b09d570d3126dd35abd0e02"
+    }
+  },
+  "noisecapture": {
+    "retrieved_at": "2026-12-19T09:31:22+00:00",
+    "chennai": {
+      "raw": 59886,
+      "kept": 17217,
+      "dropped": {
+        "duplicate": 14982,
+        "implausible_level": 881,
+        "poor_gps": 14785,
+        "in_vehicle_speed": 11927,
+        "short_track": 94
+      },
+      "tracks": 46,
+      "sha256": "560ff7a18bbe01ab850464958f2f9fe7fc27433fa075e43c51d1a840597e9494"
+    },
+    "bengaluru": {
+      "raw": 56819,
+      "kept": 44081,
+      "dropped": {
+        "duplicate": 481,
+        "implausible_level": 202,
+        "poor_gps": 9574,
+        "in_vehicle_speed": 1632,
+        "short_track": 849
+      },
+      "tracks": 298,
+      "sha256": "583b94d93fb4e251b11aac2735c239b0921d7a46067735ad9ae69b77093862f1"
+    }
+  },
+  "nyc311": {
+    "retrieved_at": "2026-12-19T09:31:27+00:00",
+    "rows": 8779,
+    "window": [
+      "2025-06-01T00:00:00",
+      "2025-06-15T00:00:00"
+    ],
+    "sha256": "9eec9802eb4e223b98eda1a83e1c03ba318c8d44f15d08cdc1c497b728eda056"
+  }
+}

@@ -1,0 +1,61 @@
+# Render Blueprint — free tier: one web service (API + web app), Postgres, Key Value (Redis).
+# Deploy: Render dashboard → New → Blueprint → pick this repo.
+# Free Postgres expires after 30 days; for a longer-lived free database use Neon
+# (set DATABASE_URL by hand) and Upstash Redis (set REDIS_URL). See docs/architecture.md.
+services:
+  - type: web
+    name: maunam
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENV
+        value: prod
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL          # rewritten to postgresql+psycopg:// at container start
+        fromDatabase:
+          name: maunam-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: maunam-redis
+          property: connectionString
+      - key: PUBLIC_WEB_URL        # set to your onrender.com URL after first deploy
+        sync: false
+      - key: PUBLIC_API_URL
+        sync: false
+      - key: CORS_ORIGINS          # JSON list, e.g. ["https://maunam.onrender.com"]
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_STARTTLS
+        value: "true"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+  - type: keyvalue
+    name: maunam-redis
+    plan: free
+    ipAllowList: []
+
+databases:
+  - name: maunam-db
+    plan: free
+    databaseName: maunam
+    user: maunam

@@ -1,0 +1,98 @@
+# Methodology
+
+All code lives in `backend/maunam/ml/`. Constants named here are defined there.
+
+## 1. Inputs
+
+- **Crowd:** NoiseCapture 1-second LAeq samples with GPS (`ingest/noisecapture.py`), plus
+  Maunam contributions (stored on a 100 m grid).
+- **Official:** CPCB NANMN annual day/night Leq per station. Used for display and as an
+  independent check, **not** fitted into the surface: station coordinates are approximate and
+  the years differ from the crowd data.
+- **Context:** OSM sensitive sites, roads, land use.
+
+## 2. Cleaning
+
+| Rule | Reason |
+|---|---|
+| duplicate (track, time) | district export files overlap |
+| level outside 25–115 dB | sensor glitches |
+| GPS accuracy > 25 m | cannot place within a 150 m cell |
+| speed > 7 m/s | phone inside a vehicle measures the cabin |
+| track < 10 samples | too short to trust |
+
+## 3. Cell aggregation
+
+Points are projected to UTM (44N Chennai, 43N Bengaluru) and binned into 150 m squares.
+
+- **Leq** = 10·log₁₀(mean(10^(L/10))) — never an arithmetic mean of decibels.
+- **Track weighting:** each track's Leq is computed first, then those are energy-averaged, so
+  one 40-minute walk does not outweigh thirty separate visits.
+- **Variability** = L10 − L90 within the cell (intermittent vs. steady noise).
+- Separate values for day, night and eight 3-hour bands.
+
+## 4. Legal zone per cell
+
+1. Silence: centre within 100 m of a hospital, school, college or court (OSM).
+2. Else OSM `landuse` containing the centre (industrial > commercial/retail > residential).
+3. Else residential, flagged `assumed`.
+
+## 5. Surfaces (kriging via Gaussian processes)
+
+Gaussian-process regression is simple kriging with a fitted covariance.
+
+- Kernel: `C · Matérn(ℓ, ν=1.5) + White`, hyper-parameters fitted by marginal likelihood
+  (on a 900-cell subsample when larger).
+- Per-cell noise variance α = 4 + 25 / n_tracks (dB²): one uncalibrated phone is trusted less
+  than ten.
+- Prior mean = precision-weighted mean of the observations.
+- Evaluated on a 0.0025° lattice. Nodes with posterior σ > 4.5 dB are **masked** and shown as
+  unknown.
+- Bands with fewer than 15 measured cells are not drawn.
+
+## 6. Hotspots
+
+Features per cell: `[x/1 km, y/1 km, z(day), z(night), 0.5·z(variability)]`, where `z` is a
+standard score. Day/night use the measured value, or the GP posterior where confident.
+
+HDBSCAN (`min_cluster_size=6`, `min_samples=4`) finds regions of similar loudness without
+being told how many there are, and leaves isolated cells as noise.
+
+A cluster is a **hotspot** when its energetic mean exceeds the dominant zone's limit by
+≥ 3 dB, by day or by night.
+
+**Priority score** = worst exceedance × ln(1 + tracks) × mean membership probability ×
+(1 + 0.25·min(sensitive sites, 8)).
+
+## 7. Baseline
+
+`ml/baseline.py`: flag any cell whose own measured Leq exceeds its limit by ≥ 3 dB, and join
+adjacent flagged cells. No pooling, no noise rejection.
+
+## 8. Validation (`maunam validate`)
+
+1. **Temporal hold-out:** tracks are split at the median first-seen date. Both methods flag
+   areas from the earlier half; the later half (different phones) is the truth. Reports
+   precision, recall and F1, overall and on cells never measured in training, alongside the
+   base rate of exceedance.
+2. **Stability:** 12 bootstrap resamples of whole tracks. Reports Jaccard overlap of flagged
+   cells for both methods, and ARI of cluster labels.
+3. **Crowd vs official:** the GP surface (crowd only) at each located CPCB station vs. its
+   2020 Leq. Reports bias, MAE and Spearman ρ.
+4. **Complaints:** two weeks of Manhattan NYC 311 noise complaints replayed through the
+   case-matching rule (same category, ≤150 m, ≤7 days).
+
+## 9. Confidence labels (address report)
+
+| Label | Rule |
+|---|---|
+| high | σ ≤ 2.5 dB and ≥ 5 tracks within 300 m |
+| medium | σ ≤ 3.5 dB and ≥ 2 tracks |
+| low | σ ≤ 4.5 dB |
+| insufficient | masked |
+
+## 10. Phone recording
+
+Browser Web Audio: FFT magnitude → A-weighting (IEC 61672-1, the same curve as
+`acoustics.a_weighting_db`) → 1 s LAeq, with Lmax and a clipping flag. The user can enter a
+calibration offset measured against a reference meter. Server-side confidence is capped at 0.6.

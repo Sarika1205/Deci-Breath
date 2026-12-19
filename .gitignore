@@ -1,0 +1,16 @@
+.cache_raw/
+.env
+data/raw/
+data/uploads/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+*.egg-info/
+.venv/
+.coverage
