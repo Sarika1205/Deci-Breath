@@ -13,6 +13,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        # check out the PR head itself (not the merge commit), the commit the reproduce job
+        # records as MAUNAM_GIT_SHA
+        with: { ref: "${{ github.event.pull_request.head.sha || github.sha }}" }
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: python scripts/render_tables.py --check
@@ -36,6 +39,9 @@ jobs:
       MAUNAM_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v5
+        # check out the PR head itself (not the merge commit), so the code that runs is the
+        # commit recorded as MAUNAM_GIT_SHA
+        with: { ref: "${{ github.event.pull_request.head.sha || github.sha }}" }
       - uses: actions/setup-python@v6
         with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/pyproject.toml }
       - run: pip install -e .

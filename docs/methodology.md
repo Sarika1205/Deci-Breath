@@ -115,9 +115,12 @@ and writes `data/validation/evaluation.json`:
   blocks as sensitivity checks; 10-fold leave-track-out; the temporal split above.
 - **Uncertainty:** paired percentile bootstrap over blocks or tracks. Interval calibration is
   measured by coverage, PIT and CRPS.
-- **Decisions:** the rules are pre-declared. The best level model is the simplest one whose
-  RMSE is not distinguishable from the lowest; the best exceedance model is chosen the same way
-  on MCC.
+- **Decisions:** the rules are pre-declared. The level rule selects the simplest model not
+  shown worse than the lowest-RMSE model (not an equivalence test, so the lowest-RMSE model is
+  always reported beside it), and every model is compared with the global mean explicitly. The
+  exceedance rule works the same way on MCC, and only with at least 10 held-out negatives in 5
+  bootstrap groups. HDBSCAN is compared with flag-all and with thresholded level surfaces fixed
+  in advance (deployed GP; the level rule's selection).
 
 The evaluation first checks that its cells reproduce the `headline` counts of `results.json`.
 Results, rules and limitations are in [evaluation.md](evaluation.md); the `Evaluation`

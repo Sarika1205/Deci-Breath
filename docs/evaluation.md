@@ -61,8 +61,8 @@ the truth every model is scored against.
 | IDW | Inverse distance weighting, power 2, 8 nearest training cells, no radius cap: every held-out cell gets a prediction, and a cap would silently drop the hardest cells. |
 | Kernel smoother | Nadaraya–Watson with a Gaussian kernel. Bandwidth picked per fold by grouped 5-fold inner CV on the training cells only. |
 | Ordinary kriging | Exponential variogram (nugget, partial sill, range) fitted per fold by weighted least squares to the training cells' empirical semivariogram. The nugget is treated as measurement error. numpy/scipy. |
-| Land-use regression (LUR) | Ridge regression on standardised covariates: distance to and class of the nearest major road, major-road length within 100/300 m, OSM land-use class, silence-zone flag, and POI counts within 100/300 m (all, sensitive, noise-source, places of worship). λ by inner CV. Roads and land use exist only in the Chennai snapshot, so Bengaluru's LUR uses POIs and the silence flag only. |
-| LUR + kriging | LUR, plus ordinary kriging of its training residuals. |
+| Land-use regression (LUR) | Ridge regression on standardised covariates: distance to and class of the nearest major road, major-road length within 100/300 m, OSM land-use class, silence-zone flag, and POI counts within 100/300 m (all, sensitive, noise-source, places of worship). λ by inner CV. Roads and land use exist only in the Chennai snapshot, so Bengaluru's LUR uses POIs and the silence flag only. Predictive σ² = s²·(1 + 1/n + zᵀA⁻¹ZᵀZA⁻¹z) with A = ZᵀZ + λI: the exact ridge coefficient variance (the shrinkage bias is not included). |
+| LUR + kriging | LUR, plus ordinary kriging of its training residuals. Its σ is the residual-kriging σ only; it ignores the LUR coefficients' uncertainty. |
 | GP as deployed | `ml/interpolate.fit` unchanged: C·Matérn(ν = 1.5) + WhiteKernel, per-cell α = 4 + 25/n_tracks, 2 optimiser restarts, seed 0. |
 | GP, WhiteKernel only | Same kernel, no per-cell α: a single fitted noise term. |
 | GP, α only | C·Matérn without the WhiteKernel, per-cell α kept. |
@@ -70,11 +70,18 @@ the truth every model is scored against.
 | Thresholded regression | Each regression model's prediction ≥ limit + margin. The score (prediction − limit) gives AUPRC. |
 | Kernel smoother of exceedances | Nadaraya–Watson on the training cells' 0/1 exceedance indicators. Flags when ≥ 0.5. |
 | HDBSCAN hotspots | The deployed pipeline (`fit_surfaces` → `resolve_levels` → `detect` → hotspot rule) fitted on the training cells. A held-out cell is flagged when its centre lies inside a hotspot footprint. |
-| Own-cell threshold | The legacy baseline, on track-based splits only: flags the cell if its own training-period level exceeds the limit + margin. |
+| Own-cell threshold (day only) | On track-based splits only: flags the cell if its own training-period **day** level exceeds the day limit + margin. The legacy `ml/baseline.flag_cells` used by `maunam validate` flags a cell when its day **or** night level is over; night is left out here because the exceedance truth is the day level. |
 
 The two GP variants test the audit finding that the deployed GP counts observation noise twice:
 once as the per-cell α and once as the fitted WhiteKernel. `ml/interpolate.py` is not changed;
-the variants are built inside `maunam/analysis/evaluation.py`.
+the variants are built inside `maunam/analysis/evaluation.py`. Each GP variant is fitted on
+its own; a variant that fails in a fold is scored as the global mean there, and the number of
+such folds is reported under the regression table.
+
+Inner CV (NW bandwidth, ridge λ, the exceedance smoother's bandwidth) always groups the training
+cells into 1 km spatial blocks, also in the track-based schemes where the outer split is by
+track. That tunes those three models for spatial extrapolation, a small handicap to them on the
+track-based schemes; a track-grouped inner CV was not tried.
 
 ### Validation schemes
 
@@ -87,7 +94,8 @@ the variants are built inside `maunam/analysis/evaluation.py`.
 2. **Leave-track-out.** 10 folds over phone tracks, balanced by sample count. Training cells
    are built from the other tracks' points only; test cells are built from the held-out tracks'
    points only. This respects repeated measurements: the same street walked by another phone is
-   a fair test.
+   a fair test. The held-out cells that no training track measured are also scored on their own
+   ("unseen cells only").
 3. **Temporal split.** The existing `maunam validate` split (tracks first seen before the median
    first-seen time train, the rest test), kept for continuity.
 
@@ -100,22 +108,46 @@ so differences between models are paired.
 
 ### Pre-declared decision rules
 
-These rules were fixed in code (`RULES` in `evaluation.py`) before any result was seen. The
-verdict applies them mechanically:
+These rules are fixed in code (`RULES` in `evaluation.py`) and were set before any result was
+seen. After an independent review, and still before any `evaluation.json` existed, the
+selection wording, the comparison with the global mean, the HDBSCAN comparators, the minimum
+number of negatives and the CRPS restriction were tightened. The verdict applies them
+mechanically:
 
-- **Best level model:** on the primary scheme, take the model with the lowest day RMSE. Every
-  model whose paired RMSE-difference CI includes 0 counts as *not worse*. The simplest not-worse
-  model wins. Complexity order: global mean < IDW < kernel smoother < kriging < LUR <
-  LUR+kriging < GP variants < deployed GP.
-- **Best exceedance model:** the same rule, on **MCC** at +3 dB. MCC is used because flag-all
-  gets 0 on it, whereas flag-all scores a high F1 when the base rate is around 0.9. F1, balanced
-  accuracy, precision, recall and AUPRC are reported alongside.
+- **Level model selection:** on the primary scheme, take the model with the lowest day RMSE.
+  Every model whose paired RMSE-difference CI includes 0 counts as *not shown worse*. The rule
+  selects the **simplest model not shown worse than the lowest-RMSE model**. Complexity order:
+  global mean < IDW < kernel smoother < kriging < LUR < LUR+kriging < GP variants < deployed GP.
+  "Not shown worse" has no equivalence margin, and with few blocks it has little power, so it
+  leans towards simple models. The lowest-RMSE model and its CI are therefore always shown next
+  to the selection, and neither is called "best".
+- **Against the global mean:** every model's RMSE is compared with the global mean's (paired
+  CI of the difference). The verdict says "no spatial model is distinguishable from the training
+  mean" only when no model is better than it by the "beats" rule.
+- **Exceedance model selection:** the same rule, on **MCC** at +3 dB. MCC is used because
+  flag-all gets 0 on it, whereas flag-all scores a high F1 when the base rate is around 0.9. F1,
+  balanced accuracy, precision, recall and AUPRC are reported alongside.
+- **Minimum negatives:** exceedance claims need at least 10 held-out cells below limit + margin,
+  spread over at least 5 bootstrap groups. Below that the selection reads *insufficient
+  negatives* and no HDBSCAN comparison is claimed. The counts are printed with each verdict.
+- **HDBSCAN comparators:** flag-all, the deployed GP thresholded, and the thresholded model the
+  level rule selected (chosen by RMSE, not MCC). The thresholded regression with the highest MCC
+  on the same held-out cells is reported only as *post hoc, descriptive*, because picking the
+  winner on the test data inflates it.
 - **"Beats":** A beats B when the paired-difference CI lies entirely on the favourable side of 0.
   It is *worse* when the CI lies entirely on the other side, and *not distinguishable* otherwise.
-- **Calibrated at 90%:** the CI of the empirical 90% coverage contains 0.90.
+- **Calibrated at 90%:** the CI of the empirical 90% coverage contains 0.90. The truth is a new
+  noisy measurement, so the GP statement uses `gp_current[plus_alpha]` (the GP's own predictive
+  for a measured cell); the deployed σ is also scored as a predictor of a new phone measurement.
+  Lowest CRPS is compared over observation-level families only (`[obs]`, `[plus_alpha]`,
+  `gp_no_alpha[deployed]`), never `[latent]`.
 
-Metric conventions: precision is undefined (n/a) when nothing is flagged; MCC is 0 for a
-constant predictor; AUPRC is the step-wise average precision.
+Metric conventions: precision is undefined (n/a) when nothing is flagged. MCC is 0 for a
+constant predictor when both classes are present, and undefined when the held-out truth has one
+class; bootstrap replicates whose resampled truth has one class are dropped for every model
+alike, and their number is reported. AUPRC is the step-wise average precision. Variogram fits
+are bounded (range at most the largest lag), and fits that end on a bound are counted under the
+regression table.
 
 ## Results
 
@@ -161,10 +193,10 @@ histogram piled at both ends mean it is too narrow; a hump in the middle means i
 *pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*
 <!-- END:results:eval-calibration -->
 
-### Failure cases (best level model)
+### Failure cases (selected level model)
 
-The 10 held-out cells with the largest absolute error. Locations are cell centres rounded to
-3 decimal places.
+The 10 held-out cells with the largest absolute error of the simplest model not shown worse
+than the lowest-RMSE model. Locations are cell centres rounded to 3 decimal places.
 
 <!-- BEGIN:results:eval-failures -->
 *pending: data/validation/evaluation.json has not been generated yet (run the Evaluation workflow, commit its `evaluation-json` artifact, then re-render)*

@@ -22,6 +22,8 @@ PIT_BINS = 10
 # Lag bins for the empirical semivariogram (km). Fine at short range, where data along walked
 # routes are dense; capped at 5 km, beyond which few pairs share a route.
 LAG_EDGES_KM = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.25, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0)
+RANGE_MIN_KM = 0.05
+BOUND_RTOL = 1e-3  # a fitted parameter within 0.1% of its box width of a bound is "at the bound"
 
 
 # --- grouping ---------------------------------------------------------------------------------
@@ -140,6 +142,8 @@ class Variogram:
     psill: float
     range_km: float
     fitted: bool = True
+    # parameters that ended on a bound of the fit, e.g. ("nugget_lower", "range_upper")
+    at_bound: tuple[str, ...] = ()
 
     def gamma(self, h: FloatArray) -> FloatArray:
         return np.asarray(
@@ -154,6 +158,7 @@ class Variogram:
             "range_km": round(self.range_km, 4),
             "practical_range_km": round(3.0 * self.range_km, 3),
             "fitted": self.fitted,
+            "at_bound": list(self.at_bound),
         }
 
 
@@ -178,12 +183,16 @@ def fit_variogram(
     lags: FloatArray, gamma: FloatArray, counts: NDArray[np.int64], variance: float
 ) -> Variogram:
     """Weighted least squares (weights √pairs) of the exponential model, bounded to
-    nugget, sill ∈ [0, 2·var] and range ∈ [0.05, 20] km. Falls back to pure nugget (no spatial
-    structure) when there are fewer than 3 lag bins or the optimiser fails."""
+    nugget, sill ∈ [0, 2·var] and range ∈ [0.05 km, largest lag]: a range beyond the data's
+    lags is not identified. Parameters that end on a bound are listed in `at_bound` (such a fit
+    is a boundary solution, not an estimate). Falls back to pure nugget (no spatial structure)
+    when there are fewer than 3 lag bins or the optimiser fails."""
     var = max(float(variance), 1e-6)
     if len(lags) < 3:
         return Variogram(var, 0.0, 1.0, fitted=False)
     w = np.sqrt(counts.astype(float))
+    lower = np.array([0.0, 0.0, RANGE_MIN_KM])
+    upper = np.array([2 * var, 2 * var, max(float(np.max(lags)), 2 * RANGE_MIN_KM)])
 
     def resid(p: FloatArray) -> FloatArray:
         return np.asarray(w * (p[0] + p[1] * (1.0 - np.exp(-lags / p[2])) - gamma), dtype=float)
@@ -191,15 +200,24 @@ def fit_variogram(
     try:
         sol = least_squares(
             resid,
-            x0=np.array([0.3 * var, 0.7 * var, 0.5]),
-            bounds=(np.array([0.0, 0.0, 0.05]), np.array([2 * var, 2 * var, 20.0])),
+            x0=np.array([0.3 * var, 0.7 * var, float(np.clip(0.5, lower[2], upper[2]))]),
+            bounds=(lower, upper),
         )
     except (ValueError, np.linalg.LinAlgError):
         return Variogram(var, 0.0, 1.0, fitted=False)
     if not sol.success:
         return Variogram(var, 0.0, 1.0, fitted=False)
     nugget, psill, rng = (float(v) for v in sol.x)
-    return Variogram(nugget, psill, rng)
+    tol = BOUND_RTOL * (upper - lower)
+    hit = tuple(
+        f"{name}_{side}"
+        for name, x, lo, hi, t in zip(
+            ("nugget", "psill", "range"), sol.x, lower, upper, tol, strict=True
+        )
+        for side, on in (("lower", x <= lo + t), ("upper", x >= hi - t))
+        if on
+    )
+    return Variogram(nugget, psill, rng, at_bound=hit)
 
 
 def ordinary_kriging(
@@ -249,13 +267,15 @@ class RidgeModel:
     intercept: float
     sigma2: float
     a_inv: FloatArray
+    coef_cov: FloatArray  # Cov(coef) / σ² = A⁻¹ZᵀZA⁻¹, A = ZᵀZ + λI
     n: int
     lam: float
 
 
 def fit_ridge(x: FloatArray, y: FloatArray, lam: float) -> RidgeModel:
     """Ridge on standardised predictors with an unpenalised intercept. Residual variance uses
-    the effective degrees of freedom (1 + trace of the ridge hat matrix)."""
+    the effective degrees of freedom (1 + trace of the ridge hat matrix). The coefficient
+    covariance is the exact ridge sandwich σ²·A⁻¹ZᵀZA⁻¹ (bias from shrinkage not included)."""
     x = np.asarray(x, dtype=float).reshape(len(y), -1)
     sd = x.std(axis=0) if x.shape[1] else np.zeros(0)
     keep = sd > 1e-9
@@ -265,21 +285,25 @@ def fit_ridge(x: FloatArray, y: FloatArray, lam: float) -> RidgeModel:
     ybar = float(y.mean())
     p = z.shape[1]
     a_inv = np.linalg.inv(z.T @ z + lam * np.eye(p)) if p else np.zeros((0, 0))
+    coef_cov = a_inv @ (z.T @ z) @ a_inv if p else np.zeros((0, 0))
     coef = a_inv @ z.T @ (y - ybar) if p else np.zeros(0)
     fitted = ybar + z @ coef
     df = 1.0 + (float(np.trace(z @ a_inv @ z.T)) if p else 0.0)
     rss = float(np.sum((y - fitted) ** 2))
     sigma2 = rss / max(len(y) - df, 1.0)
-    return RidgeModel(keep, mu, scale, coef, ybar, sigma2, a_inv, len(y), lam)
+    return RidgeModel(keep, mu, scale, coef, ybar, sigma2, a_inv, coef_cov, len(y), lam)
 
 
 def predict_ridge(m: RidgeModel, x: FloatArray) -> tuple[FloatArray, FloatArray]:
-    """(mean, predictive variance of a new measured cell)."""
+    """(mean, predictive variance of a new measured cell): σ²·(1 + 1/n + zᵀA⁻¹ZᵀZA⁻¹z).
+
+    1 = new residual, 1/n = intercept (the training mean; independent of the coefficients
+    because Z is centred), last term = ridge coefficient variance at z."""
     x = np.asarray(x, dtype=float).reshape(len(x), -1)
     if not m.keep.any():
         return np.full(len(x), m.intercept), np.full(len(x), m.sigma2 * (1 + 1 / m.n))
     z = (x[:, m.keep] - m.mean) / m.scale
-    lev = np.einsum("ij,jk,ik->i", z, m.a_inv, z)
+    lev = np.einsum("ij,jk,ik->i", z, m.coef_cov, z)
     return m.intercept + z @ m.coef, m.sigma2 * (1.0 + 1.0 / m.n + lev)
 
 
@@ -314,8 +338,9 @@ def classification_metrics(
     """Precision, recall, F1, balanced accuracy, MCC and base rate per row of weights.
 
     Undefined values are NaN (precision with no predicted positives, recall with no actual
-    positives, balanced accuracy when either class is absent). MCC is 0 when its denominator is
-    0 (a constant predictor), the usual convention.
+    positives, balanced accuracy when either class is absent). MCC is NaN when the truth has a
+    single class (tn + fp = 0 or tp + fn = 0: no model can be told apart from a constant), and
+    0 when only the prediction is constant (both classes present), the usual convention.
     """
     p = np.asarray(pred, dtype=bool)
     t = np.asarray(truth, dtype=bool)
@@ -331,6 +356,7 @@ def classification_metrics(
         f1 = np.where(2 * tp + fp + fn > 0, 2 * tp / (2 * tp + fp + fn), np.nan)
         denom = np.sqrt((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn))
         mcc = np.where(denom > 0, (tp * tn - fp * fn) / np.where(denom > 0, denom, 1.0), 0.0)
+        mcc = np.where((tn + fp > 0) & (tp + fn > 0), mcc, np.nan)
         base = (tp + fn) / (tp + fp + fn + tn)
     return {
         "precision": precision,

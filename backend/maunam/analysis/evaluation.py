@@ -24,8 +24,9 @@ k-fold over phone tracks, and the existing temporal split. CIs: percentile boots
 blocks (spatial) or each test cell's dominant track (track-based), same replicates for every
 model so differences are paired.
 
-Pre-declared decision rules (RULES below) pick the best model per task and city; the verdict
-block applies them mechanically.
+Pre-declared decision rules (RULES below) select a model per task and city — the simplest
+model not shown worse than the top-scoring one, reported next to that top-scoring model — and
+fix the comparators HDBSCAN is tested against; the verdict block applies them mechanically.
 """
 
 import argparse
@@ -78,6 +79,15 @@ MIN_TRAIN_CELLS = 8
 MIN_TRAIN_GP = 5  # interpolate.fit refuses fewer
 WORST_N = 10
 GP_SEED = 0  # = interpolate.fit default
+# Exceedance claims need negatives (cells under limit + margin) spread over enough bootstrap
+# groups; below this the classification verdict is "insufficient negatives".
+MIN_NEGATIVES = 10
+MIN_NEGATIVE_GROUPS = 5
+INSUFFICIENT_NEGATIVES = "insufficient negatives"
+# Interval families that describe a new noisy measurement (the held-out cell's measured value);
+# [latent] (the noise-free field) and gp_current[deployed] (σ without α) are not compared on CRPS.
+OBS_LEVEL_FAMILIES = frozenset({"obs", "plus_alpha"})
+OBS_LEVEL_EXTRA = frozenset({"gp_no_alpha[deployed]"})  # its WhiteKernel is its only noise term
 PACKAGES = ("numpy", "scipy", "scikit-learn", "pandas", "shapely", "pyproj", "maunam")
 
 REGRESSION_MODELS = (
@@ -119,8 +129,11 @@ MODEL_NOTES = {
     "lur": "land-use regression: ridge on standardised covariates (distance to and class of "
     "nearest major road, major-road length within 100/300 m, OSM land-use class, silence-zone "
     "flag, POI counts within 100/300 m); λ by inner CV from "
-    f"{list(RIDGE_LAMBDAS)}. Roads and land use exist only in the Chennai snapshot",
-    "lur_kriging": "LUR plus ordinary kriging of its training residuals (regression kriging)",
+    f"{list(RIDGE_LAMBDAS)}. Roads and land use exist only in the Chennai snapshot. Predictive "
+    "σ² = s²·(1 + 1/n + zᵀA⁻¹ZᵀZA⁻¹z), A = ZᵀZ + λI (exact ridge coefficient variance; the "
+    "shrinkage bias is not included)",
+    "lur_kriging": "LUR plus ordinary kriging of its training residuals (regression kriging); "
+    "its σ is the residual-kriging σ only and ignores the LUR coefficient uncertainty",
     "gp_current": "production GP: ml.interpolate.fit unchanged (C·Matérn ν=1.5 + WhiteKernel, "
     "per-cell α = 4 + 25/n_tracks, 2 optimiser restarts, seed 0)",
     "gp_no_alpha": "same kernel incl. WhiteKernel, α = 1e-10 (sklearn default): one fitted "
@@ -133,23 +146,57 @@ MODEL_NOTES = {
     "by inner CV, squared error); flag when ≥ 0.5",
     "hdbscan": "production hotspot method fitted on training cells; flag held-out cells whose "
     "centre lies inside a hotspot footprint (no score, so no AUPRC)",
-    "threshold_own_cell": "legacy baseline (track-based splits only): flag the held-out cell if "
-    "its own training-period measurement exceeds limit + margin",
+    "threshold_own_cell": "own-cell threshold (day only; track-based splits only): flag the "
+    "held-out cell if its own training-period day level exceeds the day limit + margin. Unlike "
+    "the legacy ml.baseline.flag_cells (day OR night over its limit), night is not used, "
+    "because the exceedance truth here is the day level",
+    "inner_cv": f"NW bandwidth, ridge λ and the exceedance smoother's bandwidth are chosen by "
+    f"{INNER_FOLDS}-fold inner CV over {INNER_BLOCK_M / 1000:g} km spatial blocks of the training "
+    "cells — also in the track-based schemes, where the outer split is by track. Tuning for "
+    "spatial extrapolation there is a small handicap to NW, LUR and the exceedance smoother "
+    "relative to a track-grouped inner CV (not done)",
+    "fallback": "a GP variant that fails to fit in a fold is scored as the global mean in that "
+    "fold; counts per model are in each scheme's fallback_folds",
 }
 
 RULES = {
     "primary_scheme": "spatial_block_1000m (k-fold over 1 km blocks); others are sensitivity",
-    "regression_best": (
+    "regression_selection": (
         "Day level, primary scheme. Let m* be the model with the lowest RMSE. A model is 'not "
-        "worse' than m* if the 95% paired-bootstrap CI of RMSE(model) − RMSE(m*) includes 0. "
-        "Best = the simplest not-worse model (complexity order: global_mean < idw < nw < "
-        "kriging < lur < lur_kriging < GP variants < gp_current); ties by RMSE."
+        "shown worse' than m* if the 95% paired-bootstrap CI of RMSE(model) − RMSE(m*) includes "
+        "0. Selected = the simplest model not shown worse than the lowest-RMSE model "
+        "(complexity order: global_mean < idw < nw < kriging < lur < lur_kriging < GP variants < "
+        "gp_current); ties by RMSE. 'Not shown worse' has no equivalence margin and little power "
+        "with few blocks, so it favours simple models: m* and its CI are always reported next "
+        "to the selected model, and the selection is not called 'best'."
     ),
-    "classification_best": (
+    "versus_global_mean": (
+        "Every model's RMSE is compared with global_mean's (paired 95% CI of the difference). "
+        "'No spatial model is distinguishable from the training mean' is stated only when no "
+        "model is better than global_mean by the 'beats' rule."
+    ),
+    "classification_selection": (
         "Day exceedance at +3 dB, primary scheme. Primary metric MCC (robust to the ~0.9 "
-        "base rate; flag-all scores 0). Same tie rule as regression on the paired MCC "
-        "difference; complexity order flag_all < own-cell threshold < thresholded regression "
-        "(by regression complexity) < kde_exceed < hdbscan."
+        "base rate; flag-all scores 0). Same rule as regression on the paired MCC "
+        "difference: the simplest model not shown worse than the highest-MCC model; complexity "
+        "order flag_all < own-cell threshold < thresholded regression (by regression "
+        "complexity) < kde_exceed < hdbscan."
+    ),
+    "minimum_negatives": (
+        f"Exceedance claims need ≥ {MIN_NEGATIVES} held-out cells below limit + margin in ≥ "
+        f"{MIN_NEGATIVE_GROUPS} bootstrap groups (blocks or tracks). Below that the selection is "
+        f"'{INSUFFICIENT_NEGATIVES}' and no HDBSCAN comparison is claimed."
+    ),
+    "hdbscan_comparators": (
+        "HDBSCAN is compared with flag_all, with thr_gp_current (the deployed level surface "
+        "thresholded) and with the thresholded regression-selected model (chosen by the RMSE "
+        "rule, not by MCC). The thresholded regression with the highest MCC on the same "
+        "held-out cells is reported only as 'post hoc, descriptive' (winner's curse)."
+    ),
+    "revision": (
+        "Selection wording, the vs-global-mean comparison, the HDBSCAN comparators, the "
+        "minimum-negatives rule and the observation-level CRPS restriction were revised after "
+        "an independent review, before any evaluation.json had been generated."
     ),
     "beats": (
         "Model A beats model B on a metric if the 95% paired-bootstrap CI of A − B lies "
@@ -158,7 +205,10 @@ RULES = {
     ),
     "calibration": (
         "A predictive interval family is called calibrated at 90% if the 95% CI of its "
-        "empirical 90% coverage contains 0.90."
+        "empirical 90% coverage contains 0.90. The truth is a new noisy measurement, so the "
+        "calibration statement uses gp_current[plus_alpha] (the GP's own predictive for a "
+        "measured cell); lowest CRPS is taken over observation-level families only ([obs], "
+        "[plus_alpha], gp_no_alpha[deployed]), never [latent]."
     ),
 }
 
@@ -294,65 +344,90 @@ def numpy_models(
     return out
 
 
-def gp_models(
-    train: CellSet, test: CellSet, wanted: frozenset[str], day_surface: Any | None
-) -> dict[str, RegPred]:
-    """GP family. gp_current is ml.interpolate.fit itself (or the identical surface that
-    ml.pipeline.fit_surfaces already fitted for the HDBSCAN run in the same fold)."""
+def _gp_current(train: CellSet, test: CellSet, day_surface: Any | None) -> RegPred:
+    from maunam.ml import interpolate
+
+    surface = day_surface or interpolate.fit(
+        interpolate.Observations.crowd(train.x_m, train.y_m, train.y, train.n_tracks),
+        seed=GP_SEED,
+    )
+    mean, std = surface.predict(test.x_m, test.y_m)
+    white = _white_level(surface.gp.kernel_)
+    return RegPred(
+        mean,
+        {
+            "deployed": std,
+            "latent": np.sqrt(np.maximum(std**2 - white, 0.0)),
+            "plus_alpha": np.sqrt(std**2 + _alpha(test.n_tracks)),
+        },
+        {"kernel": surface.kernel_repr, "white_db2": round(white, 3)},
+    )
+
+
+def _gp_no_alpha(train: CellSet, test: CellSet) -> RegPred:
     from sklearn.gaussian_process import GaussianProcessRegressor
 
     from maunam.ml import interpolate
 
+    prior = float(train.y.mean())
+    gp = GaussianProcessRegressor(
+        interpolate.default_kernel(), n_restarts_optimizer=2, random_state=GP_SEED
+    )
+    gp.fit(train.xy_km, train.y - prior)
+    m, s = gp.predict(test.xy_km, return_std=True)
+    white = _white_level(gp.kernel_)
+    return RegPred(
+        m + prior,
+        {"deployed": s, "latent": np.sqrt(np.maximum(s**2 - white, 0.0))},
+        {"kernel": str(gp.kernel_), "white_db2": round(white, 3)},
+    )
+
+
+def _gp_no_white(train: CellSet, test: CellSet) -> RegPred:
+    from sklearn.gaussian_process import GaussianProcessRegressor
+
+    from maunam.ml import interpolate
+
+    a_tr = _alpha(train.n_tracks)
+    prior = float(np.average(train.y, weights=1.0 / a_tr))
+    gp = GaussianProcessRegressor(
+        interpolate.default_kernel().k1,  # C·Matérn: the production kernel minus WhiteKernel
+        alpha=a_tr,
+        n_restarts_optimizer=2,
+        random_state=GP_SEED,
+    )
+    gp.fit(train.xy_km, train.y - prior)
+    m, s = gp.predict(test.xy_km, return_std=True)
+    return RegPred(
+        m + prior,
+        {"latent": s, "plus_alpha": np.sqrt(s**2 + _alpha(test.n_tracks))},
+        {"kernel": str(gp.kernel_)},
+    )
+
+
+def gp_models(
+    train: CellSet, test: CellSet, wanted: frozenset[str], day_surface: Any | None
+) -> tuple[dict[str, RegPred], dict[str, str]]:
+    """GP family, each variant fitted (and allowed to fail) on its own: (predictions, failures).
+
+    gp_current is ml.interpolate.fit itself (or the identical surface that
+    ml.pipeline.fit_surfaces already fitted for the HDBSCAN run in the same fold)."""
+    fitters: dict[str, Any] = {
+        "gp_current": lambda: _gp_current(train, test, day_surface),
+        "gp_no_alpha": lambda: _gp_no_alpha(train, test),
+        "gp_no_white": lambda: _gp_no_white(train, test),
+    }
     out: dict[str, RegPred] = {}
-    if len(train) < MIN_TRAIN_GP:
-        return out
-    a_tr, a_te = _alpha(train.n_tracks), _alpha(test.n_tracks)
-    xy, txy = train.xy_km, test.xy_km
-    if "gp_current" in wanted:
-        surface = day_surface or interpolate.fit(
-            interpolate.Observations.crowd(train.x_m, train.y_m, train.y, train.n_tracks),
-            seed=GP_SEED,
-        )
-        mean, std = surface.predict(test.x_m, test.y_m)
-        white = _white_level(surface.gp.kernel_)
-        out["gp_current"] = RegPred(
-            mean,
-            {
-                "deployed": std,
-                "latent": np.sqrt(np.maximum(std**2 - white, 0.0)),
-                "plus_alpha": np.sqrt(std**2 + a_te),
-            },
-            {"kernel": surface.kernel_repr, "white_db2": round(white, 3)},
-        )
-    if "gp_no_alpha" in wanted:
-        prior = float(train.y.mean())
-        gp = GaussianProcessRegressor(
-            interpolate.default_kernel(), n_restarts_optimizer=2, random_state=GP_SEED
-        )
-        gp.fit(xy, train.y - prior)
-        m, s = gp.predict(txy, return_std=True)
-        white = _white_level(gp.kernel_)
-        out["gp_no_alpha"] = RegPred(
-            m + prior,
-            {"deployed": s, "latent": np.sqrt(np.maximum(s**2 - white, 0.0))},
-            {"kernel": str(gp.kernel_), "white_db2": round(white, 3)},
-        )
-    if "gp_no_white" in wanted:
-        prior = float(np.average(train.y, weights=1.0 / a_tr))
-        gp = GaussianProcessRegressor(
-            interpolate.default_kernel().k1,  # C·Matérn: the production kernel minus WhiteKernel
-            alpha=a_tr,
-            n_restarts_optimizer=2,
-            random_state=GP_SEED,
-        )
-        gp.fit(xy, train.y - prior)
-        m, s = gp.predict(txy, return_std=True)
-        out["gp_no_white"] = RegPred(
-            m + prior,
-            {"latent": s, "plus_alpha": np.sqrt(s**2 + a_te)},
-            {"kernel": str(gp.kernel_)},
-        )
-    return out
+    failed: dict[str, str] = {}
+    for name in [m for m in REGRESSION_MODELS if m in wanted]:
+        if len(train) < MIN_TRAIN_GP:
+            failed[name] = f"fewer than {MIN_TRAIN_GP} training cells"
+            continue
+        try:
+            out[name] = fitters[name]()
+        except (ValueError, np.linalg.LinAlgError) as exc:
+            failed[name] = str(exc)
+    return out, failed
 
 
 # --- hotspots (production method) -------------------------------------------------------------
@@ -420,10 +495,10 @@ def run_fold(
     preds = numpy_models(train, test, inner, seed)
     wanted = frozenset(reg_models) & GP_MODELS
     if wanted:
-        try:
-            preds.update(gp_models(train, test, wanted, day_surface))
-        except (ValueError, np.linalg.LinAlgError) as exc:
-            info["gp_failed"] = str(exc)
+        gp_preds, gp_failed = gp_models(train, test, wanted, day_surface)
+        preds.update(gp_preds)
+        if gp_failed:
+            info["gp_failed"] = gp_failed
     fallback = preds["global_mean"]
     for m in reg_models:
         if m not in preds:  # GP could not be fitted: score the fold as the global mean
@@ -442,6 +517,8 @@ def run_fold(
         "zone": test.zone,
         "x": test.x_m,
         "y": test.y_m,
+        # measured (day or night) by a training track; always False under spatial blocks
+        "seen_in_train": np.isin(test.key, spec.train_cells["cell_key"].to_numpy(dtype=str)),
     }
     for m in reg_models:
         out[f"mean:{m}"] = preds[m].mean
@@ -486,7 +563,7 @@ def run_fold(
         out[f"score:{tag}:kde_exceed"] = p
         if "hdbscan" in cls_models:
             out[f"pred:{tag}:hdbscan"] = np.asarray(inside, dtype=bool)
-        if "threshold_own_cell" in cls_models:
+        if "threshold_own_cell" in cls_models:  # day level vs day limit only (see MODEL_NOTES)
             out[f"pred:{tag}:threshold_own_cell"] = np.array(
                 [k in own and own[k] >= mg for k in test.key], dtype=bool
             )
@@ -563,8 +640,15 @@ def score(
     for tkey in truths:
         tag = tkey.split(":")[1]
         truth = c[tkey].astype(bool)
+        single_class = ((w @ truth) == 0) | ((w @ ~truth) == 0)
         cls: dict[str, Any] = {
             "base_rate": ec.summarise(float(truth.mean()), (w @ truth) / w.sum(axis=1)),
+            "n_positive": int(truth.sum()),
+            "n_negative": int((~truth).sum()),
+            "n_groups_with_negative": len(np.unique(groups[~truth])),
+            # replicates whose resampled truth has one class: MCC and balanced accuracy are
+            # undefined there for every model, so they drop out of all CIs together (paired)
+            "n_bootstrap_reps_single_class": int(single_class.sum()),
             "models": {},
         }
         reps["cls"][tag] = {}
@@ -668,6 +752,39 @@ class SchemeResult:
     collected: dict[str, NDArray[Any]]
 
 
+def subset(c: dict[str, NDArray[Any]], mask: NDArray[np.bool_]) -> dict[str, NDArray[Any]]:
+    return {k: v[mask] for k, v in c.items()}
+
+
+def fold_diagnostics(infos: list[dict[str, Any]], reg_models: tuple[str, ...]) -> dict[str, Any]:
+    """Counts over folds: GP variants scored as the global mean, failed HDBSCAN fits, and
+    variogram fits that are not estimates (pure-nugget fallback or a parameter on a bound)."""
+    fallback = {m: 0 for m in reg_models if m in GP_MODELS}
+    for i in infos:
+        for m in i.get("fallback_to_global_mean", []):
+            fallback[m] = fallback.get(m, 0) + 1
+    vg: dict[str, Any] = {}
+    for m in ("kriging", "lur_kriging"):
+        fits = [(i.get("models") or {}).get(m, {}).get("variogram") for i in infos]
+        fits = [f for f in fits if f]
+        if not fits:
+            continue
+        bounds: dict[str, int] = {}
+        for f in fits:
+            for b in f.get("at_bound", []):
+                bounds[b] = bounds.get(b, 0) + 1
+        vg[m] = {
+            "n_folds": len(fits),
+            "not_fitted": sum(1 for f in fits if not f.get("fitted", True)),
+            "any_parameter_at_bound": sum(1 for f in fits if f.get("at_bound")),
+            "at_bound": dict(sorted(bounds.items())),
+        }
+    out: dict[str, Any] = {"fallback_folds": fallback, "variogram_fits": vg}
+    if any("hdbscan" in i for i in infos):
+        out["hdbscan_failed_folds"] = sum(1 for i in infos if "failed" in i.get("hdbscan", {}))
+    return out
+
+
 def run_scheme(
     name: str,
     folds: list[FoldSpec],
@@ -678,7 +795,10 @@ def run_scheme(
     cfg: Config,
     cell_m: float,
     n_boot: int | None = None,
+    unseen_subset: bool = False,
 ) -> SchemeResult | None:
+    """Run and score the folds. With `unseen_subset` (track-based schemes) the held-out cells
+    that no training track measured are also scored on their own (`unseen_cells`)."""
     t0 = time.perf_counter()
     parts, infos = [], []
     for spec in folds:
@@ -699,8 +819,15 @@ def run_scheme(
     if not parts:
         return None
     c = concat_folds(parts)
-    block, reps = score(c, cfg.n_boot if n_boot is None else n_boot, cfg.seed)
+    nb = cfg.n_boot if n_boot is None else n_boot
+    block, reps = score(c, nb, cfg.seed)
     block["n_folds_scored"] = len(parts)
+    block.update(fold_diagnostics(infos, reg_models))
+    if unseen_subset:
+        unseen = ~c["seen_in_train"].astype(bool)
+        block["unseen_cells"] = (
+            score(subset(c, unseen), nb, cfg.seed)[0] if unseen.any() else {"n_cells": 0}
+        )
     block["folds"] = infos
     block["runtime_s"] = round(time.perf_counter() - t0, 1)
     return SchemeResult(block, reps, c)
@@ -715,30 +842,90 @@ def _cls_complexity(m: str) -> float:
     return CLS_COMPLEXITY_EXTRA.get(m, 9)
 
 
+def _fmt(d: dict[str, Any] | None, digits: int = 2) -> str:
+    """'value (95% CI lo to hi)' for verdict sentences; numbers come from the computed block."""
+    if not d or d.get("value") is None:
+        return "n/a"
+    lo, hi = d.get("ci95") or [None, None]
+    text = f"{d['value']:.{digits}f}"
+    if lo is not None and hi is not None:
+        text += f" (95% CI {lo:.{digits}f} to {hi:.{digits}f})"
+    return text
+
+
 def regression_verdict(reps: dict[str, Any]) -> dict[str, Any]:
+    """RULES regression_selection and versus_global_mean."""
     point = {m: r["point"]["rmse"] for m, r in reps.items()}
     m_low = min(point, key=lambda m: (point[m], REG_COMPLEXITY.get(m, 9)))
     diffs = {m: paired(reps[m]["rmse"], reps[m_low]["rmse"], point[m], point[m_low]) for m in point}
     not_worse = [m for m in point if m == m_low or compare(diffs[m], False) != "worse"]
-    best = min(not_worse, key=lambda m: (REG_COMPLEXITY.get(m, 9), point[m]))
+    sel = min(not_worse, key=lambda m: (REG_COMPLEXITY.get(m, 9), point[m]))
+
+    def rmse(m: str) -> dict[str, Any]:
+        return ec.summarise(point[m], reps[m]["rmse"])
+
     out: dict[str, Any] = {
         "lowest_rmse_model": m_low,
-        "not_worse_than_lowest": sorted(not_worse, key=lambda m: REG_COMPLEXITY.get(m, 9)),
-        "best": best,
+        "lowest_rmse": rmse(m_low),
+        "not_shown_worse_than_lowest": sorted(not_worse, key=lambda m: REG_COMPLEXITY.get(m, 9)),
+        "simplest_not_worse": sel,
+        "simplest_not_worse_rmse": rmse(sel),
         "rmse_minus_lowest": diffs,
     }
-    for ref in ("gp_current", "global_mean"):
-        if ref in reps and ref != best:
-            d = paired(reps[ref]["rmse"], reps[best]["rmse"], point[ref], point[best])
-            out[f"{ref}_minus_best_rmse"] = d
-            out[f"best_vs_{ref}"] = compare(
-                paired(reps[best]["rmse"], reps[ref]["rmse"], point[best], point[ref]), False
-            )
+    if "gp_current" in reps:
+        out["gp_current_rmse"] = rmse("gp_current")
+        out["gp_current_minus_lowest_rmse"] = diffs["gp_current"]
+        out["gp_current_vs_lowest"] = compare(diffs["gp_current"], False)
+    if "global_mean" in reps:
+        vs: dict[str, Any] = {}
+        for m in point:
+            if m == "global_mean":
+                continue
+            d = paired(reps[m]["rmse"], reps["global_mean"]["rmse"], point[m], point["global_mean"])
+            vs[m] = {**d, "model_is": compare(d, False)}
+        out["rmse_minus_global_mean"] = vs
+        out["better_than_global_mean"] = sorted(
+            (m for m, d in vs.items() if d["model_is"] == "better"),
+            key=lambda m: REG_COMPLEXITY.get(m, 9),
+        )
+        out["worse_than_global_mean"] = sorted(
+            (m for m, d in vs.items() if d["model_is"] == "worse"),
+            key=lambda m: REG_COMPLEXITY.get(m, 9),
+        )
     return out
 
 
-def classification_verdict(reps: dict[str, Any]) -> dict[str, Any]:
-    point = {m: r["point"]["mcc"] for m, r in reps.items()}
+def negatives_ok(counts: dict[str, Any]) -> bool:
+    return (
+        int(counts.get("n_negative") or 0) >= MIN_NEGATIVES
+        and int(counts.get("n_groups_with_negative") or 0) >= MIN_NEGATIVE_GROUPS
+    )
+
+
+def classification_verdict(
+    reps: dict[str, Any], counts: dict[str, Any], level_selected: str | None
+) -> dict[str, Any]:
+    """RULES classification_selection, minimum_negatives and hdbscan_comparators.
+
+    `counts` is the scored margin block (n_negative, n_groups_with_negative, …);
+    `level_selected` is the regression rule's selection, which fixes the thresholded comparator
+    before any classification result is looked at."""
+    out: dict[str, Any] = {
+        "n_negative": counts.get("n_negative"),
+        "n_groups_with_negative": counts.get("n_groups_with_negative"),
+        "n_positive": counts.get("n_positive"),
+        "n_bootstrap_reps_single_class": counts.get("n_bootstrap_reps_single_class"),
+        "minimum": {"negatives": MIN_NEGATIVES, "groups_with_negative": MIN_NEGATIVE_GROUPS},
+    }
+    if not negatives_ok(counts):
+        out["insufficient_negatives"] = True
+        out["simplest_not_worse"] = INSUFFICIENT_NEGATIVES
+        return out
+    out["insufficient_negatives"] = False
+    point = {m: r["point"]["mcc"] for m, r in reps.items() if np.isfinite(r["point"]["mcc"])}
+    if not point:  # no positives: MCC undefined for every model
+        out["simplest_not_worse"] = "undefined (single-class truth)"
+        return out
     m_high = max(point, key=lambda m: (point[m], -_cls_complexity(m)))
     not_worse = [
         m
@@ -747,25 +934,48 @@ def classification_verdict(reps: dict[str, Any]) -> dict[str, Any]:
         or compare(paired(reps[m]["mcc"], reps[m_high]["mcc"], point[m], point[m_high]), True)
         != "worse"
     ]
-    best = min(not_worse, key=lambda m: (_cls_complexity(m), -point[m]))
-    thr = [m for m in point if m.startswith("thr_")]
-    best_thr = max(thr, key=lambda m: (point[m], -_cls_complexity(m))) if thr else None
-    out: dict[str, Any] = {
+    sel = min(not_worse, key=lambda m: (_cls_complexity(m), -point[m]))
+    out |= {
         "highest_mcc_model": m_high,
-        "not_worse_than_highest": sorted(not_worse, key=_cls_complexity),
-        "best": best,
-        "best_thresholded_regression": best_thr,
+        "highest_mcc": ec.summarise(point[m_high], reps[m_high]["mcc"]),
+        "not_shown_worse_than_highest": sorted(not_worse, key=_cls_complexity),
+        "simplest_not_worse": sel,
+        "simplest_not_worse_mcc": ec.summarise(point[sel], reps[sel]["mcc"]),
     }
+
+    def vs_hdbscan(ref: str) -> dict[str, Any]:
+        h, o = reps["hdbscan"], reps[ref]
+        block: dict[str, Any] = {"comparator": ref}
+        for metric in ("f1", "mcc", "balanced_accuracy"):
+            d = paired(h[metric], o[metric], h["point"][metric], o["point"][metric])
+            block[metric] = {**d, "hdbscan_is": compare(d, True)}
+        return block
+
+    thr_sel = f"thr_{level_selected}" if level_selected else None
+    out["thr_level_selected"] = thr_sel
     if "hdbscan" in reps:
-        h = reps["hdbscan"]
-        for ref in [r for r in ("flag_all", best_thr) if r]:
-            o = reps[ref]
-            block = {}
-            for metric in ("f1", "mcc", "balanced_accuracy"):
-                d = paired(h[metric], o[metric], h["point"][metric], o["point"][metric])
-                block[metric] = {**d, "hdbscan_is": compare(d, True)}
-            out[f"hdbscan_minus_{'flag_all' if ref == 'flag_all' else 'best_thresholded'}"] = block
+        pre = {"flag_all": "flag_all", "thr_gp_current": "thr_gp_current"}
+        if thr_sel and thr_sel in reps:
+            pre["thr_level_selected"] = thr_sel
+        for key, ref in pre.items():
+            if ref in reps:
+                out[f"hdbscan_minus_{key}"] = vs_hdbscan(ref)
+    thr = [m for m in point if m.startswith("thr_")]
+    if thr:
+        post = max(thr, key=lambda m: (point[m], -_cls_complexity(m)))
+        ph: dict[str, Any] = {
+            "label": "post hoc, descriptive: chosen by max MCC on the same held-out cells",
+            "model": post,
+        }
+        if "hdbscan" in reps:
+            ph["hdbscan_minus"] = vs_hdbscan(post)
+        out["post_hoc_max_mcc_thresholded"] = ph
     return out
+
+
+def _family_is_obs_level(name: str) -> bool:
+    variant = name.split("[", 1)[1].rstrip("]") if "[" in name else ""
+    return variant in OBS_LEVEL_FAMILIES or name in OBS_LEVEL_EXTRA
 
 
 def calibration_verdict(block: dict[str, Any]) -> dict[str, Any]:
@@ -778,10 +988,23 @@ def calibration_verdict(block: dict[str, Any]) -> dict[str, Any]:
             "ci95": cov["ci95"],
             "calibrated_at_90": bool(lo is not None and lo <= 0.9 <= hi),
             "crps_db": cal["crps_db"]["value"],
+            "observation_level": _family_is_obs_level(name),
         }
-    valid = {k: v for k, v in rows.items() if v["crps_db"] is not None}
+    valid = {k: v for k, v in rows.items() if v["crps_db"] is not None and v["observation_level"]}
     best = min(valid, key=lambda k: valid[k]["crps_db"]) if valid else None
-    return {"by_interval_family": rows, "lowest_crps": best}
+    return {
+        "by_interval_family": rows,
+        "lowest_crps_observation_level": best,
+        "crps_compared_over": sorted(valid),
+    }
+
+
+def _calibrated_word(row: dict[str, Any]) -> str:
+    return "calibrated" if row["calibrated_at_90"] else "not calibrated"
+
+
+def _coverage_text(row: dict[str, Any]) -> str:
+    return _fmt({"value": row["coverage_90"], "ci95": row["ci95"]}, 3)
 
 
 def recommendation(city: str, v: dict[str, Any]) -> list[str]:
@@ -789,44 +1012,87 @@ def recommendation(city: str, v: dict[str, Any]) -> list[str]:
     out = []
     reg = v.get("regression_day")
     if reg:
-        best = reg["best"]
-        line = f"{city}: level surface — best by the pre-declared rule is '{best}'"
-        if best != "gp_current" and "best_vs_gp_current" in reg:
-            line += f"; current GP relative to it (RMSE): {_inv(reg['best_vs_gp_current'])}"
-        if "best_vs_global_mean" in reg:
-            line += f"; '{best}' relative to the global mean (RMSE): {reg['best_vs_global_mean']}"
-        elif best == "global_mean":
-            line += "; no spatial model is distinguishable from predicting the training mean"
+        sel, low = reg["simplest_not_worse"], reg["lowest_rmse_model"]
+        line = (
+            f"{city}: day level — lowest RMSE '{low}' {_fmt(reg.get('lowest_rmse'))} dB; simplest "
+            f"model not shown worse than it (pre-declared rule; not an equivalence test): '{sel}' "
+            f"{_fmt(reg.get('simplest_not_worse_rmse'))} dB"
+        )
+        if "gp_current_vs_lowest" in reg and low != "gp_current":
+            line += (
+                f"; GP as deployed {_fmt(reg.get('gp_current_rmse'))} dB, relative to "
+                f"'{low}': {reg['gp_current_vs_lowest']}"
+            )
+        if "better_than_global_mean" in reg:
+            better = reg["better_than_global_mean"]
+            if better:
+                line += (
+                    "; models with lower RMSE than the training mean (paired CI excludes 0): "
+                    + ", ".join(f"'{m}'" for m in better)
+                )
+            elif reg.get("worse_than_global_mean"):
+                line += (
+                    "; no spatial model has lower RMSE than the training mean (paired CI); "
+                    "worse than it: " + ", ".join(f"'{m}'" for m in reg["worse_than_global_mean"])
+                )
+            else:
+                line += "; no spatial model is distinguishable from the training mean"
         out.append(line + ".")
     cls = v.get("classification_day_3db")
     if cls:
-        line = f"{city}: exceedance (+3 dB) — best by MCC rule is '{cls['best']}'"
-        hf = cls.get("hdbscan_minus_flag_all")
-        if hf:
-            line += (
-                f"; HDBSCAN vs flag-all: F1 {hf['f1']['hdbscan_is']}, MCC {hf['mcc']['hdbscan_is']}"
+        counts = (
+            f"{cls.get('n_negative')} held-out cells below limit + 3 dB in "
+            f"{cls.get('n_groups_with_negative')} bootstrap groups"
+        )
+        if cls.get("insufficient_negatives"):
+            out.append(
+                f"{city}: exceedance (+3 dB) — insufficient negatives ({counts}; the pre-declared "
+                f"minimum is {MIN_NEGATIVES} in {MIN_NEGATIVE_GROUPS}): no model selection and no "
+                "HDBSCAN comparison is claimed."
             )
-        hb = cls.get("hdbscan_minus_best_thresholded")
-        if hb:
-            line += (
-                f"; HDBSCAN vs best thresholded regression ('{cls['best_thresholded_regression']}'):"
-                f" MCC {hb['mcc']['hdbscan_is']}, F1 {hb['f1']['hdbscan_is']}"
+        else:
+            line = (
+                f"{city}: exceedance (+3 dB; {counts}) — highest MCC '{cls['highest_mcc_model']}' "
+                f"{_fmt(cls.get('highest_mcc'), 3)}; simplest model not shown worse than it: "
+                f"'{cls['simplest_not_worse']}' {_fmt(cls.get('simplest_not_worse_mcc'), 3)}"
             )
-        out.append(line + ".")
+            hf = cls.get("hdbscan_minus_flag_all")
+            if hf:
+                line += (
+                    f"; HDBSCAN vs flag-all: F1 {hf['f1']['hdbscan_is']}, "
+                    f"MCC {hf['mcc']['hdbscan_is']}"
+                )
+            hg = cls.get("hdbscan_minus_thr_gp_current")
+            if hg:
+                line += f"; HDBSCAN vs thresholded deployed GP: MCC {hg['mcc']['hdbscan_is']}"
+            hs = cls.get("hdbscan_minus_thr_level_selected")
+            if hs and hs["comparator"] != "thr_gp_current":
+                line += (
+                    f"; HDBSCAN vs thresholded level-selected model ('{hs['comparator']}'): "
+                    f"MCC {hs['mcc']['hdbscan_is']}"
+                )
+            out.append(line + ".")
     cal = v.get("calibration_day")
     if cal:
-        gp = cal["by_interval_family"].get("gp_current[deployed]")
-        if gp:
-            state = "calibrated" if gp["calibrated_at_90"] else "not calibrated"
-            out.append(
-                f"{city}: the deployed GP σ (the map's mask) is {state} at 90% "
-                f"(lowest CRPS: '{cal['lowest_crps']}')."
+        fams = cal["by_interval_family"]
+        pa, dep = fams.get("gp_current[plus_alpha]"), fams.get("gp_current[deployed]")
+        if pa:
+            line = (
+                f"{city}: the GP's model-consistent 90% interval for a new measured cell "
+                f"(σ² = deployed σ² + α) is {_calibrated_word(pa)} (coverage "
+                f"{_coverage_text(pa)})"
             )
+            if dep:
+                line += (
+                    "; the deployed σ alone (the map's mask), used as a predictor of a new phone "
+                    f"measurement, is {_calibrated_word(dep)} (coverage {_coverage_text(dep)})"
+                )
+            line += (
+                "; lowest CRPS among observation-level interval families: "
+                f"'{cal['lowest_crps_observation_level']}'"
+            )
+            out.append(line + ".")
     return out
-
-
-def _inv(word: str) -> str:
-    return {"better": "worse", "worse": "better"}.get(word, word)
 
 
 # --- one city ---------------------------------------------------------------------------------
@@ -911,13 +1177,17 @@ def sparse_curves(
     prepared: pd.DataFrame,
     ctx: ed.CityContext,
     cov_table: pd.DataFrame,
-    best_reg: str,
-    best_thr: str | None,
+    level_selected: str,
     cfg: Config,
 ) -> dict[str, Any]:
-    """Primary scheme rerun on random subsets of whole tracks (point estimates per repeat)."""
-    extra = [best_thr[4:]] if best_thr and best_thr.startswith("thr_") else []
-    reg_models = tuple(dict.fromkeys(["global_mean", best_reg, "gp_current", *extra]))
+    """Primary scheme rerun on random subsets of whole tracks (point estimates per repeat).
+
+    Exceedance comparators are the pre-declared ones (flag-all, the thresholded deployed GP and
+    the thresholded regression-selected model), never a model picked by MCC."""
+    reg_models = tuple(dict.fromkeys(["global_mean", level_selected, "gp_current"]))
+    cls_models = tuple(
+        dict.fromkeys(["hdbscan", "flag_all", "thr_gp_current", f"thr_{level_selected}"])
+    )
     tracks = np.array(sorted(prepared["track"].unique().tolist()), dtype=str)
     rows = []
     for frac in (*cfg.sparse_fractions, 1.0):
@@ -954,7 +1224,7 @@ def sparse_curves(
                 "n_day_cells": res.block["n_cells"],
                 "rmse": {m: ec.rnd(res.reps["reg"][m]["point"]["rmse"]) for m in reg_models},
             }
-            for m in [x for x in ("hdbscan", "flag_all", best_thr, "thr_gp_current") if x]:
+            for m in cls_models:
                 if m in cls:
                     row.setdefault("f1", {})[m] = ec.rnd(cls[m]["point"]["f1"])
                     row.setdefault("mcc", {})[m] = ec.rnd(cls[m]["point"]["mcc"])
@@ -979,7 +1249,11 @@ def sparse_curves(
             }
         curve[f"{frac:g}"] = agg
     return {
-        "models": {"regression": list(reg_models), "classification_margin_db": PRIMARY_MARGIN_DB},
+        "models": {
+            "regression": list(reg_models),
+            "classification": list(cls_models),
+            "classification_margin_db": PRIMARY_MARGIN_DB,
+        },
         "scheme": f"spatial_block_{int(cfg.primary_block_m)}m",
         "track_subsample_seed": f"{cfg.seed} + 1000·repeat + round(100·fraction)",
         "mean_over_repeats": curve,
@@ -1070,7 +1344,9 @@ def evaluate_city(
 
     log.info("%s: leave-track-out", city_id)
     tf = list(track_folds(prepared, ctx, "day", cfg.n_folds, cfg.seed))
-    res = run_scheme("track", tf, "day", cov_table, all_reg, cls_track, cfg, cell_m)
+    res = run_scheme(
+        "track", tf, "day", cov_table, all_reg, cls_track, cfg, cell_m, unseen_subset=True
+    )
     if res is not None:
         results["track_group_kfold"] = res
         schemes["track_group_kfold"] = {
@@ -1081,7 +1357,9 @@ def evaluate_city(
 
     log.info("%s: temporal split", city_id)
     tmp = list(temporal_folds(prepared, ctx, "day"))
-    res = run_scheme("temporal", tmp, "day", cov_table, all_reg, cls_track, cfg, cell_m)
+    res = run_scheme(
+        "temporal", tmp, "day", cov_table, all_reg, cls_track, cfg, cell_m, unseen_subset=True
+    )
     if res is not None:
         results["temporal"] = res
         schemes["temporal"] = {
@@ -1095,38 +1373,44 @@ def evaluate_city(
     if primary in results:
         p = results[primary]
         verdict["regression_day"] = regression_verdict(p.reps["reg"])
-        tag = f"{PRIMARY_MARGIN_DB:g}"
-        if tag in p.reps["cls"]:
-            verdict["classification_day_3db"] = classification_verdict(p.reps["cls"][tag])
-        if "0" in p.reps["cls"]:
-            verdict["classification_day_0db"] = classification_verdict(p.reps["cls"]["0"])
+        sel = verdict["regression_day"]["simplest_not_worse"]
+        for tag, key in (
+            (f"{PRIMARY_MARGIN_DB:g}", "classification_day_3db"),
+            ("0", "classification_day_0db"),
+        ):
+            if tag in p.reps["cls"]:
+                verdict[key] = classification_verdict(
+                    p.reps["cls"][tag], p.block["classification"][f"margin_{tag}db"], sel
+                )
         verdict["calibration_day"] = calibration_verdict(p.block["calibration"])
-        best = verdict["regression_day"]["best"]
         out["failure_cases"] = {
-            "model": best,
+            "model": sel,
+            "model_role": "simplest model not shown worse than the lowest-RMSE model",
             "scheme": primary,
-            "worst_cells": failure_cases(p.collected, best, ctx),
+            "worst_cells": failure_cases(p.collected, sel, ctx),
         }
         if cfg.sparse_repeats > 0:
             log.info("%s: sparse-data degradation", city_id)
-            out["sparse_data"] = sparse_curves(
-                prepared,
-                ctx,
-                cov_table,
-                best,
-                (verdict.get("classification_day_3db") or {}).get("best_thresholded_regression"),
-                cfg,
+            out["sparse_data"] = sparse_curves(prepared, ctx, cov_table, sel, cfg)
+    verdict["other_schemes"] = {}
+    for name, r in results.items():
+        if name == primary:
+            continue
+        rv = regression_verdict(r.reps["reg"])
+        row = {
+            "regression_day_simplest_not_worse": rv["simplest_not_worse"],
+            "regression_day_lowest_rmse": rv["lowest_rmse_model"],
+            "regression_day_better_than_global_mean": rv.get("better_than_global_mean"),
+        }
+        tag = f"{PRIMARY_MARGIN_DB:g}"
+        if tag in r.reps["cls"]:
+            cv = classification_verdict(
+                r.reps["cls"][tag],
+                r.block["classification"][f"margin_{tag}db"],
+                rv["simplest_not_worse"],
             )
-    verdict["other_schemes"] = {
-        name: {"regression_day_best": regression_verdict(r.reps["reg"])["best"]}
-        | (
-            {"classification_day_3db_best": classification_verdict(r.reps["cls"]["3"])["best"]}
-            if "3" in r.reps["cls"]
-            else {}
-        )
-        for name, r in results.items()
-        if name != primary
-    }
+            row["classification_day_3db_simplest_not_worse"] = cv["simplest_not_worse"]
+        verdict["other_schemes"][name] = row
     verdict["recommendation"] = recommendation(
         CITIES[city_id].name if city_id in CITIES else city_id, verdict
     )
@@ -1207,25 +1491,29 @@ def _jsonable(o: Any) -> Any:
 
 def overall_verdict(cities: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {"per_city": {}, "recommendation": []}
-    hdb_beats_flag_all = []
     for cid, c in cities.items():
         v = c.get("verdict", {})
         reg = v.get("regression_day", {})
         cls = v.get("classification_day_3db", {})
-        hf = cls.get("hdbscan_minus_flag_all", {})
-        hb = cls.get("hdbscan_minus_best_thresholded", {})
+
+        def word(key: str, metric: str, cls: dict[str, Any] = cls) -> str | None:
+            return ((cls.get(key) or {}).get(metric) or {}).get("hdbscan_is")
+
         out["per_city"][cid] = {
-            "best_level_model": reg.get("best"),
-            "best_exceedance_model_3db": cls.get("best"),
-            "hdbscan_vs_flag_all_f1": (hf.get("f1") or {}).get("hdbscan_is"),
-            "hdbscan_vs_flag_all_mcc": (hf.get("mcc") or {}).get("hdbscan_is"),
-            "hdbscan_vs_best_thresholded_mcc": (hb.get("mcc") or {}).get("hdbscan_is"),
+            "name": CITIES[cid].name if cid in CITIES else cid,
+            "level_simplest_not_worse": reg.get("simplest_not_worse"),
+            "level_lowest_rmse": reg.get("lowest_rmse_model"),
+            "level_better_than_global_mean": reg.get("better_than_global_mean"),
+            "exceedance_simplest_not_worse_3db": cls.get("simplest_not_worse"),
+            "exceedance_insufficient_negatives": cls.get("insufficient_negatives"),
+            "exceedance_n_negative": cls.get("n_negative"),
+            "exceedance_n_groups_with_negative": cls.get("n_groups_with_negative"),
+            "hdbscan_vs_flag_all_f1": word("hdbscan_minus_flag_all", "f1"),
+            "hdbscan_vs_flag_all_mcc": word("hdbscan_minus_flag_all", "mcc"),
+            "hdbscan_vs_thr_gp_current_mcc": word("hdbscan_minus_thr_gp_current", "mcc"),
+            "hdbscan_vs_thr_level_selected_mcc": word("hdbscan_minus_thr_level_selected", "mcc"),
         }
-        hdb_beats_flag_all.append((hf.get("f1") or {}).get("hdbscan_is") == "better")
         out["recommendation"] += v.get("recommendation", [])
-    out["hdbscan_beats_flag_all_on_f1_in_every_city"] = bool(hdb_beats_flag_all) and all(
-        hdb_beats_flag_all
-    )
     out["actions"] = actions(out["per_city"])
     return out
 
@@ -1234,37 +1522,66 @@ def actions(per_city: dict[str, dict[str, Any]]) -> list[str]:
     """What to keep and what to change, chosen by fixed conditions on the verdict fields."""
     if not per_city:
         return []
-    rows = per_city.values()
     out = []
-    hdb_adds = [
-        r["hdbscan_vs_flag_all_mcc"] == "better"
-        and r["hdbscan_vs_best_thresholded_mcc"] in ("better", "not distinguishable")
-        for r in rows
-    ]
-    if not any(r["hdbscan_vs_flag_all_f1"] == "better" for r in rows):
+
+    def names(rows: list[dict[str, Any]]) -> str:
+        return ", ".join(str(r.get("name")) for r in rows)
+
+    rows = list(per_city.values())
+    scored = [r for r in rows if r.get("exceedance_insufficient_negatives") is False]
+    short = [r for r in rows if r.get("exceedance_insufficient_negatives") is not False]
+    if short:
+        out.append(
+            f"Make no exceedance-detector claim (HDBSCAN or otherwise) for {names(short)}: too few "
+            f"held-out cells below limit + 3 dB (pre-declared minimum {MIN_NEGATIVES} in "
+            f"{MIN_NEGATIVE_GROUPS} bootstrap groups)."
+        )
+    if scored and not any(r.get("hdbscan_vs_flag_all_f1") == "better" for r in scored):
         out.append(
             "Do not present HDBSCAN hotspots as a better exceedance detector than flagging every "
-            "measured street: in no city do they beat flag-all on F1. Keep clusters as a "
-            "ranking and communication layer (which contiguous loud areas to survey first), "
-            "and report exceedance per cell."
+            f"measured street: they do not beat flag-all on F1 in {names(scored)}. Keep clusters "
+            "as a ranking and communication layer (which contiguous loud areas to survey "
+            "first), and report exceedance per cell."
         )
-    if not all(hdb_adds):
-        out.append(
-            "Where HDBSCAN does not beat both flag-all and the best thresholded regression on "
-            "MCC, use the thresholded level surface (or flag-all) for exceedance claims."
+    not_adding = [
+        r
+        for r in scored
+        if not (
+            r.get("hdbscan_vs_flag_all_mcc") == "better"
+            and r.get("hdbscan_vs_thr_gp_current_mcc") in ("better", "not distinguishable")
+            and r.get("hdbscan_vs_thr_level_selected_mcc", "not distinguishable")
+            in ("better", "not distinguishable", None)
         )
-    bests = {r["best_level_model"] for r in rows}
-    if bests and "gp_current" not in bests:
+    ]
+    if not_adding:
         out.append(
-            "The production GP is not the best level model by the pre-declared rule in any "
-            f"city (best: {', '.join(sorted(b for b in bests if b))}); keep it only if its "
-            "uncertainty output is needed and its calibration below is acceptable."
+            f"In {names(not_adding)} HDBSCAN does not beat flag-all on MCC while matching the "
+            "pre-declared thresholded level surfaces (deployed GP; regression-selected model): "
+            "use a thresholded level surface (or flag-all) for exceedance claims there."
         )
-    if "global_mean" in bests:
+    sel = {str(r["level_simplest_not_worse"]) for r in rows if r.get("level_simplest_not_worse")}
+    low = {str(r["level_lowest_rmse"]) for r in rows if r.get("level_lowest_rmse")}
+    if sel and "gp_current" not in sel:
+        gp_low = "gp_current" in low
         out.append(
-            "In at least one city no spatial model is distinguishable from the training mean "
-            "under spatial-block CV: maps of unmeasured streets there are not supported by "
-            "the data."
+            "In no city is the production GP the simplest model not shown worse than the "
+            f"lowest-RMSE model (selected: {', '.join(sorted(sel))}; lowest RMSE: "
+            f"{', '.join(sorted(low))}"
+            + (
+                "; where the GP has the lowest RMSE, the simpler model was only not shown "
+                "worse than it"
+                if gp_low
+                else ""
+            )
+            + "); keep it only if its uncertainty output is needed and its calibration below is "
+            "acceptable."
+        )
+    flat = [r for r in rows if r.get("level_better_than_global_mean") == []]
+    if flat:
+        out.append(
+            f"In {names(flat)} no model has a lower day RMSE than the city-wide training mean "
+            "with a paired CI excluding 0 under spatial-block CV: the held-out data do not show "
+            "that the level map predicts unmeasured streets better than that constant."
         )
     return out
 
@@ -1319,8 +1636,13 @@ def run(
             "models": MODEL_NOTES,
             "rules": RULES,
             "metric_conventions": "precision undefined (null) with no flagged cells; MCC = 0 for "
-            "a constant predictor; AUPRC = step-wise average precision, only for models with a "
-            "score; CRPS for a Gaussian predictive distribution",
+            "a constant predictor when both classes are present, undefined (null) when the "
+            "held-out truth has one class; bootstrap replicates with one-class truth are dropped "
+            "for every model alike (count per margin: n_bootstrap_reps_single_class); AUPRC = "
+            "step-wise average precision, only for models with a score; CRPS for a Gaussian "
+            "predictive distribution",
+            "unseen_cells": "track-based schemes also score the held-out cells that no training "
+            "track measured (unseen_cells); under spatial blocks every held-out cell is unseen",
         },
         "cities": city_out,
         "verdict": overall_verdict(city_out),

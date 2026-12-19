@@ -206,9 +206,27 @@ def _evaluation() -> dict:
             "n_flagged": 8,
         },
     }
-    cls = {"base_rate": _ci(0.941, 0.9, 0.97), "n_cells": 10, "models": models}
+    cls = {
+        "base_rate": _ci(0.941, 0.9, 0.97),
+        "n_cells": 10,
+        "n_negative": 4,
+        "n_groups_with_negative": 3,
+        "n_bootstrap_reps_single_class": 7,
+        "models": models,
+    }
     day = {
         "n_cells": 10,
+        "n_folds_scored": 10,
+        "fallback_folds": {"gp_current": 0, "gp_no_alpha": 2, "gp_no_white": 0},
+        "variogram_fits": {
+            "kriging": {
+                "n_folds": 10,
+                "not_fitted": 1,
+                "any_parameter_at_bound": 3,
+                "at_bound": {"nugget_lower": 3},
+            }
+        },
+        "hdbscan_failed_folds": 0,
         "regression": reg,
         "classification": {"margin_3db": cls, "margin_0db": cls},
         "calibration": {
@@ -232,12 +250,36 @@ def _evaluation() -> dict:
             "matches": True,
         },
         "schemes": {
-            "spatial_block_1000m": {"day": day, "night": {"n_cells": 2, "regression": reg}}
+            "spatial_block_1000m": {"day": day, "night": {"n_cells": 2, "regression": reg}},
+            "track_group_kfold": {
+                "day": {
+                    "n_cells": 8,
+                    "regression": reg,
+                    "unseen_cells": {"n_cells": 3, "regression": reg},
+                }
+            },
         },
         "verdict": {
             "scheme": "spatial_block_1000m",
-            "regression_day": {"best": "idw"},
-            "classification_day_3db": {"best": "thr_idw"},
+            "regression_day": {
+                "simplest_not_worse": "idw",
+                "simplest_not_worse_rmse": _ci(9.1, 8.0, 10.0),
+                "lowest_rmse_model": "global_mean",
+                "lowest_rmse": _ci(9.0, 8.0, 10.0),
+                "better_than_global_mean": [],
+            },
+            "classification_day_3db": {
+                "simplest_not_worse": "insufficient negatives",
+                "insufficient_negatives": True,
+                "n_negative": 4,
+                "n_groups_with_negative": 3,
+            },
+            "other_schemes": {
+                "track_group_kfold": {
+                    "regression_day_simplest_not_worse": "global_mean",
+                    "regression_day_lowest_rmse": "idw",
+                }
+            },
         },
         "failure_cases": {
             "model": "idw",
@@ -260,8 +302,8 @@ def _evaluation() -> dict:
                 "0.5": {
                     "n_repeats": 3,
                     "rmse": {"idw": 10.5},
-                    "f1": {"hdbscan": 0.2},
-                    "mcc": {"hdbscan": 0.01},
+                    "f1": {"hdbscan": 0.2, "thr_idw": 0.9},
+                    "mcc": {"hdbscan": 0.01, "thr_idw": None},  # undefined MCC → n/a
                 }
             },
         },
@@ -276,7 +318,15 @@ def _evaluation() -> dict:
         },
         "cities": {"chennai": city, "bengaluru": city},
         "verdict": {
-            "per_city": {"chennai": {"best_level_model": "idw", "hdbscan_vs_flag_all_f1": "worse"}},
+            "per_city": {
+                "chennai": {
+                    "level_simplest_not_worse": "idw",
+                    "level_lowest_rmse": "global_mean",
+                    "exceedance_simplest_not_worse_3db": "insufficient negatives",
+                    "exceedance_insufficient_negatives": True,
+                    "hdbscan_vs_flag_all_f1": "worse",
+                }
+            },
             "recommendation": ["Chennai: a recommendation."],
             "actions": ["An action."],
         },
@@ -294,14 +344,25 @@ def test_eval_blocks_render_from_evaluation_json() -> None:
     out = rt.render_text(EVAL_DOC, ctx)
     assert "not been generated" not in out
     assert "| Day level RMSE, deployed GP (dB) | 9.80 (8.00–10.00) | 9.80 (8.00–10.00) |" in out
-    assert "`idw` 9.10 (8.00–10.00)" in out
+    assert "`idw` 9.10 (8.00–10.00)" in out  # selected model with its CI
+    assert "`global_mean` 9.00 (8.00–10.00)" in out  # lowest-RMSE model always next to it
+    assert "best" not in out.lower().replace("best any model", "")
+    assert "| Day level, models with lower RMSE than the global mean | none | none |" in out
+    assert "insufficient negatives (4 negatives in 3 groups)" in out
+    assert "negatives (below limit + 3 dB): 4 in 3 bootstrap groups" in out
+    assert "dropped for one-class truth: 7" in out
+    assert "`gp_no_alpha` 2" in out and "`kriging` 3 on a bound (nugget_lower 3)" in out
+    assert "| `track_group_kfold`, unseen cells only |" in out
+    assert "lowest `idw` 9.10 · selected `global_mean` 9.00 (n 3)" in out
+    assert "deployed σ² + α for `gp_current`" in out and "latent σ² + α for `gp_no_white`" in out
+    assert "HDBSCAN vs flag-all on F1 not claimed (insufficient negatives)" in out
     assert "0.250 (0.100–0.400)" in out  # HDBSCAN F1 with its CI
     assert "| Threshold on IDW (k = 8, power 2) | 0.90 (0.80–0.95) | 0.30 (0.10–0.50) |" in out
     assert "| n/a |" in out  # undefined precision is not shown as 0
     assert "0.941 (0.900–0.970)" in out
     assert "| 13.000, 80.200 | 50.0 | 70.0 | +20.0 | 1 | residential |" in out
-    assert "| 50% | 3 | 10.50 | 0.200 / 0.010 |" in out
+    assert "| 50% | 3 | 10.50 | 0.200 / 0.010 | 0.900 / n/a |" in out
     assert "- An action." in out
     assert "code `abcdef123456`" in out
-    assert "best level model `idw`" in out
+    assert "simplest model not shown worse than it `idw`" in out
     assert rt.render_text(out, ctx) == out

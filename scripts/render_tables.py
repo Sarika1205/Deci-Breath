@@ -698,8 +698,46 @@ def model_label(m: str) -> str:
         "flag_all": "Flag every cell",
         "kde_exceed": "Kernel smoother of exceedances",
         "hdbscan": "**HDBSCAN hotspots** (deployed)",
-        "threshold_own_cell": "Own-cell threshold (legacy)",
+        "threshold_own_cell": "Own-cell threshold (day only)",
     }.get(m, REG_LABEL.get(m, m))
+
+
+def selected(ctx: Context, cid: str) -> str | None:
+    """The regression rule's selection: simplest model not shown worse than the lowest-RMSE one."""
+    s = ev_city(ctx, cid, "verdict", "regression_day", "simplest_not_worse")
+    return s if isinstance(s, str) else None
+
+
+def fmt_num(x: Any, digits: int) -> str:
+    return EVAL_NA if not isinstance(x, int | float) else f"{x:.{digits}f}"
+
+
+def fold_notes(ctx: Context, scheme: str) -> str:
+    """GP fallbacks, failed HDBSCAN fits and variogram fits on a bound, per city."""
+    parts = []
+    for cid, name in CITIES:
+        day = ev_city(ctx, cid, "schemes", scheme, "day") or {}
+        nf = day.get("n_folds_scored")
+        fb = day.get("fallback_folds") or {}
+        fb_txt = ", ".join(f"`{m}` {k}" for m, k in sorted(fb.items())) or "none"
+        vg = day.get("variogram_fits") or {}
+        vg_txt = (
+            ", ".join(
+                f"`{m}` {v.get('any_parameter_at_bound')} on a bound "
+                f"({', '.join(f'{b} {c}' for b, c in (v.get('at_bound') or {}).items()) or '—'})"
+                f", {v.get('not_fitted')} pure-nugget fallback"
+                for m, v in sorted(vg.items())
+            )
+            or EVAL_NA
+        )
+        hd = day.get("hdbscan_failed_folds")
+        parts.append(
+            f"{name}: of {n(nf)} folds, GP fits scored as the global mean: {fb_txt}; variogram "
+            f"fits: {vg_txt}"
+            + (f"; HDBSCAN fits that failed: {hd}" if hd is not None else "")
+            + "."
+        )
+    return " ".join(parts)
 
 
 def eval_block(name: str, inline: bool = False) -> Callable[[Callable[[Context], str]], Any]:
@@ -817,7 +855,36 @@ def _eval_regression(ctx: Context) -> str:
     return (
         table(head, rows)
         + f"\n\nScheme `{scheme}`; dB; held-out cells: {ncells[0]} (Chennai), {ncells[1]} "
-        "(Bengaluru). Bias = mean(predicted − measured)."
+        "(Bengaluru). Bias = mean(predicted − measured).\n\n"
+        + _selection_lines(ctx)
+        + "\n\n"
+        + fold_notes(ctx, scheme)
+    )
+
+
+def _selection_lines(ctx: Context) -> str:
+    """Lowest-RMSE model, the rule's selection and the explicit comparison with the mean."""
+    lines = []
+    for cid, name in CITIES:
+        v = ev_city(ctx, cid, "verdict", "regression_day") or {}
+        if not v:
+            lines.append(f"- {name}: {EVAL_NA}")
+            continue
+        better = v.get("better_than_global_mean")
+        vs_mean = (
+            EVAL_NA
+            if better is None
+            else (", ".join(f"`{m}`" for m in better) if better else "none")
+        )
+        lines.append(
+            f"- {name}: lowest RMSE `{v.get('lowest_rmse_model')}` {ci(v.get('lowest_rmse'))}; "
+            "simplest model not shown worse than it "
+            f"`{v.get('simplest_not_worse')}` {ci(v.get('simplest_not_worse_rmse'))}; models "
+            f"with lower RMSE than the global mean (paired CI excludes 0): {vs_mean}."
+        )
+    return (
+        "Selection rule (not an equivalence test: with few blocks a simpler model is rarely "
+        "shown worse):\n\n" + "\n".join(lines)
     )
 
 
@@ -852,28 +919,44 @@ def _eval_schemes(ctx: Context) -> str:
     rows = []
     for s in names:
 
-        def cell(cid: str, s: str = s) -> str:
-            reg = ev_city(ctx, cid, "schemes", s, "day", "regression") or {}
-            best = (ev_city(ctx, cid, "verdict", "other_schemes", s) or {}).get(
-                "regression_day_best"
-            ) or (
-                ev_city(ctx, cid, "verdict", "regression_day", "best")
-                if s == primary_scheme(ctx)
-                else None
-            )
+        def cell(cid: str, s: str = s, unseen: bool = False) -> str:
+            day = ev_city(ctx, cid, "schemes", s, "day") or {}
+            blk = (day.get("unseen_cells") or {}) if unseen else day
+            reg = blk.get("regression") or {}
+            other = ev_city(ctx, cid, "verdict", "other_schemes", s) or {}
+            if s == primary_scheme(ctx):
+                sel = selected(ctx, cid)
+                low = ev_city(ctx, cid, "verdict", "regression_day", "lowest_rmse_model")
+            else:
+                sel = other.get("regression_day_simplest_not_worse")
+                low = other.get("regression_day_lowest_rmse")
             if not reg:
-                return EVAL_NA
+                return EVAL_NA if not unseen or not blk else f"n {n(blk.get('n_cells'))}"
             parts = [
-                f"mean {val(reg.get('global_mean', {}).get('rmse'))}",
-                f"GP {val(reg.get('gp_current', {}).get('rmse'))}",
+                f"mean {val((reg.get('global_mean') or {}).get('rmse'))}",
+                f"GP {val((reg.get('gp_current') or {}).get('rmse'))}",
             ]
-            if best and best in reg:
-                parts.append(f"best `{best}` {val(reg[best].get('rmse'))}")
-            ncell = ev_city(ctx, cid, "schemes", s, "day", "n_cells")
-            return " · ".join(parts) + f" (n {n(ncell)})"
+            if low and low in reg:
+                parts.append(f"lowest `{low}` {val(reg[low].get('rmse'))}")
+            if sel and sel in reg and sel != low:
+                parts.append(f"selected `{sel}` {val(reg[sel].get('rmse'))}")
+            return " · ".join(parts) + f" (n {n(blk.get('n_cells'))})"
 
         rows.append([f"`{s}`", *per_city(cell)])
-    return table(["Scheme (day RMSE, dB)", "Chennai", "Bengaluru"], rows)
+        if any(ev_city(ctx, cid, "schemes", s, "day", "unseen_cells") for cid, _ in CITIES):
+            rows.append(
+                [
+                    f"`{s}`, unseen cells only",
+                    *per_city(lambda cid, s=s: cell(cid, s, unseen=True)),
+                ]
+            )
+    return (
+        table(["Scheme (day RMSE, dB)", "Chennai", "Bengaluru"], rows)
+        + "\n\n*lowest* = lowest RMSE in that scheme; *selected* = simplest model not shown "
+        "worse than it (shown only when different). *Unseen cells only*: held-out cells that no "
+        "training track measured (track-based schemes); the other models of the unseen subset "
+        "are in evaluation.json."
+    )
 
 
 def _cls_table(ctx: Context, cid: str, margin: str) -> str:
@@ -915,7 +998,10 @@ def _cls_table(ctx: Context, cid: str, margin: str) -> str:
     ]
     return (
         table(head, rows) + f"\n\nBase rate (share of held-out cells ≥ {margin} dB over): "
-        f"{ci(block.get('base_rate'), 3)}; {n(block.get('n_cells'))} cells."
+        f"{ci(block.get('base_rate'), 3)}; {n(block.get('n_cells'))} cells; negatives (below "
+        f"limit + {margin} dB): {n(block.get('n_negative'))} in "
+        f"{n(block.get('n_groups_with_negative'))} bootstrap groups; bootstrap replicates "
+        f"dropped for one-class truth: {n(block.get('n_bootstrap_reps_single_class'))}."
     )
 
 
@@ -979,10 +1065,15 @@ def _eval_calibration(ctx: Context) -> str:
             f"**{name}** (empirical coverage of nominal central intervals)\n\n{table(head, rows)}"
         )
     return "\n\n".join(out) + (
-        "\n\n`[deployed]` = the σ the map masks on (latent + fitted white noise); `[latent]` = "
-        "latent field only; `[plus_alpha]` = deployed σ² + the cell's α = 4 + 25/n_tracks, the "
-        "noise the GP itself assumes for a measured cell; `[obs]` = predictive σ for a new "
-        "measured cell (kriging: latent + nugget; LUR: residual variance)."
+        "\n\n`[deployed]` = the σ the map masks on (latent + fitted white noise), here scored as "
+        "a predictor of a new phone measurement; `[latent]` = latent field only (not a "
+        "predictive for a measured cell); `[plus_alpha]` = σ² + the cell's α = 4 + 25/n_tracks, "
+        "the noise the GP itself assumes for a measured cell: deployed σ² + α for `gp_current`, "
+        "latent σ² + α for `gp_no_white` (which has no WhiteKernel); `[obs]` = predictive σ for "
+        "a new measured cell (kriging: latent + nugget; LUR: residual variance plus intercept "
+        "and ridge coefficient variance; LUR + kriging: residual-kriging σ only, ignoring LUR "
+        "coefficient uncertainty). Lowest CRPS is compared over `[obs]`, `[plus_alpha]` and "
+        "`gp_no_alpha[deployed]` only."
     )
 
 
@@ -1026,12 +1117,10 @@ def _eval_sparse(ctx: Context) -> str:
                 [
                     f"{100 * float(frac):.0f}%",
                     str(v.get("n_repeats")),
+                    *[fmt_num((v.get("rmse") or {}).get(m), 2) for m in regs],
                     *[
-                        EVAL_NA if (v.get("rmse") or {}).get(m) is None else f"{v['rmse'][m]:.2f}"
-                        for m in regs
-                    ],
-                    *[
-                        f"{(v.get('f1') or {}).get(m, float('nan')):.3f} / {(v.get('mcc') or {}).get(m, float('nan')):.3f}"
+                        f"{fmt_num((v.get('f1') or {}).get(m), 3)} / "
+                        f"{fmt_num((v.get('mcc') or {}).get(m), 3)}"
                         for m in cls
                     ],
                 ]
@@ -1043,7 +1132,11 @@ def _eval_sparse(ctx: Context) -> str:
             *[f"F1 / MCC `{m}`" for m in cls],
         ]
         out.append(f"**{name}**\n\n{table(head, rows)}")
-    return "\n\n".join(out) + "\n\nMeans over repeats; tracks drawn without replacement (seeded)."
+    return "\n\n".join(out) + (
+        "\n\nMeans over repeats; tracks drawn without replacement (seeded). Exceedance "
+        "columns are the pre-declared comparators: flag-all, HDBSCAN, the thresholded deployed GP "
+        "and the thresholded regression-selected model."
+    )
 
 
 @eval_block("eval-verdict")
@@ -1065,10 +1158,15 @@ def _eval_verdict_line(ctx: Context) -> str:
     parts = []
     for cid, name in CITIES:
         p = per.get(cid) or {}
+        hf = (
+            "not claimed (insufficient negatives)"
+            if p.get("exceedance_insufficient_negatives")
+            else p.get("hdbscan_vs_flag_all_f1")
+        )
         parts.append(
-            f"{name}: best level model `{p.get('best_level_model')}`, best exceedance model "
-            f"`{p.get('best_exceedance_model_3db')}`, HDBSCAN vs flag-all on F1 "
-            f"{p.get('hdbscan_vs_flag_all_f1')}"
+            f"{name}: lowest-RMSE level model `{p.get('level_lowest_rmse')}`, simplest model not "
+            f"shown worse than it `{p.get('level_simplest_not_worse')}`; exceedance selection "
+            f"`{p.get('exceedance_simplest_not_worse_3db')}`; HDBSCAN vs flag-all on F1 {hf}"
         )
     return "Verdict (spatial-block CV, pre-declared rules): " + "; ".join(parts)
 
@@ -1080,9 +1178,21 @@ def _readme_model_comparison(ctx: Context) -> str:
     def reg(cid: str, m: str) -> str:
         return ci(ev_city(ctx, cid, "schemes", scheme, "day", "regression", m, "rmse"))
 
-    def best(cid: str) -> str:
-        b = ev_city(ctx, cid, "verdict", "regression_day", "best")
-        return f"`{b}` {reg(cid, b)}" if b else EVAL_NA
+    def lowest(cid: str) -> str:
+        v = ev_city(ctx, cid, "verdict", "regression_day") or {}
+        b = v.get("lowest_rmse_model")
+        return f"`{b}` {ci(v.get('lowest_rmse'))}" if b else EVAL_NA
+
+    def sel(cid: str) -> str:
+        v = ev_city(ctx, cid, "verdict", "regression_day") or {}
+        b = v.get("simplest_not_worse")
+        return f"`{b}` {ci(v.get('simplest_not_worse_rmse'))}" if b else EVAL_NA
+
+    def vs_mean(cid: str) -> str:
+        b = ev_city(ctx, cid, "verdict", "regression_day", "better_than_global_mean")
+        if b is None:
+            return EVAL_NA
+        return ", ".join(f"`{m}`" for m in b) if b else "none"
 
     def cls(cid: str, m: str, metric: str) -> str:
         return ci(
@@ -1101,18 +1211,34 @@ def _readme_model_comparison(ctx: Context) -> str:
             3,
         )
 
-    def best_cls(cid: str) -> str:
-        b = ev_city(ctx, cid, "verdict", "classification_day_3db", "best")
-        return f"`{b}`" if b else EVAL_NA
+    def sel_cls(cid: str) -> str:
+        v = ev_city(ctx, cid, "verdict", "classification_day_3db") or {}
+        b = v.get("simplest_not_worse")
+        counts = (
+            f" ({n(v.get('n_negative'))} negatives in {n(v.get('n_groups_with_negative'))} groups)"
+        )
+        if not b:
+            return EVAL_NA
+        if v.get("insufficient_negatives"):
+            return f"{b}{counts}"
+        return f"`{b}`{counts}"
 
     rows = [
         ["Day level RMSE, global mean (dB)", *per_city(lambda c: reg(c, "global_mean"))],
         ["Day level RMSE, deployed GP (dB)", *per_city(lambda c: reg(c, "gp_current"))],
-        ["Day level, best model by rule", *per_city(best)],
+        ["Day level, lowest-RMSE model (dB)", *per_city(lowest)],
+        [
+            "Day level, simplest model not shown worse than the lowest-RMSE model (dB)",
+            *per_city(sel),
+        ],
+        ["Day level, models with lower RMSE than the global mean", *per_city(vs_mean)],
         ["Exceedance ≥ 3 dB, F1: flag every cell", *per_city(lambda c: cls(c, "flag_all", "f1"))],
         ["Exceedance ≥ 3 dB, F1: HDBSCAN hotspots", *per_city(lambda c: cls(c, "hdbscan", "f1"))],
         ["Exceedance ≥ 3 dB, MCC: HDBSCAN hotspots", *per_city(lambda c: cls(c, "hdbscan", "mcc"))],
-        ["Exceedance, best model by rule (MCC)", *per_city(best_cls)],
+        [
+            "Exceedance, simplest model not shown worse than the highest-MCC model",
+            *per_city(sel_cls),
+        ],
     ]
     return table([f"Held-out cells, `{scheme}` (95% CI)", "Chennai", "Bengaluru"], rows)
 
