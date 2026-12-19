@@ -610,14 +610,16 @@ def strata_codes(cov: pd.DataFrame, has_roads: bool) -> tuple[NDArray[np.int64],
         a, b, desc = "road_band", "landuse", "road-distance band × OSM land use"
         la = [lbl for lbl, _, _ in ROAD_BANDS]
         lb = list(LANDUSE_CLASSES)
+        shown = [f"{x} m" for x in la], lb
     else:
         a, b, desc = "poi_band", "silence", "POI-density band × silence zone"
         la = [lbl for lbl, _, _ in POI_BANDS]
         lb = ["False", "True"]
+        shown = [f"{x} POIs" for x in la], ["other zone", "silence zone"]
     ia = cov[a].astype(str).map({v: k for k, v in enumerate(la)}).to_numpy()
     ib = cov[b].astype(str).map({v: k for k, v in enumerate(lb)}).to_numpy()
     codes = (ia * len(lb) + ib).astype(np.int64)
-    labels = [f"{x} | {y}" for x in la for y in lb]
+    labels = [f"{x} × {y}" for x in shown[0] for y in shown[1]]
     return codes, labels, desc
 
 
