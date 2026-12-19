@@ -18,7 +18,7 @@ each against its sha256 in `data/snapshots/manifest.json`, and is deterministic:
 produce byte-identical output.
 
 <!-- BEGIN:results:bias-provenance -->
-Provenance (selection_bias.json): code `9a50010eb624`, Python 3.15.3, maunam 0.1.0, numpy 2.5.5, pandas 3.1.2, pyproj 3.8.0, scipy 1.18.1, shapely 2.2.0. Seeds: bootstrap_track_resample=20261220; 1,000 bootstrap replicates. 6 snapshot files, sha256-verified against `data/snapshots/manifest.json`.
+Provenance (selection_bias.json): code `1e55d9951378`, Python 3.15.3, maunam 0.1.0, numpy 2.5.5, pandas 3.1.2, pyproj 3.8.0, scipy 1.18.1, shapely 2.2.0. Seeds: bootstrap_track_resample=20261220; 1,000 bootstrap replicates. 6 snapshot files, sha256-verified against `data/snapshots/manifest.json`.
 <!-- END:results:bias-provenance -->
 
 ## Summary
@@ -30,10 +30,11 @@ Provenance (selection_bias.json): code `9a50010eb624`, Python 3.15.3, maunam 0.1
 | Reweighted to the city: post-stratified | 96.2% (95% CI 92.5–100.0%) | 93.0% (95% CI 85.7–94.8%) |
 | Reweighted to the city: inverse-propensity weighted | 97.5% (95% CI 93.0–100.0%) | 90.9% (95% CI 84.8–94.1%) |
 | City cells in strata with no sampled cell (not estimable) | 5.8% | 0.0% |
+| City cells in strata with fewer than 5 sampled cells (thinly supported) | 3.9% | 25.8% |
 | Post-strata | road-distance band × OSM land use | POI-density band × silence zone |
 | Night, measured cells only: naive · post-stratified · IPW (*extremely uncertain*) | 86.7% · 87.8% · 77.6% (n = 15; IPW 95% CI 33.5–100.0%) | 88.6% · 86.9% · 88.2% (n = 35; IPW 95% CI 70.8–97.1%) |
 
-95% CIs from a 1,000-replicate track-cluster bootstrap (whole phone tracks resampled). Reweighting assumes that, given the covariates, unsampled cells exceed their limit as often as sampled ones; nothing in the data can confirm that. Bengaluru has no OSM roads or land-use snapshot, so it is reweighted on POI density and the silence-zone flag only. Method and caveats: [docs/selection-bias.md](selection-bias.md).
+95% CIs from a 1,000-replicate track-cluster bootstrap (whole phone tracks resampled). Reweighting assumes that, given the covariates, unsampled cells exceed their limit as often as sampled ones; nothing in the data can confirm that. Bengaluru has no OSM roads or land-use snapshot, so it is reweighted on POI density and the silence-zone flag only. Method and caveats: [selection-bias.md](selection-bias.md).
 <!-- END:results:bias-headline-doc -->
 
 ## Reproducing the headline first
@@ -214,38 +215,38 @@ uncertain and should not be quoted as a city-wide figure.
 
 | Stratum | City cells | Share | Sampled | Over | Share over | Weight |
 |---|---|---|---|---|---|---|
-| 0-50 | residential | 207 | 0.6% | 3 | 3 | 100.0% | 0.32 |
-| 0-50 | commercial | 221 | 0.7% | 3 | 3 | 100.0% | 0.34 |
-| 0-50 | industrial | 312 | 0.9% | 1 | 1 | 100.0% | 1.43 |
-| 0-50 | none | 5,594 | 16.4% | 74 | 73 | 98.7% | 0.35 |
-| 50-150 | residential | 405 | 1.2% | 9 | 9 | 100.0% | 0.21 |
-| 50-150 | commercial | 167 | 0.5% | 1 | 1 | 100.0% | 0.77 |
-| 50-150 | industrial | 585 | 1.7% | 0 | 0 | — | unestimable |
-| 50-150 | none | 7,876 | 23.2% | 31 | 31 | 100.0% | 1.17 |
-| 150-300 | residential | 330 | 1.0% | 1 | 1 | 100.0% | 1.51 |
-| 150-300 | commercial | 75 | 0.2% | 1 | 1 | 100.0% | 0.34 |
-| 150-300 | industrial | 555 | 1.6% | 0 | 0 | — | unestimable |
-| 150-300 | none | 6,798 | 20.0% | 12 | 10 | 83.3% | 2.60 |
-| 300-600 | residential | 195 | 0.6% | 0 | 0 | — | unestimable |
-| 300-600 | commercial | 34 | 0.1% | 0 | 0 | — | unestimable |
-| 300-600 | industrial | 388 | 1.1% | 0 | 0 | — | unestimable |
-| 300-600 | none | 6,276 | 18.4% | 14 | 14 | 100.0% | 2.06 |
-| >600 | residential | 54 | 0.2% | 0 | 0 | — | unestimable |
-| >600 | commercial | 1 | 0.0% | 0 | 0 | — | unestimable |
-| >600 | industrial | 145 | 0.4% | 0 | 0 | — | unestimable |
-| >600 | none | 3,808 | 11.2% | 6 | 6 | 100.0% | 2.91 |
+| 0-50 m × residential | 207 | 0.6% | 3 | 3 | 100.0% | 0.32 |
+| 0-50 m × commercial | 221 | 0.7% | 3 | 3 | 100.0% | 0.34 |
+| 0-50 m × industrial | 312 | 0.9% | 1 | 1 | 100.0% | 1.43 |
+| 0-50 m × none | 5,594 | 16.4% | 74 | 73 | 98.7% | 0.35 |
+| 50-150 m × residential | 405 | 1.2% | 9 | 9 | 100.0% | 0.21 |
+| 50-150 m × commercial | 167 | 0.5% | 1 | 1 | 100.0% | 0.77 |
+| 50-150 m × industrial | 585 | 1.7% | 0 | 0 | — | unestimable |
+| 50-150 m × none | 7,876 | 23.2% | 31 | 31 | 100.0% | 1.17 |
+| 150-300 m × residential | 330 | 1.0% | 1 | 1 | 100.0% | 1.51 |
+| 150-300 m × commercial | 75 | 0.2% | 1 | 1 | 100.0% | 0.34 |
+| 150-300 m × industrial | 555 | 1.6% | 0 | 0 | — | unestimable |
+| 150-300 m × none | 6,798 | 20.0% | 12 | 10 | 83.3% | 2.60 |
+| 300-600 m × residential | 195 | 0.6% | 0 | 0 | — | unestimable |
+| 300-600 m × commercial | 34 | 0.1% | 0 | 0 | — | unestimable |
+| 300-600 m × industrial | 388 | 1.1% | 0 | 0 | — | unestimable |
+| 300-600 m × none | 6,276 | 18.4% | 14 | 14 | 100.0% | 2.06 |
+| >600 m × residential | 54 | 0.2% | 0 | 0 | — | unestimable |
+| >600 m × commercial | 1 | 0.0% | 0 | 0 | — | unestimable |
+| >600 m × industrial | 145 | 0.4% | 0 | 0 | — | unestimable |
+| >600 m × none | 3,808 | 11.2% | 6 | 6 | 100.0% | 2.91 |
 
 **Bengaluru, day** (POI-density band × silence zone)
 
 | Stratum | City cells | Share | Sampled | Over | Share over | Weight |
 |---|---|---|---|---|---|---|
-| 0 | False | 13,397 | 24.5% | 1 | 1 | 100.0% | 89.23 |
-| 1-4 | False | 20,097 | 36.8% | 42 | 37 | 88.1% | 3.19 |
-| 1-4 | True | 686 | 1.3% | 3 | 3 | 100.0% | 1.52 |
-| 5-14 | False | 13,475 | 24.7% | 82 | 75 | 91.5% | 1.09 |
-| 5-14 | True | 1,737 | 3.2% | 21 | 20 | 95.2% | 0.55 |
-| >=15 | False | 3,606 | 6.6% | 120 | 114 | 95.0% | 0.20 |
-| >=15 | True | 1,653 | 3.0% | 95 | 94 | 99.0% | 0.12 |
+| 0 POIs × other zone | 13,397 | 24.5% | 1 | 1 | 100.0% | 89.23 |
+| 1-4 POIs × other zone | 20,097 | 36.8% | 42 | 37 | 88.1% | 3.19 |
+| 1-4 POIs × silence zone | 686 | 1.3% | 3 | 3 | 100.0% | 1.52 |
+| 5-14 POIs × other zone | 13,475 | 24.7% | 82 | 75 | 91.5% | 1.09 |
+| 5-14 POIs × silence zone | 1,737 | 3.2% | 21 | 20 | 95.2% | 0.55 |
+| >=15 POIs × other zone | 3,606 | 6.6% | 120 | 114 | 95.0% | 0.20 |
+| >=15 POIs × silence zone | 1,653 | 3.0% | 95 | 94 | 99.0% | 0.12 |
 <!-- END:results:bias-strata -->
 
 ## Sensitivity: dropping the heaviest tracks

@@ -66,10 +66,11 @@ track-cluster bootstrap:
 | Reweighted to the city: post-stratified | 96.2% (95% CI 92.5–100.0%) | 93.0% (95% CI 85.7–94.8%) |
 | Reweighted to the city: inverse-propensity weighted | 97.5% (95% CI 93.0–100.0%) | 90.9% (95% CI 84.8–94.1%) |
 | City cells in strata with no sampled cell (not estimable) | 5.8% | 0.0% |
+| City cells in strata with fewer than 5 sampled cells (thinly supported) | 3.9% | 25.8% |
 | Post-strata | road-distance band × OSM land use | POI-density band × silence zone |
 | Night, measured cells only: naive · post-stratified · IPW (*extremely uncertain*) | 86.7% · 87.8% · 77.6% (n = 15; IPW 95% CI 33.5–100.0%) | 88.6% · 86.9% · 88.2% (n = 35; IPW 95% CI 70.8–97.1%) |
 
-95% CIs from a 1,000-replicate track-cluster bootstrap (whole phone tracks resampled). Reweighting assumes that, given the covariates, unsampled cells exceed their limit as often as sampled ones; nothing in the data can confirm that. Bengaluru has no OSM roads or land-use snapshot, so it is reweighted on POI density and the silence-zone flag only. Method and caveats: [docs/selection-bias.md](selection-bias.md).
+95% CIs from a 1,000-replicate track-cluster bootstrap (whole phone tracks resampled). Reweighting assumes that, given the covariates, unsampled cells exceed their limit as often as sampled ones; nothing in the data can confirm that. Bengaluru has no OSM roads or land-use snapshot, so it is reweighted on POI density and the silence-zone flag only. Method and caveats: [selection-bias.md](selection-bias.md).
 <!-- END:results:bias-headline-doc -->
 
 Both reweighted figures assume cells are missing at random given these covariates, and the

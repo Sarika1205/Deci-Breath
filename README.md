@@ -138,6 +138,7 @@ measured cells to every 150 m cell in the city (milestone M2, [docs/selection-bi
 | Reweighted to the city: post-stratified | 96.2% (95% CI 92.5–100.0%) | 93.0% (95% CI 85.7–94.8%) |
 | Reweighted to the city: inverse-propensity weighted | 97.5% (95% CI 93.0–100.0%) | 90.9% (95% CI 84.8–94.1%) |
 | City cells in strata with no sampled cell (not estimable) | 5.8% | 0.0% |
+| City cells in strata with fewer than 5 sampled cells (thinly supported) | 3.9% | 25.8% |
 | Post-strata | road-distance band × OSM land use | POI-density band × silence zone |
 | Night, measured cells only: naive · post-stratified · IPW (*extremely uncertain*) | 86.7% · 87.8% · 77.6% (n = 15; IPW 95% CI 33.5–100.0%) | 88.6% · 86.9% · 88.2% (n = 35; IPW 95% CI 70.8–97.1%) |
 
