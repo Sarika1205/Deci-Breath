@@ -8,7 +8,7 @@ It has two sources, and they are always kept apart:
 | Source | CAMS global forecasts via the Open-Meteo Air Quality API | CPCB CAAQMS stations via data.gov.in |
 | Coverage | All of India, ~0.5° sampling grid plus 67 city centres | Only where a station reports |
 | Resolution | ~0.4° (about 45 km) model grid | A point (the station) |
-| History | Past 24 h + 48 h forecast | Current snapshot only |
+| History | Past 24 h + up to 48 h forecast | Current snapshot only |
 | Key needed | No | Yes (`DATAGOV_API_KEY`) |
 | Licence | CC BY 4.0 | Government Open Data License – India |
 | Our NAQI | Computed by us from concentrations | **Not** computed: values are shown as published |
@@ -126,34 +126,65 @@ is dated 18 November 2009. Units are µg/m³ unless stated.
   **1,217 points**. The land mask was geoBoundaries IND ADM0 (gbOpen), sourced from DataMeet,
   licence CC BY 2.5 IN. Its URL and sha256 are in the file's `_provenance` header. The outline
   was used only to choose points; it is not shipped or displayed.
-* A background thread, started from the FastAPI lifespan, wakes every 60 minutes.
-  * It calls Open-Meteo only if the snapshot is older than `AIR_FETCH_HOURS`, default 6.
-  * Each call asks for 100 coordinates or fewer, `past_days=1`, `forecast_days=2`,
-    `timezone=Asia/Kolkata`.
-  * Requests are paced (12 s apart by default), retried 3 times with exponential backoff, and
-    capped at 40 HTTP requests per refresh.
-* Open-Meteo's free tier is non-commercial and allows 10,000 calls/day, 5,000/hour and 600/minute
-  per IP. Open-Meteo weights a multi-location request by its number of locations, so one full
-  refresh of 1,217 points counts as roughly 1,217 calls. This is why the fetch runs every 6 hours
-  (about 4,900 calls/day) and not every hour. CAMS only updates every 12 hours, so an hourly
-  fetch would add little. A rolling 24-hour budget (`AIR_DAILY_LOCATION_BUDGET`, default 8,000)
-  refuses a refresh that would exceed it.
-* CPCB (if configured) is read on every wake.
+* A background thread, started from the FastAPI lifespan, wakes every 60 minutes (sooner when a
+  retry is due).
+  * A full refresh (every point) runs when the last one that brought data is older than
+    `AIR_FETCH_HOURS`, default 6.
+  * Each call asks for 50 coordinates (`AIR_BATCH_SIZE`, at most 100), `past_days=1`,
+    `forecast_days=3`, `timezone=Asia/Kolkata`. `forecast_days` counts calendar days in IST
+    starting today: with 2 the forecast ended at 23:00 tomorrow, only ~25 h ahead late in the
+    evening, so the app could not honestly say "next 48 hours". With 3 it reaches at least 48 h
+    past the fetch hour. `/air/at` returns the real horizon (`forecast_hours`, `forecast_until`).
+* Open-Meteo's free tier is non-commercial and allows 600 calls/minute, 5,000/hour and
+  10,000/day per IP. A multi-location request is weighted: each coordinate counts as one call (and
+  more than 10 variables or more than 2 weeks of data would count extra; we ask for 6 variables
+  over 4 days, so exactly 1 per coordinate). One full refresh of 1,217 points is about 1,217 calls;
+  every 6 hours that is about 4,900 calls/day. CAMS only updates every 12 hours, so an hourly
+  fetch would add little.
+* Render's free tier shares its outbound IP with other tenants, who use the same per-IP limits.
+  The first version sent 100 coordinates every 12 s (500 calls/minute) and got HTTP 429 from the
+  fifth batch on, leaving two thirds of India 11+ hours old. Now:
+  * Requests are paced by weighted calls: `AIR_CALLS_PER_MINUTE`, default 150 (a quarter of the
+    limit), so a full refresh takes about 8 minutes in the background.
+  * A 429 honours `Retry-After` (seconds or an HTTP date). Without it, "Minutely API request limit
+    exceeded" waits 60 s and anything else backs off exponentially (5, 10, 20 s); every wait gets
+    up to 50% random jitter. "Hourly"/"Daily" limits, a `Retry-After` over 2 minutes, or a batch
+    still refused after 3 retries end the refresh at once: the remaining batches are reported as
+    not tried, instead of hammering the API.
+  * Each refresh is bounded by `AIR_MAX_CALLS` (60 HTTP requests) and `AIR_TIME_BUDGET_S`
+    (20 minutes, waits included).
+  * Every weighted call sent, refused ones included, counts against a rolling 24-hour budget
+    (`AIR_DAILY_LOCATION_BUDGET`, default 8,000). If the budget cannot cover a whole refresh, the
+    points that do not fit are deferred.
+* Partial results are merged point by point. Every point keeps its last good series and its own
+  fetch time until new data for it arrives, and the snapshot is replaced as soon as any new data
+  arrives (there is no longer an all-or-nothing threshold).
+* Points whose batch failed are retried after `AIR_RETRY_MINUTES` (default 30), then 60, 120 …
+  minutes (at most `AIR_FETCH_HOURS`) while they keep failing; only those points are asked for.
+* The budget, the failed points and the retry schedule are stored in Postgres (table
+  `air_refresh_state`, migration 0005; also `air_refresh_state.json` in `AIR_CACHE_DIR`), so a
+  restart neither forgets what was spent nor refetches everything.
+* CPCB (if configured) is read every `AIR_REFRESH_MINUTES`.
 * The snapshot stays in memory. Requests never call upstream, and refreshes are single-flight.
 * Failure handling:
-  * If a refresh fails, the last good snapshot is kept and `status` becomes `degraded`, with
-    `errors`.
-  * If fewer than 50% of points return data, the snapshot is not replaced (circuit breaker).
-* `stale` is true when the snapshot is older than `AIR_STALE_HOURS` (default 9: the 6-hour fetch
-  interval plus 3 hours of grace).
+  * While any point could not be refreshed, `status` is `degraded` and `errors` names the failed
+    batches (e.g. `open-meteo: points 400-449: HTTP 429 …`) and when the next try is.
+  * `refresh` in every response gives `failed_points`, `failed_ranges`, `stale_points`,
+    `last_attempt_at`, `next_attempt_at`, `calls_last_24h` and `daily_call_budget`.
+* Staleness is per point: a point is `stale` when its own data is older than `AIR_STALE_HOURS`
+  (default 9: the 6-hour fetch interval plus 3 hours of grace). In `/air/grid`, `generated_at` is
+  the fetch time of the *oldest* point (so "updated" never overstates freshness),
+  `latest_fetched_at` the newest, `stale` is true if any point is stale, and each point carries
+  `fetched_at` and `stale`. In `/air/at`, `generated_at` and `stale` describe the grid point used.
 * The last good snapshot is also kept in Postgres (table `air_snapshot`, one row; `AIR_CACHE_DB=0`
   turns this off). Render's free tier stops the app after about 15 idle minutes and has no
   persistent disk; without this row every wake-up started empty. On restart the app serves the
-  stored snapshot at once and refetches only if it is older than `AIR_FETCH_HOURS`.
+  stored snapshot at once and refetches only what is due.
 * With `AIR_CACHE_DIR` set, the snapshot is also written to disk (`air_snapshot.npz`). When both
   exist, the newer one wins.
 * Until the first snapshot exists, the endpoints return `503 {"status":"warming_up"}`. A cold
-  start takes about 3 minutes because of the pacing.
+  start takes about 8 minutes because of the pacing (the first batches arrive within seconds but
+  the snapshot is built when the refresh ends).
 
 Environment variables are documented in `backend/maunam/air/settings.py`. Tests and e2e set
 `AIR_REFRESH=0`; with `ENV=test` the refresher is also off unless `AIR_REFRESH=1`.
@@ -186,18 +217,22 @@ Coordinates outside 6–38° N, 68–98° E return 422.
 
 * `GET /api/v1/air/grid?hour=<ISO hour>`: every sampling point at one hour (default: the
   latest hour).
-  * Each point is `{lat, lon, name|null, naqi, category, prominent, pm25, pm10, no2, o3, so2, co}`.
+  * Each point is `{lat, lon, name|null, naqi, category, prominent, pm25, pm10, no2, o3, so2, co,
+    fetched_at, stale}`.
   * Pollutant values are hourly model concentrations at that hour; `co` is in mg/m³.
   * The response also has `provenance: "modelled"`, `model`, `resolution_deg: 0.4`,
-    `attribution`, `generated_at`, `status`, `stale`, `errors`, `latest_hour` and `hours`
-    (the valid hours).
+    `attribution`, `generated_at` (oldest point), `latest_fetched_at`, `status`, `stale`,
+    `errors`, `refresh`, `latest_hour` and `hours` (the valid hours).
 * `GET /api/v1/air/at?lat=&lon=` returns:
   * `point`: the requested location.
   * `modelled`: the nearest sampling point, with `naqi`, `category`, `prominent`, `pollutants`,
     `hour`, `distance_km` and `provenance: "modelled"`.
-  * `forecast`: up to 48 hourly `{hour, naqi, category}`.
+  * `forecast`: up to 48 hourly `{hour, naqi, category}`; `forecast_hours` is how many there
+    are (the real horizon, often less than 48 when the snapshot is hours old) and
+    `forecast_until` the last one.
   * `measured`: the nearest CPCB station within 25 km, or `null`.
-  * `advice`, `attribution`, `generated_at`, `status` and `notes`.
+  * `advice`, `attribution`, `generated_at` and `stale` (of the grid point used),
+    `latest_fetched_at`, `status`, `errors`, `refresh` and `notes`.
 * `GET /api/v1/air/stations` returns `{configured, provenance: "measured", fetched_at,
   values_are, attribution, items}`.
 

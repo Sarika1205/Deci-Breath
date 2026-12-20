@@ -1,4 +1,4 @@
-"""AirService: snapshot building, degraded mode, circuit breaker, single flight, staleness, cache."""
+"""AirService: snapshot building, partial merges, retries, budget, single flight, staleness, cache."""
 
 import threading
 import time
@@ -20,14 +20,18 @@ PTS = [Point(28.61, 77.21, "New Delhi"), Point(19.08, 72.88, "Mumbai"), Point(13
 
 
 def grid_data(
-    n: int, ok: Sequence[bool] | None = None, pm25: float = 100.0, start: datetime | None = None
+    n: int,
+    ok: Sequence[bool] | None = None,
+    pm25: float = 100.0,
+    start: datetime | None = None,
+    hours: int = 72,
 ) -> GridData:
     start = start or datetime(2026, 12, 19, 0, 0, tzinfo=IST)
-    times = [start + timedelta(hours=h) for h in range(72)]
+    times = [start + timedelta(hours=h) for h in range(hours)]
     mask = np.array(ok if ok is not None else [True] * n, dtype=bool)
     values = {}
     for key in VARIABLES.values():
-        v = np.full((n, 72), 20.0)
+        v = np.full((n, hours), 20.0)
         if key == "pm25":
             v[:] = pm25
         if key == "co":
@@ -37,21 +41,45 @@ def grid_data(
     return GridData(times=times, values=values, ok=mask, calls=1)
 
 
+def subset(data: GridData, rows: Sequence[int]) -> GridData:
+    """The rows of a full-grid GridData that a fetch of ``rows`` would return."""
+    idx = list(rows)
+    return GridData(
+        times=data.times,
+        values={k: v[idx] for k, v in data.values.items()},
+        ok=data.ok[idx],
+        calls=data.calls,
+        errors=list(data.errors),
+        failed=None if data.failed is None else data.failed[idx],
+        locations=len(idx),
+    )
+
+
 class FakeGrid:
+    """Returns ``data`` (built for every point) restricted to the requested points."""
+
     def __init__(self, data: GridData | Exception, delay: float = 0.0) -> None:
         self.data = data
         self.delay = delay
         self.calls = 0
+        self.requested: list[list[int]] = []
 
     def fetch(
-        self, pts: Sequence[tuple[float, float]], past_days: int = 1, forecast_days: int = 2
+        self,
+        pts: Sequence[tuple[float, float]],
+        past_days: int = 1,
+        forecast_days: int = 3,
+        *,
+        labels: Sequence[int] | None = None,
     ) -> GridData:
         self.calls += 1
+        rows = list(labels) if labels is not None else list(range(len(pts)))
+        self.requested.append(rows)
         if self.delay:
             time.sleep(self.delay)
         if isinstance(self.data, Exception):
             raise self.data
-        return self.data
+        return subset(self.data, rows)
 
 
 class FakeCpcb:
@@ -114,8 +142,9 @@ def test_refresh_builds_snapshot_and_naqi() -> None:
 
 
 def test_failure_keeps_last_good_snapshot_as_degraded() -> None:
+    clock = Clock()
     grid = FakeGrid(grid_data(len(PTS)))
-    svc = make(grid)
+    svc = make(grid, clock=clock)
     svc.refresh()
     first = svc.snapshot
     grid.data = RuntimeError("upstream down")
@@ -123,25 +152,102 @@ def test_failure_keeps_last_good_snapshot_as_degraded() -> None:
     assert svc.snapshot is first
     assert svc.status == "degraded"
     assert any("upstream down" in e for e in svc.errors)
-    assert svc.grid_due()  # a failed grid refresh is retried on the next wake
+    assert svc.failed.all()
+    # Retried after AIR_RETRY_MINUTES, not on the very next wake and not 6 h later.
+    assert not svc.grid_due()
+    clock.t = NOW + timedelta(minutes=30)
+    assert svc.grid_due()
 
 
-def test_circuit_breaker_needs_half_the_points() -> None:
-    grid = FakeGrid(grid_data(len(PTS)))
-    svc = make(grid)
+def test_partial_result_is_merged_point_by_point() -> None:
+    clock = Clock()
+    grid = FakeGrid(grid_data(len(PTS), pm25=100.0))
+    svc = make(grid, clock=clock, stale_hours=9.0)
     svc.refresh()
     first = svc.snapshot
-    grid.data = grid_data(len(PTS), ok=[True, False, False])
-    assert svc.refresh() is False
-    assert svc.snapshot is first
-    assert any("33%" in e for e in svc.errors)
-    # At or above half the points, the snapshot is replaced (degraded if errors were reported).
-    partial = grid_data(len(PTS), ok=[True, True, False])
-    partial.errors.append("points 2-2: HTTP 503")
+    assert first is not None
+    # Six hours later only New Delhi comes back; the batch with Mumbai and point 2 got 429.
+    clock.t = NOW + timedelta(hours=6)
+    partial = grid_data(
+        len(PTS), ok=[True, False, False], pm25=50.0, start=datetime(2026, 12, 19, 6, tzinfo=IST)
+    )
+    partial.failed = np.array([False, True, True])
+    partial.errors.append("points 1-2: HTTP 429 (rate limited)")
     grid.data = partial
-    assert svc.refresh() is True
-    assert svc.snapshot is not first
+    assert svc.refresh() is True  # any new data replaces the snapshot
+    snap = svc.snapshot
+    assert snap is not None and snap is not first
+    h = svc.latest_hour_index()
+    assert h is not None and snap.times[h].isoformat() == "2026-12-20T20:00:00+05:30"
+    assert snap.conc["pm25"][0, h] == 50.0  # new series
+    assert snap.conc["pm25"][1, h] == 100.0  # previous series kept, realigned to the new axis
+    assert snap.ok.all()
+    assert snap.fetched[0] == clock.t.timestamp()
+    assert snap.fetched[1] == snap.fetched[2] == NOW.timestamp()
     assert svc.status == "degraded"
+    assert any("points 1-2: HTTP 429" in e for e in svc.errors)
+    assert any("2 of 3 points not refreshed" in e for e in svc.errors)
+    g = svc.grid_payload()
+    assert g["refresh"]["failed_ranges"] == ["1-2"]
+    assert g["refresh"]["failed_points"] == 2
+    assert g["generated_at"] == NOW.isoformat()  # the oldest point's fetch time
+    assert g["latest_fetched_at"] == clock.t.isoformat()
+    assert [p["stale"] for p in g["points"]] == [False, False, False]
+    assert g["points"][1]["fetched_at"] == NOW.isoformat()
+    # Mumbai's own data is now 10 h old: it alone is flagged stale.
+    clock.t = NOW + timedelta(hours=10)
+    g = svc.grid_payload()
+    assert [p["stale"] for p in g["points"]] == [False, True, True]
+    assert g["stale"] is True and g["refresh"]["stale_points"] == 2
+    mumbai = svc.at_payload(19.08, 72.88)
+    assert mumbai["stale"] is True and mumbai["generated_at"] == NOW.isoformat()
+    assert mumbai["modelled"]["stale"] is True
+    assert any("could not be refreshed" in n for n in mumbai["notes"])
+    delhi = svc.at_payload(28.61, 77.21)
+    assert delhi["stale"] is False
+    assert delhi["generated_at"] == (NOW + timedelta(hours=6)).isoformat()
+
+
+def test_failed_points_are_retried_sooner_with_backoff() -> None:
+    clock = Clock()
+    grid = FakeGrid(grid_data(len(PTS)))
+    partial = grid_data(len(PTS), ok=[True, False, True])
+    partial.failed = np.array([False, True, False])
+    grid.data = partial
+    svc = make(grid, clock=clock, retry_minutes=30.0, fetch_hours=6.0)
+    assert svc.refresh_if_due() is True
+    assert grid.requested[-1] == [0, 1, 2]
+    assert svc.next_grid_attempt_at() == NOW + timedelta(minutes=30)
+    assert svc.next_wake_s() == pytest.approx(30 * 60 + 1)
+    clock.t = NOW + timedelta(minutes=29)
+    assert svc.refresh_if_due() is False and grid.calls == 1  # backing off
+    # Still failing at 30 min: only point 1 is asked for, and the next wait doubles.
+    clock.t = NOW + timedelta(minutes=30)
+    grid.data = partial
+    svc.refresh_if_due()
+    assert grid.requested[-1] == [1]
+    assert svc.failures == 2
+    assert svc.next_grid_attempt_at() == clock.t + timedelta(minutes=60)
+    clock.t += timedelta(minutes=60)
+    grid.data = grid_data(len(PTS), pm25=80.0)
+    assert svc.refresh_if_due() is True
+    assert grid.requested[-1] == [1]
+    assert svc.failures == 0 and not svc.failed.any()
+    assert svc.status == "ok"
+    snap = svc.snapshot
+    assert snap is not None
+    assert snap.fetched[1] == clock.t.timestamp() and snap.fetched[0] == NOW.timestamp()
+    # The next full refresh is 6 h after the last one that brought data.
+    assert svc.next_grid_attempt_at() == NOW + timedelta(hours=6)
+    clock.t = NOW + timedelta(hours=6)
+    svc.refresh_if_due()
+    assert grid.requested[-1] == [0, 1, 2]
+
+
+def test_retry_backoff_is_capped_at_the_fetch_interval() -> None:
+    svc = make(retry_minutes=30.0, fetch_hours=2.0)
+    svc.failures = 10
+    assert svc.retry_delay() == timedelta(hours=2)
 
 
 def test_no_snapshot_when_first_refresh_fails() -> None:
@@ -191,11 +297,28 @@ def test_daily_location_budget() -> None:
     grid = FakeGrid(grid_data(len(PTS)))
     svc = make(grid, clock=clock, daily_location_budget=5)
     svc.refresh()
-    assert svc.refresh() is False  # 3 used, 3 more would exceed 5
-    assert grid.calls == 1
-    assert any("budget" in e for e in svc.errors)
+    # 3 used: only 2 of the next 3 points fit; the third is deferred and retried later.
+    assert svc.refresh() is True
+    assert grid.requested[-1] == [0, 1]
+    assert list(svc.failed) == [False, False, True]
+    assert any("budget" in e and "1 of 3 points deferred" in e for e in svc.errors)
+    assert svc.grid_payload()["refresh"]["calls_last_24h"] == 5
+    assert svc.refresh() is False  # nothing left
+    assert grid.calls == 2
     clock.t = NOW + timedelta(hours=25)
     assert svc.refresh() is True
+
+
+def test_all_points_failing_keeps_the_schedule_on_a_full_refresh() -> None:
+    clock = Clock()
+    nothing = grid_data(len(PTS), ok=[False, False, False])
+    nothing.errors.append("points 0-2: HTTP 429: Daily API request limit exceeded.")
+    svc = make(FakeGrid(nothing), clock=clock)
+    assert svc.refresh_if_due() is False
+    assert svc.snapshot is None and svc.last_full_at is None
+    clock.t = NOW + timedelta(minutes=30)
+    plan = svc.grid_plan()
+    assert plan is not None and list(plan) == [0, 1, 2]
 
 
 def test_cpcb_failure_is_degraded_and_redacts_key() -> None:
@@ -288,7 +411,10 @@ def test_grid_payload_shape() -> None:
         "o3",
         "so2",
         "co",
+        "fetched_at",
+        "stale",
     }
+    assert p["fetched_at"] == NOW.isoformat() and p["stale"] is False
     # Early hours lack 16 h of data → no index.
     assert svc.grid_payload(0)["points"][0]["naqi"] is None
 
@@ -426,6 +552,8 @@ def test_database_cache_failure_is_not_fatal(monkeypatch: pytest.MonkeyPatch) ->
 
     monkeypatch.setattr(db_store, "save", boom)
     monkeypatch.setattr(db_store, "load", boom)
+    monkeypatch.setattr(db_store, "save_state", boom)
+    monkeypatch.setattr(db_store, "load_state", boom)
     svc = make(cache_db=True)
     assert svc.snapshot is None
     assert svc.refresh() is True
@@ -440,3 +568,81 @@ def test_cache_db_setting(monkeypatch: pytest.MonkeyPatch) -> None:
     assert load_settings().cache_db is True
     monkeypatch.setenv("AIR_CACHE_DB", "0")
     assert load_settings().cache_db is False
+
+
+def test_forecast_reports_the_real_horizon() -> None:
+    # Data runs to 23:00 IST on the 21st; it is 14:00 IST on the 20th → 33 h ahead, not 48.
+    svc = make()
+    svc.refresh()
+    out = svc.at_payload(28.61, 77.21)
+    assert out["forecast_hours"] == len(out["forecast"]) == 33
+    assert out["forecast_until"] == "2026-12-21T23:00:00+05:30"
+    # Three forecast days from the fetch day cover 48 h.
+    longer = make(FakeGrid(grid_data(len(PTS), hours=96)))
+    longer.refresh()
+    assert longer.at_payload(28.61, 77.21)["forecast_hours"] == 48
+
+
+def test_budget_and_failures_survive_a_restart(tmp_path: Path) -> None:
+    clock = Clock()
+    partial = grid_data(len(PTS), ok=[True, False, False])
+    partial.failed = np.array([False, True, True])
+    partial.errors.append("points 1-2: HTTP 429 (rate limited)")
+    svc = make(FakeGrid(partial), clock=clock, cache_dir=tmp_path, daily_location_budget=4)
+    svc.refresh_if_due()
+    assert (tmp_path / "air_refresh_state.json").is_file()
+    clock.t = NOW + timedelta(minutes=5)
+    grid = FakeGrid(grid_data(len(PTS)))
+    warm = make(grid, clock=clock, cache_dir=tmp_path, daily_location_budget=4)
+    assert warm.snapshot is not None
+    assert list(warm.failed) == [False, True, True]
+    assert warm.failures == 1 and warm.status == "degraded"
+    assert warm.grid_payload()["refresh"]["calls_last_24h"] == 3
+    assert not warm.grid_due()  # the retry back-off is remembered too
+    clock.t = NOW + timedelta(minutes=30)
+    warm.refresh_if_due()
+    assert grid.requested == [[1]]  # only 1 call left in the budget
+    assert any("1 of 2 points deferred" in e for e in warm.errors)
+    # Usage older than 24 h is dropped on load.
+    clock.t = NOW + timedelta(hours=25)
+    later = make(FakeGrid(grid_data(len(PTS))), clock=clock, cache_dir=tmp_path)
+    assert later.grid_payload()["refresh"]["calls_last_24h"] == 0
+
+
+def test_state_for_another_points_file_is_ignored(tmp_path: Path) -> None:
+    svc = make(cache_dir=tmp_path)
+    svc.refresh()
+    other = AirService(
+        AirSettings(cache_dir=tmp_path),
+        FakeGrid(grid_data(2)),
+        None,
+        PTS[:2],
+        clock=Clock(),
+    )
+    assert other.snapshot is None  # built for three points, not two
+    assert other.failures == 0 and other.last_full_at is None
+    assert other.grid_due()
+
+
+def test_old_snapshot_without_fetch_times_decodes(tmp_path: Path) -> None:
+    from maunam.air.service import decode_snapshot, encode_snapshot
+
+    svc = make()
+    svc.refresh()
+    assert svc.snapshot is not None
+    svc.snapshot.fetched_at = None  # as in blobs written before per-point merging
+    svc.snapshot.__post_init__()
+    back = decode_snapshot(encode_snapshot(svc.snapshot))
+    assert back.fetched[0] == NOW.timestamp()
+
+
+def test_database_state_survives_a_restart(clean_db: None) -> None:
+    clock = Clock()
+    partial = grid_data(len(PTS), ok=[True, True, False])
+    partial.failed = np.array([False, False, True])
+    svc = make(FakeGrid(partial), clock=clock, cache_db=True)
+    svc.refresh_if_due()
+    warm = make(FakeGrid(RuntimeError("never called")), clock=clock, cache_db=True)
+    assert list(warm.failed) == [False, False, True]
+    assert warm.grid_payload()["refresh"]["calls_last_24h"] == 3
+    assert warm.snapshot is not None and warm.snapshot.ok.sum() == 2

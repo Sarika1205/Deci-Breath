@@ -84,6 +84,7 @@ TABLES = [
     "city",
     "data_source",
     "air_snapshot",
+    "air_refresh_state",
 ]
 
 
