@@ -9,6 +9,7 @@
 * Optional disk cache (``AIR_CACHE_DIR``) so restarts are warm.
 """
 
+import io
 import json
 import logging
 import math
@@ -23,7 +24,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from maunam.air import cpcb, naqi, openmeteo
+from maunam.air import cpcb, db_store, naqi, openmeteo
 from maunam.air.naqi import FloatArray, IntArray
 from maunam.air.openmeteo import IST, GridData
 from maunam.air.points import Point, bundled_points
@@ -100,6 +101,46 @@ def build_snapshot(points: Sequence[Point], data: GridData, generated_at: dateti
         pollutants=rolled.pollutants,
         ok=data.ok.copy(),
     )
+
+
+def encode_snapshot(snap: Snapshot) -> bytes:
+    """A snapshot as a compressed .npz (no pickles), for the disk and database caches."""
+    meta = {
+        "generated_at": snap.generated_at.isoformat(),
+        "times": [t.isoformat() for t in snap.times],
+        "points": [[p.lat, p.lon, p.name] for p in snap.points],
+        "pollutants": list(snap.pollutants),
+    }
+    arrays: dict[str, Any] = {
+        "meta": np.array(json.dumps(meta)),
+        "naqi": snap.naqi,
+        "prominent": snap.prominent,
+        "ok": snap.ok,
+        **{f"conc_{k}": v for k, v in snap.conc.items()},
+    }
+    buf = io.BytesIO()
+    np.savez_compressed(buf, **arrays)
+    return buf.getvalue()
+
+
+def decode_snapshot(blob: bytes) -> Snapshot:
+    try:
+        z = np.load(io.BytesIO(blob), allow_pickle=False)
+    except Exception as e:  # zipfile.BadZipFile and friends
+        raise ValueError(f"not a snapshot: {type(e).__name__}") from e
+    with z:
+        meta = json.loads(str(z["meta"]))
+        conc = {k[5:]: z[k] for k in z.files if k.startswith("conc_")}
+        return Snapshot(
+            generated_at=datetime.fromisoformat(meta["generated_at"]),
+            times=[datetime.fromisoformat(t) for t in meta["times"]],
+            points=tuple(Point(p[0], p[1], p[2]) for p in meta["points"]),
+            conc=conc,
+            naqi=z["naqi"],
+            prominent=z["prominent"],
+            pollutants=tuple(meta["pollutants"]),
+            ok=z["ok"],
+        )
 
 
 def haversine_km(lat1: float, lon1: float, lat2: Any, lon2: Any) -> Any:
@@ -328,51 +369,56 @@ class AirService:
         return None if d is None else d / CACHE_FILE
 
     def save_cache(self) -> None:
-        path, snap = self._cache_path(), self.snapshot
-        if path is None or snap is None:
+        """Keep the last good snapshot on disk (AIR_CACHE_DIR) and/or in Postgres (AIR_CACHE_DB),
+        so a restart (Render's free tier sleeps when idle) serves it at once instead of warming up."""
+        snap = self.snapshot
+        if snap is None:
             return
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            meta = {
-                "generated_at": snap.generated_at.isoformat(),
-                "times": [t.isoformat() for t in snap.times],
-                "points": [[p.lat, p.lon, p.name] for p in snap.points],
-                "pollutants": list(snap.pollutants),
-            }
-            tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp.npz")
-            arrays: dict[str, Any] = {
-                "meta": np.array(json.dumps(meta)),
-                "naqi": snap.naqi,
-                "prominent": snap.prominent,
-                "ok": snap.ok,
-                **{f"conc_{k}": v for k, v in snap.conc.items()},
-            }
-            np.savez_compressed(tmp, **arrays)
-            os.replace(tmp, path)
-        except OSError as e:
-            log.warning("air cache not written: %s", e)
+        path = self._cache_path()
+        if path is None and not self.settings.cache_db:
+            return
+        blob = encode_snapshot(snap)
+        if path is not None:
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+                tmp.write_bytes(blob)
+                os.replace(tmp, path)
+            except OSError as e:
+                log.warning("air cache not written: %s", e)
+        if self.settings.cache_db:
+            try:
+                db_store.save(snap.generated_at, blob)
+            except Exception as e:  # the database is a cache here; never fail the refresh
+                log.warning("air snapshot not saved to the database: %s", type(e).__name__)
 
     def load_cache(self) -> None:
+        candidates: list[tuple[str, bytes]] = []
         path = self._cache_path()
-        if path is None or not path.is_file():
-            return
-        try:
-            with np.load(path, allow_pickle=False) as z:
-                meta = json.loads(str(z["meta"]))
-                conc = {k[5:]: z[k] for k in z.files if k.startswith("conc_")}
-                self.snapshot = Snapshot(
-                    generated_at=datetime.fromisoformat(meta["generated_at"]),
-                    times=[datetime.fromisoformat(t) for t in meta["times"]],
-                    points=tuple(Point(p[0], p[1], p[2]) for p in meta["points"]),
-                    conc=conc,
-                    naqi=z["naqi"],
-                    prominent=z["prominent"],
-                    pollutants=tuple(meta["pollutants"]),
-                    ok=z["ok"],
-                )
-            log.info("air snapshot loaded from %s", path)
-        except (OSError, KeyError, ValueError) as e:
-            log.warning("air cache ignored: %s", e)
+        if path is not None and path.is_file():
+            try:
+                candidates.append((str(path), path.read_bytes()))
+            except OSError as e:
+                log.warning("air cache ignored: %s", e)
+        if self.settings.cache_db:
+            try:
+                row = db_store.load()
+                if row is not None:
+                    candidates.append(("database", row))
+            except Exception as e:
+                log.warning("air snapshot not read from the database: %s", type(e).__name__)
+        best: Snapshot | None = None
+        for source, blob in candidates:
+            try:
+                snap = decode_snapshot(blob)
+            except (OSError, KeyError, ValueError) as e:
+                log.warning("air cache from %s ignored: %s", source, e)
+                continue
+            if best is None or snap.generated_at > best.generated_at:
+                best = snap
+                log.info("air snapshot loaded from %s (%s)", source, snap.generated_at.isoformat())
+        if best is not None:
+            self.snapshot = best
 
     # ------------------------------------------------------------------ payloads
 

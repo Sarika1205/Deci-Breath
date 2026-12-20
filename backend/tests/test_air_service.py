@@ -377,3 +377,66 @@ def test_write_and_load_points(tmp_path: Path) -> None:
     out = tmp_path / "p.json"
     points.write_points([Point(10.0, 77.0), Point(11.0, 78.0, "X")], {"outline_sha256": "x"}, out)
     assert points.load_points(out) == [Point(10.0, 77.0), Point(11.0, 78.0, "X")]
+
+
+def test_encode_decode_round_trip_and_garbage() -> None:
+    from maunam.air.service import decode_snapshot, encode_snapshot
+
+    svc = make()
+    svc.refresh()
+    assert svc.snapshot is not None
+    back = decode_snapshot(encode_snapshot(svc.snapshot))
+    assert back.generated_at == svc.snapshot.generated_at
+    assert np.array_equal(back.naqi, svc.snapshot.naqi, equal_nan=True)
+    with pytest.raises(ValueError, match="not a snapshot"):
+        decode_snapshot(b"not a zip")
+
+
+def test_database_cache_survives_a_restart(clean_db: None) -> None:
+    """Render's free tier sleeps: a new process must serve the stored snapshot, not warm up."""
+    svc = make(cache_db=True)
+    svc.refresh()
+    warm = make(FakeGrid(RuntimeError("never called")), cache_db=True)
+    assert warm.snapshot is not None
+    assert svc.snapshot is not None
+    assert warm.snapshot.generated_at == svc.snapshot.generated_at
+    assert warm.status == "ok"
+    assert not warm.grid_due()  # fresh enough: no Open-Meteo call on wake-up
+    assert warm.grid_payload()["points"][0]["naqi"] == 233
+
+
+def test_database_cache_keeps_the_newer_snapshot(clean_db: None) -> None:
+    from maunam.air import db_store
+
+    clock = Clock()
+    svc = make(clock=clock, cache_db=True)
+    svc.refresh()
+    assert svc.snapshot is not None
+    newer = svc.snapshot.generated_at
+    db_store.save(newer - timedelta(hours=7), b"older")  # an older write must not win
+    warm = make(FakeGrid(RuntimeError("never called")), cache_db=True)
+    assert warm.snapshot is not None and warm.snapshot.generated_at == newer
+
+
+def test_database_cache_failure_is_not_fatal(monkeypatch: pytest.MonkeyPatch) -> None:
+    from maunam.air import db_store
+
+    def boom(*_: object) -> None:
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(db_store, "save", boom)
+    monkeypatch.setattr(db_store, "load", boom)
+    svc = make(cache_db=True)
+    assert svc.snapshot is None
+    assert svc.refresh() is True
+    assert svc.status == "ok"
+
+
+def test_cache_db_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AIR_CACHE_DB", raising=False)
+    monkeypatch.setenv("ENV", "test")
+    assert load_settings().cache_db is False
+    monkeypatch.setenv("ENV", "prod")
+    assert load_settings().cache_db is True
+    monkeypatch.setenv("AIR_CACHE_DB", "0")
+    assert load_settings().cache_db is False
