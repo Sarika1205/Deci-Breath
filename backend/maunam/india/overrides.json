@@ -57,7 +57,7 @@
     "Maharashtra_Pune": {"name_local": "पुणे", "aliases": ["Poona"]},
     "Maharashtra_Raigarh": {"id": "raigad", "name": "Raigad"},
     "Meghalaya_East Khasi Hills": {"aliases": ["Shillong"]},
-    "NCT of Delhi_West": {"id": "delhi-west", "name": "Delhi (West)", "name_local": "दिल्ली", "aliases": ["Delhi", "New Delhi", "West Delhi"]},
+    "NCT of Delhi_West": {"id": "delhi-west", "name": "Delhi", "name_local": "दिल्ली", "aliases": ["Delhi (West)", "New Delhi", "NCT of Delhi", "West Delhi"]},
     "Odisha_Khordha": {"aliases": ["Bhubaneswar", "Khurda"]},
     "Puducherry_Puducherry": {"aliases": ["Pondicherry"]},
     "Punjab_Sahibzada Ajit Singh Nagar": {"id": "sas-nagar", "name": "SAS Nagar (Mohali)", "aliases": ["Mohali"]},
