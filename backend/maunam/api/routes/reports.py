@@ -32,6 +32,10 @@ def address_report(
     return report.build(db, city, round(lon, 5), round(lat, 5))
 
 
+# Interface language for place names; anything else is ignored rather than rejected.
+Lang = Annotated[str | None, Query(max_length=8)]
+
+
 class PlaceOut(BaseModel):
     lat: float
     lon: float
@@ -43,11 +47,15 @@ def search(
     response: Response,
     q: Annotated[str, Query(min_length=3, max_length=120)],
     city: str | None = None,
+    lang: Lang = None,
 ) -> list[PlaceOut]:
-    """Address or place search anywhere in India; ``city`` (optional) keeps results inside it."""
+    """Address, landmark or PIN search anywhere in India; ``city`` (optional) keeps results inside it."""
+    text = " ".join(q.split())
+    if len(text) < 3:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Type at least 3 characters.")
     viewbox = city_or_404(city).bbox if city else None
     try:
-        places = geocode.search(q, viewbox=viewbox)
+        places = geocode.search(text, viewbox=viewbox, lang=lang)
     except Exception as exc:  # upstream unavailable: say so plainly
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
@@ -62,10 +70,11 @@ def reverse(
     response: Response,
     lat: Annotated[float, Query(ge=-90, le=90)],
     lon: Annotated[float, Query(ge=-180, le=180)],
+    lang: Lang = None,
 ) -> PlaceOut:
     """A short place name for a point (for "use my location"); falls back to coordinates."""
     try:
-        label = geocode.reverse_label(lat, lon)
+        label = geocode.reverse_label(lat, lon, lang)
     except Exception:  # a name is a nicety; never fail the caller for it
         label = None
     response.headers["Cache-Control"] = "public, max-age=86400"

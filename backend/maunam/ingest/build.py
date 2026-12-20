@@ -119,7 +119,7 @@ def build_cpcb(raw_dir: Path, snap: Path) -> dict[str, Any]:
         wr.writerow(["city", "station", "year", "period", "leq_db"])
         for row in base:
             query = STATION_QUERIES.get((row.city, row.name), f"{row.name}, {row.city}")
-            places = geocode.search(query, limit=1)
+            places = geocode.search(query, limit=1, timeout=20)
             lat, lon, label = (
                 (places[0].lat, places[0].lon, places[0].label) if places else ("", "", "")
             )

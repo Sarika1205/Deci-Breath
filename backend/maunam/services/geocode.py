@@ -61,17 +61,34 @@ def _is_stub() -> bool:
     return get_settings().geocoder == "stub"
 
 
+# Interface languages we pass on to Nominatim, so names come back in the reader's script where
+# OSM has one (English is always the fallback).
+LANGS = ("en", "hi", "ta", "kn")
+# A person is waiting on these calls (search box, "use my location"): fail fast, never hang.
+RUNTIME_TIMEOUT_S = 8.0
+
+
+def _accept_language(lang: str | None) -> str:
+    return f"{lang},en" if lang in LANGS and lang != "en" else "en"
+
+
 def search(
-    query: str, *, viewbox: tuple[float, float, float, float] | None = None, limit: int = 5
+    query: str,
+    *,
+    viewbox: tuple[float, float, float, float] | None = None,
+    limit: int = 5,
+    lang: str | None = None,
+    timeout: float = RUNTIME_TIMEOUT_S,
 ) -> list[Place]:
     if _is_stub():
         return _stub_search(query, viewbox, limit)
     params: dict[str, Any] = {
-        "q": query,
+        "q": " ".join(query.split()),
         "format": "jsonv2",
         "limit": limit,
         "countrycodes": "in",
         "addressdetails": 0,
+        "accept-language": _accept_language(lang),
     }
     if viewbox:
         params["viewbox"] = ",".join(str(v) for v in viewbox)
@@ -81,7 +98,7 @@ def search(
     if cached is not None:
         return [Place(**p) for p in cached]
     _throttle()
-    with client(timeout=20) as c:
+    with client(timeout=timeout) as c:
         r = c.get(f"{get_settings().nominatim_url}/search", params=params)
         r.raise_for_status()
         places = [
@@ -92,27 +109,48 @@ def search(
     return places
 
 
-def reverse_label(lat: float, lon: float) -> str | None:
-    """Short human place name ("Velachery, Chennai") for a coordinate, or None."""
+def label_parts(addr: dict[str, Any]) -> list[str]:
+    """Road, locality and town from a Nominatim address, for cities and villages alike."""
+    groups = (
+        ("road", "pedestrian", "residential"),
+        ("neighbourhood", "suburb", "quarter", "city_district", "hamlet"),
+        ("city", "town", "village", "municipality", "county", "state_district", "state"),
+    )
+    parts: list[str] = []
+    for keys in groups:
+        value = next((str(addr[k]).strip() for k in keys if addr.get(k)), "")
+        if value and value not in parts:
+            parts.append(value)
+    return parts
+
+
+def reverse_label(
+    lat: float, lon: float, lang: str | None = None, *, max_parts: int = 3
+) -> str | None:
+    """Short human place name ("Velachery, Chennai"; "Main Road, Kumily, Idukki") or None."""
     if _is_stub():
         return STUB_REVERSE_LABEL
-    key = f"rev:{lat:.4f},{lon:.4f}"
+    accept = _accept_language(lang)
+    key = f"rev2:{accept}:{lat:.4f},{lon:.4f}"
     cached = cache_get(key)
-    if cached is not None:
-        return str(cached) if cached else None
-    _throttle()
-    with client(timeout=20) as c:
-        r = c.get(
-            f"{get_settings().nominatim_url}/reverse",
-            params={"lat": lat, "lon": lon, "format": "jsonv2", "zoom": 16, "addressdetails": 1},
-        )
-        r.raise_for_status()
-        addr = r.json().get("address", {})
-    parts = [
-        addr.get(k)
-        for k in ("road", "neighbourhood", "suburb", "quarter", "city_district")
-        if addr.get(k)
-    ]
-    label = ", ".join(dict.fromkeys(parts[:2])) or None
-    cache_set(key, label or "", ttl=30 * 24 * 3600)
-    return label
+    if cached is None:
+        _throttle()
+        with client(timeout=RUNTIME_TIMEOUT_S) as c:
+            r = c.get(
+                f"{get_settings().nominatim_url}/reverse",
+                params={
+                    "lat": f"{lat:.5f}",
+                    "lon": f"{lon:.5f}",
+                    "format": "jsonv2",
+                    "zoom": 16,
+                    "addressdetails": 1,
+                    "accept-language": accept,
+                },
+            )
+            r.raise_for_status()
+            body = r.json()
+        addr = body.get("address") if isinstance(body, dict) else None
+        cached = label_parts(addr) if isinstance(addr, dict) else []
+        cache_set(key, cached, ttl=30 * 24 * 3600)
+    parts = [str(p) for p in cached] if isinstance(cached, list) else []
+    return ", ".join(parts[:max_parts]) or None

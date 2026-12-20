@@ -191,7 +191,7 @@ def run_city(city_id: str, params: hotspots.HotspotParams | None = None) -> dict
             n_sensitive = len(s_tree.query(fp_utm, predicate="intersects")) if s_tree else 0
             fp = grid.utm_to_wgs84(fp_utm)
             c = fp.centroid
-            label = reverse_label(c.y, c.x) or f"Area near {c.y:.3f}°N, {c.x:.3f}°E"
+            label = reverse_label(c.y, c.x, max_parts=2) or f"Area near {c.y:.3f}°N, {c.x:.3f}°E"
             hs = Hotspot(
                 run_id=run.id,
                 city_id=city_id,
