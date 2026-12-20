@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Production image: one process serves the API and the built web app (first-party cookies).
-FROM node:22-alpine AS web
+FROM node:25-alpine AS web
 WORKDIR /web
 COPY frontend/package*.json ./
 RUN npm ci
