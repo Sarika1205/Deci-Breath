@@ -73,7 +73,7 @@ def test_cpcb_entry_when_configured() -> None:
 
 def test_static_entries_have_licence_and_link() -> None:
     rows = by_id(catalogue.static_entries())
-    assert {"naqi-2014", "naaqs-2009", "noise-rules-2000", "nominatim"} <= rows.keys()
+    assert {"naqi-2014", "naaqs-2009", "noise-rules-2000", "nominatim", "photon"} <= rows.keys()
     for r in rows.values():
         assert r["url"].startswith("https://") and r["licence"] and r["kind"]
 

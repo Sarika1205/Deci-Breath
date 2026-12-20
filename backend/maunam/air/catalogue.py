@@ -215,6 +215,19 @@ def static_entries() -> list[dict[str, Any]]:
             status="in-use",
         ),
         _reference(
+            "photon",
+            "service",
+            "Photon address search (komoot, OpenStreetMap data)",
+            "komoot",
+            "https://photon.komoot.io/",
+            ODBL,
+            "Backup address search, used only when Nominatim fails. India results only, at most "
+            "one request a second, cached.",
+            "All of India",
+            "Live (OpenStreetMap is edited continuously)",
+            status="in-use",
+        ),
+        _reference(
             "osrm-foot",
             "service",
             "Walking routes (OSRM on OpenStreetMap data)",
