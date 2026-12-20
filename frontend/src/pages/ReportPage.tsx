@@ -24,7 +24,7 @@ interface MeasuredNoise {
   status: "ok" | "unavailable"; radius_m: number;
   cells: { lat: number; lon: number; distance_m: number; laeq_day: number | null; laeq_night: number | null; recordings: number }[];
   nearest_m: number | null;
-  place: null | { id: string; name: string; name_local?: string | null; state?: string | null; tier: Tier | null; tracks: number; cells: number; date_range?: [string | null, string | null] | null };
+  place: null | { id: string; name: string; name_local?: string | null; state?: string | null; tier: Tier | null; tracks: number; cells: number; date_range?: [string | null, string | null] | null; distance_m?: number | null };
   attribution?: string | null;
 }
 interface AirPart {
@@ -255,7 +255,8 @@ function NoiseMeasured({ n }: { n: MeasuredNoise }) {
       <h2 id="noise-h">{t("report.noiseHeading")}</h2>
       {n.status !== "ok" ? <p className="small notice" role="status">{t("here.noiseUnavailable")}</p> : <>
         {p && <p className="small"><strong>{placeName}</strong>{p.state ? `, ${p.state}` : ""}
-          {p.tier && <> · {t(`place.tier_${p.tier}`)}</>} · {t("place.stats", { tracks: p.tracks, cells: p.cells })}</p>}
+          {p.tier && <> · {t(`place.tier_${p.tier}`)}</>} · {t("place.stats", { tracks: p.tracks, cells: p.cells })}
+          {typeof p.distance_m === "number" && <> · {t("place.away", { d: dist(p.distance_m) })}</>}</p>}
         {n.cells.length ? <>
           <p className="small muted"><Badge kind="crowd" /> {t("report.noiseLead")}</p>
           <ul className="list" aria-label={t("report.noiseHeading")}>

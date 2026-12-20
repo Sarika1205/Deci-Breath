@@ -284,3 +284,22 @@ def test_registered_in_main_app() -> None:
 
     paths = set(app.openapi()["paths"])
     assert {"/api/v1/places", "/api/v1/places/at", "/api/v1/places/{place_id}"} <= paths
+
+
+def test_frontend_tier_rules_match_rules_json() -> None:
+    """The web app explains tiers with its own copy of the rule; keep it equal to rules.json."""
+    import re
+
+    from maunam.india.registry import load_rules
+
+    repo = Path(__file__).resolve().parents[2]
+    src = (repo / "frontend" / "src" / "lib" / "places.ts").read_text("utf-8")
+    found = re.findall(
+        r'\{ tier: "(\w+)", minTracks: (\d+), minCells: (\d+) \}',
+        src[src.index("TIER_RULES") :],
+    )
+    expected = [
+        (t["name"], str(t["min_tracks"]), str(t["min_publishable_cells"]))
+        for t in load_rules()["tiers"]
+    ]
+    assert found[: len(expected)] == expected

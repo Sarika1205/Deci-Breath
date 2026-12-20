@@ -5,16 +5,18 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { DISCLAIMER } from "../brand";
 import { AddressInput } from "../components/AddressInput";
 import { Icon } from "../components/Icon";
-import { Freshness, ModelledLabel, NaqiChip } from "../components/IndiaPanels";
+import { Freshness, ModelledLabel, NaqiChip, PlaceMatchLine } from "../components/IndiaPanels";
 import { Db, Skeleton } from "../components/ui";
 import { ThemeCtx } from "../lib/city";
 import { inIndia, LocateFailed, myPosition, reverseName, shortLabel, type GeoPlace, type LocateError } from "../lib/geo";
 import { useLowData } from "../lib/lowData";
 import { bestHours, NAQI_COLORS, resolveCategory, type NaqiCategory } from "../lib/naqi";
-import { cellCount, INDIA_BBOX, joinAttribution, modelledCityAt, optional, type AirAt, type Optional, type PlaceAt } from "../lib/places";
+import { cellCount, INDIA_BBOX, joinAttribution, modelledCityAt, optional, placeDistance, type AirAt, type Optional, type PlaceAt } from "../lib/places";
 import { NoiseMap } from "../map/NoiseMap";
 
-interface CityReport { zone: { class: string; limits: { day: number; night: number } }; night: { level_db: number | null; limit_db: number } }
+/** The parts of `/report` used here. In a modelled city whose model is not built yet the API answers an
+ *  India report instead (no zone or levels) with `city_note: "model_not_ready"`. */
+interface CityReport { kind?: string; city_note?: string | null; zone?: { class: string; limits: { day: number; night: number } }; night?: { level_db: number | null; limit_db: number } }
 
 export default function HerePage() {
   const { t } = useTranslation();
@@ -203,14 +205,21 @@ function NoiseSection({ noise, report, cityName, lat, lon }: { noise: Optional<P
   return (
     <section className="rule-top" aria-labelledby="noise-h">
       <h2 id="noise-h">{t("here.noiseHeading")}</h2>
-      {cityName && report?.kind === "ok" && report.data.night?.level_db !== null && report.data.night?.level_db !== undefined && <p>
-        {t("here.cityNight", { level: report.data.night.level_db.toFixed(0), zone: t(`zone.${report.data.zone.class}`).toLowerCase(), limit: report.data.night.limit_db })}{" "}
-        <Link to={`/report?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`}>{t("here.cityReport")} →</Link></p>}
-      {cityName && report?.kind !== "ok" && <p><Link to={`/report?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`}>{t("here.cityReport")} →</Link></p>}
+      {cityName && (() => {
+        const link = <Link to={`/report?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`}>{t("here.cityReport")} →</Link>;
+        const r = report?.kind === "ok" ? report.data : null;
+        if (r?.city_note === "model_not_ready") return <p className="notice" role="status">{t("here.modelNotBuilt", { city: cityName })} {link}</p>;
+        const level = r?.night?.level_db;
+        if (r?.zone && r.night && typeof level === "number") return <p>
+          {t("here.cityNight", { level: level.toFixed(0), zone: t(`zone.${r.zone.class}`).toLowerCase(), limit: r.night.limit_db })} {link}</p>;
+        // The model exists but is too uncertain here (level masked): say so rather than show nothing.
+        if (r?.zone && r.night) return <p className="small">{t("here.levelUnknown", { city: cityName })} {link}</p>;
+        return report ? <p>{link}</p> : null;
+      })()}
       {!noise ? <Skeleton lines={2} />
         : noise.kind !== "ok" ? <p className="small notice" role="status">{t("here.noiseUnavailable")}</p>
         : <>
-          {noise.data.place && <p className="small"><strong>{noise.data.place.name}</strong>, {noise.data.place.state} · {t(`place.tier_${noise.data.place.tier}`)}</p>}
+          {noise.data.place && <PlaceMatchLine name={noise.data.place.name} state={noise.data.place.state} tier={noise.data.place.tier} distanceM={placeDistance(noise.data)} />}
           {noise.data.nearest_cells?.length ? <ul className="list" aria-label={t("here.noiseHeading")}>
             {noise.data.nearest_cells.slice(0, 5).map((c, i) => <li key={i}><span className="small">
               {t("here.cellLine", { d: fmtDist(c.distance_m), day: fmt(c.laeq_day), night: fmt(c.laeq_night), n: (c.n_tracks_day ?? 0) + (c.n_tracks_night ?? 0) })}</span>

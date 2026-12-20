@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { Badge, Db, Segmented } from "../components/ui";
-import { AirDetail, AirLegend, AirList, AirStatus, PlaceDetail, PlaceList, PlaceSearch, SpotDetail, type Spot } from "../components/IndiaPanels";
+import { AirDetail, AirLegend, AirList, AirStatus, PlaceDetail, PlaceList, PlaceSearch, SpotDetail, TierRule, type Spot } from "../components/IndiaPanels";
 import { ThemeCtx, useCity } from "../lib/city";
 import { ISOPHONES } from "../lib/contours";
 import { coordsLabel, inIndia, reverseName } from "../lib/geo";
@@ -31,7 +31,7 @@ export default function MapPage() {
   const [mode, setMode] = useState<Mode>("night");
   const [hour, setHour] = useState(7); // 21:00
   const [playing, setPlaying] = useState(false);
-  const [missing, setMissing] = useState(false);
+  const [missing, setMissing] = useState<false | "band" | "model">(false);
   const [layers, setLayers] = useState<Record<LayerKey | "places", boolean>>({ contours: true, hotspots: true, stations: true, sensitive: false, cases: false, places: true });
   const [detail, setDetail] = useState<Detail>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
@@ -149,7 +149,10 @@ export default function MapPage() {
             <span className="clock" aria-hidden="true">{HOURS[hour]}:00</span>
           </div>
         )}
-        {missing && <p className="small muted" role="status" style={{ margin: 0 }}>{t("map.noBand")}</p>}
+        {/* "Not built" (the surface answers 503: no model for this city yet) is not "too few measurements". */}
+        {missing === "model"
+          ? <p className="small notice" role="status" style={{ margin: 0 }}>{t("map.modelNotBuilt", { city: city.name })}</p>
+          : missing && <p className="small muted" role="status" style={{ margin: 0 }}>{t("map.noBand")}</p>}
         <fieldset className="layer-toggles">
           <legend className="eyebrow">{t("map.layers")}</legend>
           {toggles.map(([k, label]) => (
@@ -183,6 +186,7 @@ export default function MapPage() {
         <ul className="tier-key">
           {(["modelled", "measured", "sparse"] as const).map((tier) => <li key={tier}><span className={`dot tier-${tier}`} aria-hidden="true" />{t(`place.tier_${tier}`)}</li>)}
         </ul>
+        <details className="small"><summary>{t("place.ruleTitle")}</summary><TierRule /></details>
       </>}
       <div className="legend-notes">
         <p className="small muted" style={{ margin: "6px 0 0", maxWidth: 220 }}>{t("map.uncertainFade")}</p>

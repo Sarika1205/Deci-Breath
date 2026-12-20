@@ -31,6 +31,7 @@ export const PLACE_AT = {
     { lon: 80.96, lat: 26.86, laeq_day: 59.1, laeq_night: 52.3, n_tracks_day: 2, n_tracks_night: 2, distance_m: 1450 },
   ],
   tier: "measured",
+  place_distance_m: 120,
   note: "Outside the modelled cities the zone is unknown, so no legal limit is assessed.",
 };
 
