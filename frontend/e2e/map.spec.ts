@@ -36,7 +36,7 @@ test.describe("noise map", () => {
     await slider.focus();
     await page.keyboard.press("ArrowLeft");
     await expect(slider).toHaveAttribute("aria-valuetext", "18:00 to 21:00");
-    await expect(page.getByRole("heading", { name: "How loud is it here, at 18:00?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "How loud is it here at 18:00?" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Play through the day" })).toBeVisible();
     const cases = page.getByRole("checkbox", { name: "Complaint cases" });
     await expect(cases).not.toBeChecked();
