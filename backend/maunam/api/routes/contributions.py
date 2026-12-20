@@ -1,20 +1,27 @@
-"""Phone-microphone readings from contributors.
+"""Phone-microphone readings from contributors, anywhere in India.
 
 Privacy: the browser sends a position, and the server snaps it to the centre of a 100 m grid
-square *before* anything is written. The exact coordinate is never stored or logged.
+square *before* anything is written. The exact coordinate is never stored or logged. Only the
+sound level is sent: the app never records or uploads audio.
 Honesty: phone microphones are uncalibrated. Every reading is stored as crowd-sourced with a
-confidence capped at 0.6, and the UI says so at the moment of recording.
+confidence capped at 0.6, and the UI says so at the moment of recording. A position the
+contributor typed (no usable GPS) is marked `location_source = "typed"`, gets a lower
+confidence and a coarse accuracy, and is kept out of model training.
+Readings outside the modelled cities are stored without a city (`city_id` NULL); city-scoped
+queries never see them.
 """
 
+import math
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import Field
+from pydantic import Field, model_validator
 from sqlalchemy import select, text
 
+from maunam.air.points import in_india_bounds
 from maunam.api.schemas import Lat, Lon, Strict
 from maunam.auth.deps import DB, Contributor, WriteLimit
 from maunam.legal import period_of
@@ -25,6 +32,9 @@ from maunam.services.runs import city_for_point
 
 router = APIRouter(prefix="/contributions", tags=["contributions"])
 FUZZ_GRID_M = 100.0
+MAX_GPS_ACCURACY_M = 200.0
+# A typed address is placed by a geocoder whose precision we do not know: record it as coarse.
+TYPED_ACCURACY_M = 250.0
 IST = ZoneInfo("Asia/Kolkata")
 
 
@@ -40,12 +50,31 @@ class ReadingIn(Strict):
     duration_s: Annotated[float, Field(ge=10, le=600)]
     calibration_offset_db: Annotated[float, Field(ge=-20, le=20)] = 0.0
     recorded_at: datetime
-    gps_accuracy_m: Annotated[float, Field(ge=0, le=5000)]
+    # Required for a device fix; ignored for a typed address.
+    gps_accuracy_m: Annotated[float, Field(ge=0, le=5000)] | None = None
+    location_source: Literal["gps", "typed"] = "gps"
     clipped: bool = False
 
+    @model_validator(mode="after")
+    def _gps_needs_accuracy(self) -> "ReadingIn":
+        if self.location_source == "gps" and self.gps_accuracy_m is None:
+            raise ValueError("gps_accuracy_m is required when location_source is 'gps'.")
+        return self
 
-def fuzz(lon: float, lat: float, epsg: int) -> tuple[float, float]:
-    """Snap to the centre of the containing 100 m UTM square."""
+
+def utm_epsg_for(lon: float, lat: float) -> int:
+    """WGS 84 / UTM zone EPSG code for a point (326zz north, 327zz south).
+
+    India spans zones 42 (Gujarat's west coast) to 47 (eastern Arunachal Pradesh)."""
+    if not (-180.0 <= lon <= 180.0 and -90.0 <= lat <= 90.0) or math.isnan(lon + lat):
+        raise ValueError(f"Not a WGS 84 position: {lon}, {lat}")
+    zone = min(int((lon + 180.0) // 6.0) + 1, 60)
+    return (32600 if lat >= 0 else 32700) + zone
+
+
+def fuzz(lon: float, lat: float, epsg: int | None = None) -> tuple[float, float]:
+    """Snap to the centre of the containing 100 m UTM square (zone from longitude by default)."""
+    epsg = epsg if epsg is not None else utm_epsg_for(lon, lat)
     g = MetricGrid(epsg, FUZZ_GRID_M)
     x, y = g.to_xy(np.array([lon]), np.array([lat]))
     i, j = g.cell_index(x, y)
@@ -58,7 +87,10 @@ def reading_confidence(r: ReadingIn) -> float:
     c = 0.3
     c += min(r.duration_s, 120) / 120 * 0.15
     c += 0.1 if r.calibration_offset_db != 0 else 0.0
-    c += 0.05 if r.gps_accuracy_m <= 30 else 0.0
+    if r.location_source == "typed":
+        c -= 0.1
+    elif r.gps_accuracy_m is not None and r.gps_accuracy_m <= 30:
+        c += 0.05
     c -= 0.2 if r.clipped else 0.0
     return round(max(0.05, min(c, 0.6)), 2)
 
@@ -71,19 +103,20 @@ def submit(body: ReadingIn, user: Contributor, request: Request, db: DB) -> dict
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY, "Readings must be submitted within two days."
         )
-    if body.gps_accuracy_m > 200:
+    typed = body.location_source == "typed"
+    if not typed and (body.gps_accuracy_m or 0.0) > MAX_GPS_ACCURACY_M:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "Location is too imprecise (over 200 m). Step outside and retry.",
+            "Location is too imprecise (over 200 m). Step outside and retry, or type the address.",
         )
     if body.lmax_db < body.laeq_db:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Lmax cannot be below LAeq.")
-    city = city_for_point(body.lon, body.lat)
-    if city is None:
+    if not in_india_bounds(body.lat, body.lon):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "We only accept readings inside Chennai and Bengaluru for now.",
+            "This position is outside India. Readings are accepted anywhere in India.",
         )
+    city = city_for_point(body.lon, body.lat)
     recent = db.scalar(
         text(
             "SELECT count(*) FROM measurement WHERE contributor_id = :u AND created_at > now() - interval '1 hour'"
@@ -95,19 +128,22 @@ def submit(body: ReadingIn, user: Contributor, request: Request, db: DB) -> dict
             status.HTTP_429_TOO_MANY_REQUESTS,
             "That's 30 readings this hour — thank you! Take a break.",
         )
-    flon, flat = fuzz(body.lon, body.lat, city.utm_epsg)
+    # Inside a modelled city keep its own grid; elsewhere the UTM zone of the point.
+    flon, flat = fuzz(body.lon, body.lat, city.utm_epsg if city else None)
+    accuracy = TYPED_ACCURACY_M if typed else max(body.gps_accuracy_m or 0.0, FUZZ_GRID_M / 2)
     m = Measurement(
-        city_id=city.id,
+        city_id=city.id if city else None,
         geom=f"SRID=4326;POINT({flon} {flat})",
         measured_at=recorded,
         laeq_db=round(body.laeq_db, 1),  # already corrected; see ReadingIn
         period=period_of(recorded.astimezone(IST)),
         provenance=Provenance.crowd,
         source_id="maunam-contributions",
-        accuracy_m=max(body.gps_accuracy_m, FUZZ_GRID_M / 2),
+        accuracy_m=accuracy,
         confidence=reading_confidence(body),
         calibration_offset_db=body.calibration_offset_db,
         contributor_id=user.id,
+        location_source=body.location_source,
     )
     db.add(m)
     db.flush()
@@ -127,7 +163,8 @@ def submit(body: ReadingIn, user: Contributor, request: Request, db: DB) -> dict
         "confidence": m.confidence,
         "period": m.period,
         "provenance": "crowd",
-        "city": city.id,
+        "city": city.id if city else None,
+        "location_source": body.location_source,
     }
 
 
@@ -142,6 +179,7 @@ def mine(user: Contributor, db: DB) -> list[dict[str, Any]]:
                 Measurement.confidence,
                 Measurement.period,
                 Measurement.city_id,
+                Measurement.location_source,
             )
             .where(Measurement.contributor_id == user.id)
             .order_by(Measurement.measured_at.desc())
