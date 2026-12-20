@@ -168,3 +168,27 @@ describe("browser fallback when our server cannot reach an address service", () 
     expect(await reverseName(28.6318, 77.2194)).toBe("Connaught Place, New Delhi, Delhi");
   });
 });
+
+describe("second browser fallback: Nominatim when Photon is down too", () => {
+  it("searches Nominatim from the browser after Photon fails", async () => {
+    const fetch = vi.fn(async (u: string) => {
+      const url = String(u);
+      if (url.startsWith("/api/")) return jsonResponse({ detail: "down" }, 502);
+      if (url.includes("photon")) throw new TypeError("Failed to fetch");
+      return jsonResponse([{ lat: "26.8475", lon: "80.9432", display_name: "Hazratganj, Lucknow, Uttar Pradesh, 226001, India" }, { lat: "51.5", lon: "0", display_name: "London" }]);
+    });
+    vi.stubGlobal("fetch", fetch);
+    expect(await findAddress("Hazratganj Lucknow")).toEqual({ hits: [{ lat: 26.8475, lon: 80.9432, label: "Hazratganj, Lucknow, Uttar Pradesh, 226001, India" }] });
+    expect(String((fetch.mock.calls[2] as unknown[])[0])).toMatch(/^https:\/\/nominatim\.openstreetmap\.org\/search\?q=Hazratganj%20Lucknow&format=jsonv2&limit=6&countrycodes=in&accept-language=en$/);
+  });
+
+  it("names a point via Nominatim when Photon is down", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      const url = String(u);
+      if (url.startsWith("/api/")) return jsonResponse({ lat: 26.8, lon: 80.9, label: "26.8000°N, 80.9000°E" });
+      if (url.includes("photon")) return jsonResponse({}, 503);
+      return jsonResponse({ display_name: "Hazratganj, Lucknow, Uttar Pradesh, 226001, India" });
+    }));
+    expect(await reverseName(26.8475, 80.9432)).toBe("Hazratganj, Lucknow, Uttar Pradesh");
+  });
+});
