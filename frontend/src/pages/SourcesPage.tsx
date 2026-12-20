@@ -12,7 +12,7 @@ import { useFetch } from "../lib/useFetch";
 const USE: Record<string, string> = {
   "cams-openmeteo-air": "cams", "cpcb-aqi-realtime": "cpcbAir", "noisecapture-india": "noisecapture", "cpcb-nanmn-2019-2020": "nanmn",
   "cpcb-nanmn-2015": "nanmnTrend", "cpcb-nanmn-2011-2014": "nanmnTrend", "maunam-contributions": "contributions", "osm-overpass": "osm",
-  "naqi-2014": "naqi", "naaqs-2009": "naaqs", "noise-rules-2000": "noiseRules", nominatim: "nominatim", "osrm-foot": "osrm",
+  "naqi-2014": "naqi", "naaqs-2009": "naaqs", "noise-rules-2000": "noiseRules", nominatim: "nominatim", photon: "photon", "osrm-foot": "osrm",
   openfreemap: "openfreemap", "geoboundaries-india": "geoboundaries",
 };
 const BADGE: Record<string, "official" | "crowd" | "simulated" | "modelled"> = { official: "official", crowd: "crowd", simulated: "simulated", modelled: "modelled" };

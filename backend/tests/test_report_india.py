@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -247,3 +248,66 @@ def test_geocode_falls_back_to_registry_when_upstream_fails(
     assert (
         client.get("/api/v1/geocode", params={"q": "metro", "city": "chennai"}).status_code == 502
     )
+
+
+def test_geocode_empty_answer_offers_matching_towns(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(geocode, "search", lambda *_, **__: [])
+    r = client.get("/api/v1/geocode", params={"q": "metropolis"})
+    assert r.status_code == 200
+    hits = r.json()
+    assert [h["label"] for h in hits] == ["Metropolis, Test State"]
+    assert hits[0]["approximate"] is True
+    assert r.headers["cache-control"] == "public, max-age=300"
+    # Nobody knows it and no town matches: an empty success, not an error.
+    none = client.get("/api/v1/geocode", params={"q": "zzzzz"})
+    assert none.status_code == 200 and none.json() == []
+
+
+def test_registry_fallback_respects_a_city_box(client: TestClient) -> None:
+    hit = reports._registry_matches("metro")[0]
+    near = (hit.lon - 0.1, hit.lat - 0.1, hit.lon + 0.1, hit.lat + 0.1)
+    assert [p.label for p in reports._registry_matches("metro", viewbox=near)] == [hit.label]
+    assert reports._registry_matches("metro", viewbox=(80.1, 12.85, 80.33, 13.2)) == []
+    assert reports._registry_matches("   ") == []
+
+
+def test_geocode_route_survives_a_blocked_nominatim_via_photon(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """End to end through the real chain, with both upstreams faked."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "nominatim.openstreetmap.org":
+            return httpx.Response(403, text="<html>blocked</html>")
+        feature = {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [77.5946, 12.9716]},
+            "properties": {
+                "name": "MG Road",
+                "osm_key": "highway",
+                "city": "Bengaluru",
+                "countrycode": "IN",
+            },
+        }
+        return httpx.Response(200, json={"type": "FeatureCollection", "features": [feature]})
+
+    monkeypatch.setattr(geocode, "_is_stub", lambda: False)
+    monkeypatch.setattr(geocode, "_throttle", lambda *_: None)
+    monkeypatch.setattr(
+        geocode,
+        "client",
+        lambda timeout=0.0: httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    monkeypatch.setattr(geocode, "cache_get", lambda _k: None)
+    monkeypatch.setattr(geocode, "cache_set", lambda *_a, **_k: None)
+    geocode.reset_breakers()
+    try:
+        r = client.get("/api/v1/geocode", params={"q": "MG Road Bengaluru"})
+        assert r.status_code == 200
+        assert r.json() == [{"lat": 12.9716, "lon": 77.5946, "label": "MG Road, Bengaluru"}]
+        rv = client.get("/api/v1/geocode/reverse", params={"lat": 12.9716, "lon": 77.5946})
+        assert rv.json()["label"] == "MG Road, Bengaluru"
+    finally:
+        geocode.reset_breakers()

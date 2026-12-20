@@ -1,59 +1,69 @@
-"""Geocoding helpers without the network: short names, languages, request shape and caching."""
+"""Geocoding without the network: names, languages, request shape, caching, fallback, breaker."""
 
-from types import TracebackType
-from typing import Any, ClassVar
+from collections.abc import Iterator
+from typing import Any
 
+import httpx
 import pytest
 
+from maunam.config import get_settings
 from maunam.services import geocode
 
-
-class _Resp:
-    def __init__(self, body: Any) -> None:
-        self._body = body
-
-    def raise_for_status(self) -> None:
-        return None
-
-    def json(self) -> Any:
-        return self._body
+NOMINATIM = "https://nominatim.test"
+PHOTON = "https://photon.test"
 
 
-class _FakeClient:
-    """Stands in for the polite httpx client; records every call."""
+class _Upstream:
+    """Fake Nominatim + Photon behind httpx.MockTransport; records every request."""
 
-    calls: ClassVar[list[tuple[str, dict[str, Any]]]] = []
-    body: Any = None
+    def __init__(self) -> None:
+        self.calls: list[httpx.Request] = []
+        # path ("/search", "/reverse", "/api") on each host -> (status, JSON body or raw text)
+        self.nominatim: dict[str, tuple[int, Any]] = {}
+        self.photon: dict[str, tuple[int, Any]] = {}
+        self.cache: dict[str, tuple[Any, int]] = {}  # key -> (value, ttl)
 
-    def __init__(self, timeout: float = 0.0) -> None:
-        self.timeout = timeout
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append(request)
+        table = self.nominatim if request.url.host == "nominatim.test" else self.photon
+        code, body = table.get(request.url.path, (200, []))
+        if isinstance(body, str):
+            return httpx.Response(code, text=body)
+        return httpx.Response(code, json=body)
 
-    def __enter__(self) -> "_FakeClient":
-        return self
+    def hosts(self) -> list[str]:
+        return [str(r.url.host).split(".")[0] for r in self.calls]
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: TracebackType | None,
-    ) -> None:
-        return None
-
-    def get(self, url: str, params: dict[str, Any]) -> _Resp:
-        _FakeClient.calls.append((url, params))
-        return _Resp(_FakeClient.body)
+    def client(self, timeout: float = 0.0) -> httpx.Client:
+        return httpx.Client(
+            transport=httpx.MockTransport(self.handler),
+            headers={"User-Agent": get_settings().http_user_agent},
+        )
 
 
 @pytest.fixture
-def live(monkeypatch: pytest.MonkeyPatch) -> type[_FakeClient]:
+def live(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Upstream]:
+    up = _Upstream()
+    settings = get_settings()
     monkeypatch.setattr(geocode, "_is_stub", lambda: False)
-    monkeypatch.setattr(geocode, "_throttle", lambda: None)
-    monkeypatch.setattr(geocode, "client", _FakeClient)
-    store: dict[str, Any] = {}
-    monkeypatch.setattr(geocode, "cache_get", store.get)
-    monkeypatch.setattr(geocode, "cache_set", lambda k, v, ttl: store.__setitem__(k, v))
-    _FakeClient.calls = []
-    return _FakeClient
+    monkeypatch.setattr(geocode, "_throttle", lambda *_: None)
+    monkeypatch.setattr(geocode, "client", up.client)
+    monkeypatch.setattr(settings, "nominatim_url", NOMINATIM)
+    monkeypatch.setattr(settings, "photon_url", PHOTON)
+    store = up.cache
+    monkeypatch.setattr(geocode, "cache_get", lambda k: store[k][0] if k in store else None)
+    monkeypatch.setattr(geocode, "cache_set", lambda k, v, ttl: store.__setitem__(k, (v, ttl)))
+    geocode.reset_breakers()
+    yield up
+    geocode.reset_breakers()
+
+
+def _photon_feature(lon: float, lat: float, **props: Any) -> dict[str, Any]:
+    return {
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [lon, lat]},
+        "properties": props,
+    }
 
 
 def test_label_parts_city_and_village() -> None:
@@ -74,28 +84,193 @@ def test_accept_language_always_falls_back_to_english() -> None:
     assert geocode._accept_language("xx") == "en"
 
 
-def test_search_is_india_only_language_aware_and_cached(live: type[_FakeClient]) -> None:
-    live.body = [{"lat": "18.5286", "lon": "73.8743", "display_name": "Pune Junction, Pune, India"}]
+def test_search_is_india_only_language_aware_and_cached(live: _Upstream) -> None:
+    body = [{"lat": "18.5286", "lon": "73.8743", "display_name": "Pune Junction, Pune, India"}]
+    live.nominatim["/search"] = (200, body)
     first = geocode.search("  Pune   station ", lang="hi")
     assert first == [geocode.Place(lat=18.5286, lon=73.8743, label="Pune Junction, Pune, India")]
-    url, params = live.calls[0]
-    assert url.endswith("/search")
+    params = live.calls[0].url.params
+    assert live.calls[0].url.path == "/search"
     assert params["countrycodes"] == "in"
     assert params["q"] == "Pune station"
     assert params["accept-language"] == "hi,en"
     assert "viewbox" not in params
-    assert geocode.search("Pune station", lang="hi") == first
+    assert geocode.search("pune STATION", lang="hi") == first
     assert len(live.calls) == 1  # second answer came from the cache
     geocode.search("Adyar", viewbox=(80.1, 12.85, 80.33, 13.2))
-    assert live.calls[1][1]["bounded"] == 1
+    assert live.calls[1].url.params["bounded"] == "1"
+    assert live.hosts() == ["nominatim", "nominatim"]
 
 
-def test_reverse_label_parts_and_cache(live: type[_FakeClient]) -> None:
-    live.body = {"address": {"road": "MG Road", "suburb": "Ashok Nagar", "city": "Bengaluru"}}
+def test_user_agent_names_the_app_and_project_not_a_person(live: _Upstream) -> None:
+    live.nominatim["/search"] = (200, [{"lat": "1", "lon": "2", "display_name": "x"}])
+    geocode.search("anything")
+    ua = live.calls[0].headers["user-agent"]
+    assert ua.startswith("Anila/")
+    assert "https://github.com/Sarika1205/Maunam" in ua
+    assert "@" not in ua and "python-httpx" not in ua
+
+
+def test_reverse_label_parts_and_cache(live: _Upstream) -> None:
+    live.nominatim["/reverse"] = (
+        200,
+        {"address": {"road": "MG Road", "suburb": "Ashok Nagar", "city": "Bengaluru"}},
+    )
     assert geocode.reverse_label(12.975, 77.606) == "MG Road, Ashok Nagar, Bengaluru"
     assert geocode.reverse_label(12.975, 77.606, max_parts=2) == "MG Road, Ashok Nagar"
     assert len(live.calls) == 1
-    live.body = {"error": "Unable to geocode"}
+    live.nominatim["/reverse"] = (200, {"error": "Unable to geocode"})
+    live.photon["/reverse"] = (200, {"type": "FeatureCollection", "features": []})
     assert geocode.reverse_label(8.0, 93.0) is None
     assert geocode.reverse_label(8.0, 93.0) is None
-    assert len(live.calls) == 2  # "no name here" is cached too
+    assert live.hosts()[1:] == ["nominatim", "photon"]  # "no name here" is cached too
+    ttl = live.cache[f"rev3:en:{8.0:.4f},{93.0:.4f}"][1]
+    assert ttl == geocode.MISS_TTL
+
+
+def test_search_falls_back_to_photon_and_keeps_india_only(live: _Upstream) -> None:
+    live.nominatim["/search"] = (403, "<html>Access blocked</html>")
+    live.photon["/api"] = (
+        200,
+        {
+            "type": "FeatureCollection",
+            "features": [
+                _photon_feature(
+                    77.2195,
+                    28.6315,
+                    name="Connaught Place",
+                    city="New Delhi",
+                    state="Delhi",
+                    country="India",
+                    countrycode="IN",
+                    postcode="110001",
+                ),
+                _photon_feature(
+                    74.3436,
+                    31.5497,
+                    name="Connaught Place",
+                    city="Lahore",
+                    country="Pakistan",
+                    countrycode="PK",
+                ),
+            ],
+        },
+    )
+    found = geocode.search("Connaught Place")
+    assert found == [
+        geocode.Place(
+            lat=28.6315, lon=77.2195, label="Connaught Place, New Delhi, Delhi, 110001, India"
+        )
+    ]
+    assert live.hosts() == ["nominatim", "photon"]
+    photon = live.calls[1].url.params
+    assert photon["bbox"] == "68.0,6.5,97.5,37.2"
+    assert photon["q"] == "Connaught Place"
+    key = next(k for k in live.cache if k.startswith("geo3:"))
+    assert live.cache[key][1] == geocode.FALLBACK_HIT_TTL
+
+
+def test_city_search_passes_the_city_box_to_photon(live: _Upstream) -> None:
+    live.nominatim["/search"] = (503, {"error": "busy"})
+    live.photon["/api"] = (200, {"type": "FeatureCollection", "features": []})
+    assert geocode.search("Adyar", viewbox=(80.1, 12.85, 80.33, 13.2)) == []
+    assert live.calls[1].url.params["bbox"] == "80.1,12.85,80.33,13.2"
+
+
+def test_empty_primary_answer_asks_photon_then_caches_the_miss_briefly(live: _Upstream) -> None:
+    live.nominatim["/search"] = (200, [])
+    live.photon["/api"] = (200, {"type": "FeatureCollection", "features": []})
+    assert geocode.search("Nowhere Nagar") == []
+    assert geocode.search("Nowhere Nagar") == []
+    assert live.hosts() == ["nominatim", "photon"]
+    key = next(k for k in live.cache if k.startswith("geo3:"))
+    assert live.cache[key][1] == geocode.MISS_TTL
+
+
+def test_breaker_skips_a_failed_provider_until_it_cools_down(
+    live: _Upstream, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [1000.0]
+    monkeypatch.setattr(geocode.time, "monotonic", lambda: now[0])
+    live.nominatim["/search"] = (429, {"error": "rate limited"})
+    hit = {
+        "type": "FeatureCollection",
+        "features": [
+            _photon_feature(80.27, 13.08, name="Chennai Central", city="Chennai", countrycode="IN")
+        ],
+    }
+    live.photon["/api"] = (200, hit)
+    assert geocode.search("Chennai Central")[0].label == "Chennai Central, Chennai"
+    assert not geocode.provider_available(geocode.NOMINATIM)
+    geocode.search("Egmore station")  # a new query: Nominatim is skipped, not retried
+    assert live.hosts() == ["nominatim", "photon", "photon"]
+    now[0] += geocode.BREAKER_S + 1
+    live.nominatim["/search"] = (200, [{"lat": "13.07", "lon": "80.26", "display_name": "Egmore"}])
+    assert geocode.search("Egmore")[0].label == "Egmore"
+    assert live.hosts()[-1] == "nominatim"
+
+
+def test_every_provider_down_raises_and_is_not_cached(live: _Upstream) -> None:
+    live.nominatim["/search"] = (502, "bad gateway")
+    live.photon["/api"] = (200, "<html>not json</html>")
+    with pytest.raises(geocode.GeocodeUnavailableError):
+        geocode.search("Mylapore")
+    assert live.cache == {}
+    with pytest.raises(geocode.GeocodeUnavailableError):
+        geocode.search("Mylapore")
+    assert len(live.calls) == 2  # both breakers open: the second search costs nothing upstream
+
+
+def test_photon_can_be_switched_off(live: _Upstream, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(get_settings(), "photon_url", "")
+    live.nominatim["/search"] = (500, "oops")
+    with pytest.raises(geocode.GeocodeUnavailableError):
+        geocode.search("Mylapore")
+    assert live.hosts() == ["nominatim"]
+
+
+def test_reverse_falls_back_to_photon_and_never_raises(live: _Upstream) -> None:
+    live.nominatim["/reverse"] = (403, "blocked")
+    live.photon["/reverse"] = (
+        200,
+        {
+            "type": "FeatureCollection",
+            "features": [
+                _photon_feature(
+                    76.21,
+                    9.6,
+                    name="Shop",
+                    street="Main Road",
+                    district="Kumily",
+                    county="Idukki",
+                    state="Kerala",
+                    countrycode="IN",
+                )
+            ],
+        },
+    )
+    assert geocode.reverse_label(9.6, 76.21) == "Main Road, Kumily, Idukki"
+    assert live.calls[1].url.params["lat"] == "9.60000"
+    # A point Photon places outside India gets no name, and a total outage is just None.
+    live.photon["/reverse"] = (
+        200,
+        {
+            "type": "FeatureCollection",
+            "features": [
+                _photon_feature(88.0, 27.0, street="Somewhere", city="Ilam", countrycode="NP")
+            ],
+        },
+    )
+    assert geocode.reverse_label(27.0, 88.0) is None
+    live.photon["/reverse"] = (500, "down")
+    assert geocode.reverse_label(10.0, 77.0) is None
+
+
+def test_stub_mode_never_touches_the_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_network(*_: Any, **__: Any) -> None:
+        raise AssertionError("stub geocoder made a network call")
+
+    monkeypatch.setattr(geocode, "_is_stub", lambda: True)
+    monkeypatch.setattr(geocode, "client", no_network)
+    assert geocode.search("Adyar")
+    assert geocode.reverse_label(13.0, 80.2) == geocode.STUB_REVERSE_LABEL

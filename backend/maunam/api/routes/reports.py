@@ -95,14 +95,27 @@ class PlaceOut(BaseModel):
     approximate: bool | None = None
 
 
-def _registry_matches(q: str, limit: int = 5) -> list[PlaceOut]:
-    """Towns and districts from the India registry whose name matches, as a coarse fallback."""
+def _registry_matches(
+    q: str, limit: int = 5, viewbox: tuple[float, float, float, float] | None = None
+) -> list[PlaceOut]:
+    """Towns and districts from the India registry whose name matches, as a coarse fallback.
+
+    ``viewbox`` (west, south, east, north) keeps only centres inside a city search's box."""
     try:
         store = places.get_store()
     except HTTPException:
         return []
     needle = places.fold(q.strip())
+    if not needle:
+        return []
     hits = [p for p in store.places if needle in store.search_keys[p["id"]]]
+    if viewbox is not None:
+        west, south, east, north = viewbox
+        hits = [
+            p
+            for p in hits
+            if west <= p["centroid"][0] <= east and south <= p["centroid"][1] <= north
+        ]
     hits.sort(key=lambda p: (not places.fold(p["name"]).startswith(needle), -p["stats"]["tracks"]))
     return [
         PlaceOut(
@@ -140,10 +153,10 @@ def search(
     viewbox = city_or_404(city).bbox if city else None
     try:
         found = geocode.search(text, viewbox=viewbox, lang=lang)
-    except Exception as exc:  # upstream unavailable: fall back to our own town list
+    except Exception as exc:  # every provider unavailable: fall back to our own town list
         # Log only the reason, never the query (an address is personal data).
         log.warning("address search upstream failed: %s", _upstream_reason(exc))
-        fallback = [] if city else _registry_matches(text)
+        fallback = _registry_matches(text, viewbox=viewbox)
         if fallback:
             response.headers["Cache-Control"] = "no-store"
             return fallback
@@ -151,6 +164,9 @@ def search(
             status.HTTP_502_BAD_GATEWAY,
             "Address search is unavailable right now. Try again in a minute, or use your location.",
         ) from exc
+    if not found:  # nobody knew the address; a town or district of that name may still help
+        response.headers["Cache-Control"] = "public, max-age=300"
+        return _registry_matches(text, viewbox=viewbox)
     response.headers["Cache-Control"] = "public, max-age=3600"
     return [PlaceOut(lat=p.lat, lon=p.lon, label=p.label) for p in found]
 

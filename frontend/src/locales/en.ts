@@ -418,6 +418,7 @@ const en = {
       naaqs: "The legal limits for outdoor air (table below).",
       noiseRules: "The legal noise limits for each zone (table below).",
       nominatim: "Finds the spot when you type an address, area or landmark.",
+      photon: "Backup address search, used only when Nominatim is not working.",
       osrm: "Suggests walking routes for Quiet routes.",
       openfreemap: "The background map.",
       geoboundaries: "Used once to keep the air sampling points on land.",

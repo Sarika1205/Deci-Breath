@@ -46,10 +46,16 @@ class Settings(BaseSettings):
     smtp_starttls: bool = False
 
     # External services (all public, all cached, all identified politely)
-    http_user_agent: str = "Maunam/0.1 (+https://github.com/Sarika1205/Urban-Noise-Pollution-Zone-Detection-using-Unsupervised-Learning)"
+    # Identifies the app to OpenStreetMap services as their usage policies ask: application name
+    # and project URL (no personal contact details). Library default agents get blocked.
+    http_user_agent: str = (
+        "Anila/0.2 (open air and noise data for India; +https://github.com/Sarika1205/Maunam)"
+    )
     datagov_api_key: SecretStr | None = None
     overpass_url: str = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
     nominatim_url: str = "https://nominatim.openstreetmap.org"
+    # Fallback address search when Nominatim fails (komoot's public Photon, fair use). Empty: off.
+    photon_url: str = "https://photon.komoot.io"
     routing_url: str = "https://routing.openstreetmap.de/routed-foot"
     # Deterministic offline stand-ins for Nominatim and OSRM, for CI and end-to-end tests only.
     # Refused when ENV=prod.
