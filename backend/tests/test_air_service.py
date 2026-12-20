@@ -742,3 +742,27 @@ def test_publish_cli_writes_a_loadable_snapshot(
         classmethod(lambda cls, s: make(FakeGrid(RuntimeError("429")), clock=Clock())),
     )
     assert publish.main([str(tmp_path / "none.npz")]) == 1
+
+
+def test_mirror_is_polled_during_a_retry_backoff() -> None:
+    """After Open-Meteo refused us, a newly published copy is picked up within minutes,
+    not at the next back-off attempt (which may be hours away)."""
+    clock = Clock()
+    grid = FakeGrid(RuntimeError("HTTP 429: Daily API request limit exceeded"))
+    svc = make(grid, clock=clock)
+    svc.mirror_fetch = lambda: None  # nothing published yet
+    svc.refresh_if_due()
+    assert svc.snapshot is None and grid.calls == 1
+    assert svc.next_wake_s() <= 600
+    clock.t = NOW + timedelta(minutes=11)
+    blob = _published(Clock(NOW + timedelta(minutes=10)))
+    svc.mirror_fetch = lambda: blob
+    assert svc.grid_plan() is None  # still inside the back-off window
+    assert svc.refresh_if_due() is True
+    assert grid.calls == 1  # Open-Meteo was not asked again
+    assert svc.status == "ok" and svc.snapshot is not None
+    assert svc.errors == []
+    calls: list[int] = []
+    svc.mirror_fetch = lambda: calls.append(1) or blob  # type: ignore[func-returns-value]
+    svc.refresh_if_due()
+    assert calls == []  # fresh data: no more polling
