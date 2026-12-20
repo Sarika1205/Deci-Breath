@@ -3,7 +3,11 @@
  * point, so nobody has to tap a map to say where they are. */
 import { api } from "./api";
 
-export interface GeoPlace { lat: number; lon: number; label: string; accuracy_m?: number }
+export interface GeoPlace {
+  lat: number; lon: number; label: string; accuracy_m?: number;
+  /** Set by the server when the address service was down and this is a town/district centre. */
+  approximate?: boolean;
+}
 
 /** Rough India bounding box (incl. islands); used to reject points clearly outside the country. */
 export const INDIA_LIMITS = { west: 68.0, south: 6.5, east: 97.5, north: 37.2 };

@@ -1,93 +1,151 @@
-import { useContext, useEffect, useState } from "react";
+/** Address report for any place in India: type an address or use your location (the map is optional).
+ * Inside Chennai/Bengaluru it shows the noise model against the legal limits; everywhere it shows
+ * measured phone noise nearby, modelled air now and its forecast, and what we don't know. */
+import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { AddressInput } from "../components/AddressInput";
 import { Icon } from "../components/Icon";
-import { Badge, Db, Empty, ErrorState, Meter, Skeleton, useToast } from "../components/ui";
-import { api, post } from "../lib/api";
-import { ThemeCtx, useCity } from "../lib/city";
-import { useFetch } from "../lib/useFetch";
+import { Freshness, ModelledLabel, NaqiChip } from "../components/IndiaPanels";
+import { Badge, Db, ErrorState, Meter, Skeleton, useToast } from "../components/ui";
+import { api, ApiError, post } from "../lib/api";
+import { ThemeCtx } from "../lib/city";
+import { inIndia, reverseName, type GeoPlace } from "../lib/geo";
+import { useLowData } from "../lib/lowData";
+import { NAQI_COLORS, resolveCategory } from "../lib/naqi";
+import { INDIA_BBOX, joinAttribution, modelledCityAt, type Tier } from "../lib/places";
+import { coordsLabel, placeFromParams, pollutantLabel } from "../lib/report";
 import { NoiseMap } from "../map/NoiseMap";
 
 interface Period { level_db: number | null; uncertainty_db: number | null; limit_db: number; exceeds_by_db: number | null; confidence: string }
 interface Near { kind?: string; name: string | null; distance_m: number; class?: string }
-interface Report {
-  city: string; point: { lat: number; lon: number };
-  zone: { class: string; basis: string; limits: { day: number; night: number } };
+interface HourValue { hour: string; naqi: number | null; category?: string | null }
+interface MeasuredNoise {
+  status: "ok" | "unavailable"; radius_m: number;
+  cells: { lat: number; lon: number; distance_m: number; laeq_day: number | null; laeq_night: number | null; recordings: number }[];
+  nearest_m: number | null;
+  place: null | { id: string; name: string; name_local?: string | null; state?: string | null; tier: Tier | null; tracks: number; cells: number; date_range?: [string | null, string | null] | null };
+  attribution?: string | null;
+}
+interface AirPart {
+  status: "ok" | "warming_up" | "unavailable";
+  modelled?: null | { naqi: number | null; category?: string | null; prominent?: string | null; distance_km?: number | null };
+  forecast?: HourValue[];
+  forecast_summary?: null | { hours: number; lowest: HourValue; highest: HourValue; best: HourValue[] };
+  measured?: null | { name?: string; station?: string; distance_km?: number | null; max_reported_subindex?: number | null; max_reported_pollutant?: string | null };
+  generated_at?: string | null; stale?: boolean; service_status?: string | null; attribution?: string | string[] | null;
+}
+interface Common { point: { lat: number; lon: number }; measured_noise: MeasuredNoise; air: AirPart; unknowns: string[] }
+interface CityReport extends Common {
+  kind: "city"; city: string;
+  zone: { class: string; basis: string; basis_code?: "silence" | "osm" | "assumed"; basis_name?: string | null; known?: boolean; limits: { day: number; night: number } };
   day: Period; night: Period;
   nearby_roads: Near[]; nearby_sources: Near[]; sensitive_sites: Near[];
   hotspots_nearby: { id: number; rank: number; label: string; laeq_night: number; exceed_night: number; distance_m: number }[];
   official_station: null | { name: string; zone: string; distance_m: number; readings_2020: Record<string, number>; location_note: string };
   evidence: { crowd_tracks_within_300m: number; samples_within_300m: number; first: string | null; last: string | null };
 }
-interface Place { lat: number; lon: number; label: string }
+interface IndiaReport extends Common {
+  kind: "india"; city: string | null; city_note?: string | null;
+  zone: { class: "unknown"; known: false; limits_reference: { zone: string; day: number; night: number }[] };
+}
+type Report = CityReport | IndiaReport;
+
+type Problem = "outside" | "shareMissing" | "loadFailed" | null;
 
 export default function ReportPage() {
   const { t } = useTranslation();
   const dark = useContext(ThemeCtx);
-  const { city } = useCity();
+  const low = useLowData();
   const [params] = useSearchParams();
   const { slug } = useParams();
   const nav = useNavigate();
-  const [place, setPlace] = useState<Place | null>(null);
-  const [q, setQ] = useState("");
-  const [results, setResults] = useState<Place[] | null>(null);
-  const [searchErr, setSearchErr] = useState<string | null>(null);
+  const [place, setPlace] = useState<GeoPlace | null>(null);
+  const [problem, setProblem] = useState<Problem>(null);
+  const [report, setReport] = useState<Report | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [tick, setTick] = useState(0);
+  const [mapWanted, setMapWanted] = useState(false);
 
+  // Where: a share slug, or ?lat&lon(&label) in the URL.
   useEffect(() => {
-    if (slug) { api<Place>(`/reports/share/${slug}`).then(setPlace).catch(() => setPlace(null)); return; }
-    const lat = Number(params.get("lat")), lon = Number(params.get("lon"));
-    if (lat && lon) setPlace({ lat, lon, label: params.get("label") ?? `${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E` });
+    let live = true;
+    setProblem(null);
+    if (slug) {
+      setPlace(null);
+      api<GeoPlace>(`/reports/share/${encodeURIComponent(slug)}`)
+        .then((p) => { if (live) setPlace(p); })
+        .catch((e) => { if (live) setProblem(e instanceof ApiError && e.status === 404 ? "shareMissing" : "loadFailed"); });
+      return () => { live = false; };
+    }
+    const p = placeFromParams(params);
+    setPlace(p);
+    // A map tap has no name yet: look one up, and keep the coordinates if that fails.
+    if (p && !params.get("label")?.trim()) {
+      void reverseName(p.lat, p.lon).then((label) => {
+        if (live) setPlace((cur) => (cur && cur.lat === p.lat && cur.lon === p.lon ? { ...cur, label } : cur));
+      });
+    }
+    return () => { live = false; };
   }, [slug, params]);
 
-  const report = useFetch<Report>(place ? `/report?lat=${place.lat}&lon=${place.lon}` : null);
+  // What: the report itself (refetched only when the point changes, not the label).
+  const lat = place?.lat, lon = place?.lon;
+  useEffect(() => {
+    setReport(null);
+    if (lat === undefined || lon === undefined) { setLoading(false); return; }
+    if (!inIndia(lat, lon)) { setLoading(false); setProblem("outside"); return; }
+    let live = true;
+    setLoading(true); setProblem(null);
+    api<Report>(`/report?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`)
+      .then((r) => { if (live) setReport(r); })
+      .catch((e) => { if (live) setProblem(e instanceof ApiError && e.status === 422 ? "outside" : "loadFailed"); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [lat, lon, tick]);
 
-  const search = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (q.trim().length < 3) return;
-    setSearchErr(null);
-    try { setResults(await api<Place[]>(`/geocode?q=${encodeURIComponent(q)}&city=${city.id}`)); }
-    catch (err) { setSearchErr((err as Error).message); }
+  const go = (p: GeoPlace | null) => {
+    if (!p) { nav("/report"); return; }
+    nav(`/report?lat=${p.lat.toFixed(5)}&lon=${p.lon.toFixed(5)}&label=${encodeURIComponent(p.label)}`);
   };
-  const choose = (p: Place) => {
-    const label = p.label.split(",").slice(0, 2).join(",");
-    setResults(null);
-    nav(`/report?lat=${p.lat.toFixed(5)}&lon=${p.lon.toFixed(5)}&label=${encodeURIComponent(label)}`);
-  };
+  const pick = (pLon: number, pLat: number) => nav(`/report?lat=${pLat.toFixed(5)}&lon=${pLon.toFixed(5)}`);
+
+  const city = place ? modelledCityAt(place.lon, place.lat) : null;
+  const bbox: [number, number, number, number] = place
+    ? (city ? city.bbox : [place.lon - 0.05, place.lat - 0.04, place.lon + 0.05, place.lat + 0.04])
+    : INDIA_BBOX;
+  const showMap = !low.on || mapWanted;
 
   return (
     <div className="page">
       <div className="split">
         <div>
           <span className="eyebrow">{t("nav.report")}</span>
-          <h1>{place ? place.label : t("report.searchLabel", { city: city.name })}</h1>
-          <form onSubmit={search} role="search" style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-            <label htmlFor="q" className="sr-only">{t("report.searchLabel", { city: city.name })}</label>
-            <input id="q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("report.searchPlaceholder")} autoComplete="street-address" />
-            <button className="btn" aria-label={t("common.search")}><Icon name="search" /></button>
-          </form>
-          <p className="small muted">{t("report.tapHint")}</p>
-          {searchErr && <ErrorState message={searchErr} />}
-          {results && (results.length ? (
-            <ul className="list" aria-label={t("report.results")}>
-              {results.map((r) => <li key={`${r.lat},${r.lon}`}><button className="btn ghost" style={{ textAlign: "left" }} onClick={() => choose(r)}>{r.label}</button></li>)}
-            </ul>
-          ) : <Empty title={t("report.noMatches")} icon="search"><p className="small">{t("report.noMatchesHint")}</p></Empty>)}
+          <h1>{place ? place.label : t("report.title")}</h1>
+          {!place && <p>{t("report.lead")}</p>}
+          <AddressInput label={t("report.where")} value={place} onChange={go} autoFocus={!place && !slug} />
+          {showMap ? <p className="small muted">{t("report.mapHint")}</p>
+            : <p><button type="button" className="btn ghost" onClick={() => setMapWanted(true)}><Icon name="map" />{t("report.showMap")}</button></p>}
 
-          {place && report.loading && <Skeleton lines={6} height={20} />}
-          {place && report.error && <ErrorState message={report.error.includes("outside") ? t("report.outside") : report.error} onRetry={report.reload} />}
-          {report.data && place && <ReportBody r={report.data} place={place} />}
+          {problem === "outside" && <p className="notice warn" role="alert">{t("report.outsideIndia")}</p>}
+          {problem === "shareMissing" && <p className="notice warn" role="alert">{t("report.shareMissing")}</p>}
+          {problem === "loadFailed" && <ErrorState message={t("report.loadFailed")} onRetry={() => { setProblem(null); setTick((n) => n + 1); }} />}
+          {place && loading && <Skeleton lines={6} height={20} />}
+          {report && place && !loading && <ReportBody r={report} place={place} />}
         </div>
-        <div style={{ position: "relative", height: 460, borderRadius: 3, overflow: "hidden", border: "1px solid var(--rule)" }}>
-          <NoiseMap city={city.id} bbox={city.bbox} band="night" dark={dark} layers={{ contours: true, hotspots: true }}
+        {showMap && <div className="here-map">
+          <NoiseMap city={city?.id ?? ""} bbox={bbox} band="night" dark={dark} still={low.on}
+            layers={city ? { contours: true, hotspots: true } : { contours: false }}
+            focus={place ? { key: `${place.lat},${place.lon}`, bbox } : null}
             pins={place ? [{ lon: place.lon, lat: place.lat, label: place.label }] : []}
-            onPick={(lon, lat) => nav(`/report?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`)} label="Report map" />
-        </div>
+            onPick={pick} label={t("report.mapLabel")} />
+        </div>}
       </div>
     </div>
   );
 }
 
-function PeriodBlock({ name, p }: { name: "day" | "night"; p: Period }) {
+function PeriodBlock({ name, p, assumed }: { name: "day" | "night"; p: Period; assumed: boolean }) {
   const { t } = useTranslation();
   const label = name === "day" ? t("report.dayScore") : t("report.nightScore");
   return (
@@ -101,72 +159,215 @@ function PeriodBlock({ name, p }: { name: "day" | "night"; p: Period }) {
       </div>
       {p.level_db !== null && <Meter level={p.level_db} limit={p.limit_db} />}
       <p className="small">
-        {p.level_db === null ? t("report.noData")
+        {p.level_db === null ? t("report.periodMasked")
           : (p.exceeds_by_db ?? 0) > 0
             ? t("report.verdictOver", { period: label, limit: p.limit_db, level: p.level_db.toFixed(0), by: p.exceeds_by_db?.toFixed(0) })
             : t("report.verdictUnder", { period: label, limit: p.limit_db, level: p.level_db.toFixed(0) })}
+        {p.level_db !== null && assumed && <> {t("report.assumedNote")}</>}
       </p>
-      <span className="small muted">{t("common.limit")}: <span className="mono">{p.limit_db} dB(A)</span> · {t("common.confidence")}: {t(`common.${p.confidence}`)}</span>
+      <span className="small muted">{t("common.limit")}: <span className="mono">{p.limit_db} dB(A)</span> · {t("common.confidence")}: {t(`common.${p.confidence}`, { defaultValue: p.confidence })}</span>
     </div>
   );
 }
 
-function ReportBody({ r, place }: { r: Report; place: Place }) {
+function ZoneLine({ zone }: { zone: CityReport["zone"] }) {
+  const { t } = useTranslation();
+  const name = t(`zone.${zone.class}`);
+  const text = zone.basis_code === "silence" ? (zone.basis_name ? t("report.zoneSilence", { name: zone.basis_name }) : t("report.zoneSilenceUnnamed"))
+    : zone.basis_code === "osm" ? t("report.zoneOsm", { zone: name })
+    : zone.basis_code === "assumed" ? t("report.zoneAssumed")
+    : `${name} — ${zone.basis}`;
+  return <p className="small" style={{ marginTop: 16 }}><strong>{t("report.zoneBasis")}:</strong> {text}</p>;
+}
+
+function ReportBody({ r, place }: { r: Report; place: GeoPlace }) {
   const { t } = useTranslation();
   const toast = useToast();
+  const [sharing, setSharing] = useState(false);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
   const share = async () => {
+    setSharing(true);
+    let url: string;
     try {
-      const s = await post<{ slug: string }>("/reports/share", { lat: place.lat, lon: place.lon, label: place.label });
-      const url = `${location.origin}/r/${s.slug}`;
-      if (navigator.share) await navigator.share({ title: `Noise at ${place.label}`, url }).catch(() => undefined);
-      else await navigator.clipboard.writeText(url);
-      toast(t("report.shared"));
-    } catch (e) { toast((e as Error).message); }
+      const s = await post<{ slug: string }>("/reports/share", { lat: Number(place.lat.toFixed(5)), lon: Number(place.lon.toFixed(5)), label: place.label.trim().slice(0, 200) || coordsLabel(place.lat, place.lon) });
+      url = `${location.origin}/r/${s.slug}`;
+    } catch { toast(t("report.shareFailed")); setSharing(false); return; }
+    // The link is always shown too, for browsers without a share sheet or clipboard access.
+    setShareUrl(url);
+    try {
+      if (navigator.share) await navigator.share({ title: t("report.shareTitle", { place: place.label }), url });
+      else { await navigator.clipboard.writeText(url); toast(t("report.shared")); }
+    } catch { /* cancelled or blocked: the link is on the page */ }
+    finally { setSharing(false); }
   };
+  const cityName = r.city ? t(`report.city_${r.city}`, { defaultValue: r.city }) : "";
   return (
     <article aria-live="polite">
-      <div className="verdict">
-        <PeriodBlock name="night" p={r.night} />
-        <PeriodBlock name="day" p={r.day} />
-      </div>
-      <p className="small" style={{ marginTop: 16 }}>
-        <strong>{t("report.zoneBasis")}:</strong> {t(`zone.${r.zone.class}`)} — {r.zone.basis}. <Badge kind="crowd" />
-      </p>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "16px 0 24px" }}>
-        <button className="btn" onClick={share}><Icon name="share" />{t("report.share")}</button>
-        <Link className="btn secondary" to={`/routes?to=${place.lon},${place.lat}`}><Icon name="route" />{t("nav.routes")}</Link>
-        <Link className="btn secondary" to={`/complain?lat=${place.lat}&lon=${place.lon}`}><Icon name="megaphone" />{t("nav.complain")}</Link>
-      </div>
+      <p className="small muted">{r.kind === "city" ? t("report.kindCity", { city: cityName }) : t("report.kindIndia")}</p>
+      {r.kind === "india" && r.city_note === "model_not_ready" && cityName && <p className="notice" role="status">{t("report.modelNotReady", { city: cityName })}</p>}
+      {r.kind === "city" && <>
+        {r.unknowns.includes("model_masked") && <p className="notice" role="status">{t("report.modelMasked")}</p>}
+        <div className="verdict">
+          <PeriodBlock name="night" p={r.night} assumed={r.zone.known === false} />
+          <PeriodBlock name="day" p={r.day} assumed={r.zone.known === false} />
+        </div>
+        <ZoneLine zone={r.zone} />
+        <p className="small muted">{t("report.modelNote")}</p>
+      </>}
 
-      {r.hotspots_nearby.length > 0 && <section className="rule-top">
-        <h3>{t("map.hotspots")}</h3>
-        <ul className="list">{r.hotspots_nearby.map((h) => (
-          <li key={h.id}><span>#{h.rank} {h.label}</span><span><span className="db over">+{h.exceed_night.toFixed(1)} dB</span> · <span className="mono">{h.distance_m} m</span></span></li>))}</ul>
-      </section>}
-      <NearList title={t("report.sources")} items={r.nearby_sources.map((s) => ({ ...s, label: `${s.name ?? "Unnamed"} (${s.kind?.replace("_", " ")})` }))} />
-      <NearList title={t("report.roads")} items={r.nearby_roads.map((s) => ({ ...s, label: `${s.name ?? "Unnamed road"} (${s.class})` }))} />
-      <NearList title={t("report.sensitive")} items={r.sensitive_sites.map((s) => ({ ...s, label: `${s.name ?? "Unnamed"} (${s.kind})` }))} />
-      {r.official_station && <section className="rule-top">
-        <h3>{t("report.station")} <Badge kind="official" /></h3>
-        <p>{r.official_station.name} · <span className="mono">{(r.official_station.distance_m / 1000).toFixed(1)} km</span></p>
-        <p className="small">2020: {t("common.day")} <Db value={r.official_station.readings_2020.day} />, {t("common.night")} <Db value={r.official_station.readings_2020.night} /></p>
-        <p className="small muted">{r.official_station.location_note}</p>
-      </section>}
-      <section className="rule-top">
-        <h3>{t("report.evidence")}</h3>
-        <p className="small">{r.evidence.crowd_tracks_within_300m} phone recordings ({r.evidence.samples_within_300m} one-second samples) within 300 m
-          {r.evidence.first && `, ${r.evidence.first.slice(0, 10)} to ${r.evidence.last?.slice(0, 10)}`}. Source: NoiseCapture (ODbL). Phone microphones are uncalibrated; treat levels as ±5 dB.</p>
+      <div className="row-wrap" style={{ margin: "16px 0 24px" }}>
+        <button className="btn" onClick={share} disabled={sharing}><Icon name="share" />{t("report.share")}</button>
+        <Link className="btn secondary" to="/record"><Icon name="mic" />{t("here.helpMeasure")}</Link>
+        {r.kind === "city" && <Link className="btn secondary" to={`/routes?to=${place.lon},${place.lat}`}><Icon name="route" />{t("nav.routes")}</Link>}
+        {r.kind === "city" && <Link className="btn secondary" to={`/complain?lat=${place.lat}&lon=${place.lon}`}><Icon name="megaphone" />{t("nav.complain")}</Link>}
+      </div>
+      {shareUrl && <p className="small" role="status">{t("report.shareLink")} <a href={shareUrl} className="mono" style={{ wordBreak: "break-all" }}>{shareUrl}</a></p>}
+
+      <NoiseMeasured n={r.measured_noise} />
+      <AirBlock a={r.air} />
+      {r.kind === "india" && <LimitsReference rows={r.zone.limits_reference} />}
+      {r.kind === "city" && <CityDetails r={r} />}
+
+      <section className="rule-top" aria-labelledby="unk-h">
+        <h2 id="unk-h">{t("report.unknownHeading")}</h2>
+        <ul className="small honest">
+          {r.unknowns.map((u) => <li key={u}>{t(`report.unk_${u}`, { defaultValue: "" }) || u}</li>)}
+        </ul>
       </section>
     </article>
   );
 }
 
+function fmtHour(iso: string, lang: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat(lang, { weekday: "short", hour: "2-digit", minute: "2-digit" }).format(d);
+}
+
+function NoiseMeasured({ n }: { n: MeasuredNoise }) {
+  const { t, i18n } = useTranslation();
+  const fmt = (v: number | null) => (v === null ? "—" : v.toFixed(0));
+  const dist = (m: number) => (m >= 1000 ? t("common.km", { n: (m / 1000).toFixed(1) }) : t("common.m", { n: Math.round(m) }));
+  const p = n.place;
+  const placeName = p ? (i18n.language !== "en" && p.name_local ? `${p.name_local} (${p.name})` : p.name) : "";
+  return (
+    <section className="rule-top" aria-labelledby="noise-h">
+      <h2 id="noise-h">{t("report.noiseHeading")}</h2>
+      {n.status !== "ok" ? <p className="small notice" role="status">{t("here.noiseUnavailable")}</p> : <>
+        {p && <p className="small"><strong>{placeName}</strong>{p.state ? `, ${p.state}` : ""}
+          {p.tier && <> · {t(`place.tier_${p.tier}`)}</>} · {t("place.stats", { tracks: p.tracks, cells: p.cells })}</p>}
+        {n.cells.length ? <>
+          <p className="small muted"><Badge kind="crowd" /> {t("report.noiseLead")}</p>
+          <ul className="list" aria-label={t("report.noiseHeading")}>
+            {n.cells.map((c) => <li key={`${c.lon},${c.lat}`}><span className="small">
+              {t("here.cellLine", { d: dist(c.distance_m), day: fmt(c.laeq_day), night: fmt(c.laeq_night), n: c.recordings })}</span></li>)}
+          </ul>
+        </> : <p className="small">{t("report.noCells")} <Link to="/record">{t("here.helpMeasure")} →</Link></p>}
+        {n.attribution && <p className="small muted">{t("here.attribution")}: {n.attribution}</p>}
+      </>}
+    </section>
+  );
+}
+
+function AirBlock({ a }: { a: AirPart }) {
+  const { t, i18n } = useTranslation();
+  const forecast = useMemo(() => a.forecast ?? [], [a]);
+  if (a.status !== "ok") {
+    return (
+      <section className="rule-top" aria-labelledby="air-h">
+        <h2 id="air-h">{t("here.airHeading")}</h2>
+        <p className="small notice" role="status">{a.status === "warming_up" ? t("air.warming") : `${t("common.notAvailable")}. ${t("air.unavailable")}`}</p>
+      </section>
+    );
+  }
+  const m = a.modelled;
+  const cat = resolveCategory(m?.category, m?.naqi);
+  const s = a.forecast_summary;
+  return (
+    <section className="rule-top" aria-labelledby="air-h">
+      <h2 id="air-h">{t("here.airHeading")}</h2>
+      <p className="answer">{t(`here.answer_${cat ?? "unknown"}`)}</p>
+      <p><span className="small">{t("air.aqi")}: </span><NaqiChip naqi={m?.naqi} category={m?.category} />
+        {m?.prominent && <span className="small"> · {t("air.prominent")}: <strong>{pollutantLabel(m.prominent)}</strong></span>}</p>
+      <ModelledLabel model="CAMS" resolutionDeg={null} />
+      {typeof m?.distance_km === "number" && <p className="small muted">{t("here.distance", { km: m.distance_km.toFixed(0) })}</p>}
+      <Freshness iso={a.generated_at} />
+      {a.stale && <p className="small notice warn" role="status">{t("air.stale")}</p>}
+      {a.service_status === "degraded" && <p className="small notice warn" role="status">{t("air.degraded")}</p>}
+      <h3>{t("here.forecast")}</h3>
+      {s ? <>
+        <div className="forecast-strip" aria-hidden="true">
+          {forecast.map((f) => { const c = resolveCategory(f.category, f.naqi); return <span key={f.hour} style={{ background: c ? NAQI_COLORS[c] : "var(--paper-3)" }} />; })}
+        </div>
+        <p className="small">{t("report.forecastRange", { n: s.hours, low: s.lowest.naqi, lowAt: fmtHour(s.lowest.hour, i18n.language), high: s.highest.naqi, highAt: fmtHour(s.highest.hour, i18n.language) })}</p>
+        <h3>{t("here.bestHours")}</h3>
+        <ul className="list" aria-label={t("here.bestHours")}>
+          {s.best.map((f) => <li key={f.hour}><span className="mono">{fmtHour(f.hour, i18n.language)}</span><NaqiChip naqi={f.naqi} category={f.category} /></li>)}
+        </ul>
+      </> : <p className="small muted">{t("here.forecastNone")}</p>}
+      <h3>{t("here.measuredNearby")}</h3>
+      {a.measured ? <p className="small"><Badge kind="official" />{" "}{a.measured.name ?? a.measured.station}
+        {typeof a.measured.max_reported_subindex === "number" && <> · {t("here.stationSubindex", { n: Math.round(a.measured.max_reported_subindex), p: pollutantLabel(a.measured.max_reported_pollutant) })}</>}
+        {typeof a.measured.distance_km === "number" && <> · <span className="mono">{t("common.km", { n: a.measured.distance_km.toFixed(1) })}</span></>}</p>
+        : <p className="small muted">{t("here.noStation")}</p>}
+      {a.attribution && <p className="small muted">{t("here.attribution")}: {joinAttribution(a.attribution)}</p>}
+    </section>
+  );
+}
+
+function LimitsReference({ rows }: { rows: { zone: string; day: number; night: number }[] }) {
+  const { t } = useTranslation();
+  return (
+    <section className="rule-top" aria-labelledby="lim-h">
+      <h2 id="lim-h">{t("report.limitsHeading")}</h2>
+      <p className="small">{t("report.limitsLead")}</p>
+      <div className="table-wrap">
+        <table className="data compact">
+          <thead><tr><th scope="col">{t("sources.zoneCol")}</th><th scope="col" className="num">{t("common.day")}</th><th scope="col" className="num">{t("common.night")}</th></tr></thead>
+          <tbody>{rows.map((z) => <tr key={z.zone}><th scope="row">{t(`zone.${z.zone}`, { defaultValue: z.zone })}</th><td className="num">{z.day} dB(A)</td><td className="num">{z.night} dB(A)</td></tr>)}</tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function CityDetails({ r }: { r: CityReport }) {
+  const { t } = useTranslation();
+  const kind = (k?: string) => (k ? t(`poi.${k}`, { defaultValue: k.replace(/_/g, " ") }) : "");
+  const road = (k?: string) => (k ? t(`road.${k}`, { defaultValue: k.replace(/_/g, " ") }) : "");
+  const st = r.official_station;
+  return <>
+    {r.hotspots_nearby.length > 0 && <section className="rule-top">
+      <h3>{t("map.hotspots")}</h3>
+      <ul className="list">{r.hotspots_nearby.map((h) => (
+        <li key={h.id}><span>#{h.rank} {h.label}</span><span><span className="db over">+{h.exceed_night.toFixed(1)} dB</span> · <span className="mono">{t("common.m", { n: h.distance_m })}</span></span></li>))}</ul>
+    </section>}
+    <NearList title={t("report.sources")} items={r.nearby_sources.map((s) => ({ ...s, label: `${s.name ?? t("report.unnamed")} (${kind(s.kind)})` }))} />
+    <NearList title={t("report.roads")} items={r.nearby_roads.map((s) => ({ ...s, label: `${s.name ?? t("report.unnamedRoad")} (${road(s.class)})` }))} />
+    <NearList title={t("report.sensitive")} items={r.sensitive_sites.map((s) => ({ ...s, label: `${s.name ?? t("report.unnamed")} (${kind(s.kind)})` }))} />
+    {st && <section className="rule-top">
+      <h3>{t("report.station")} <Badge kind="official" /></h3>
+      <p>{st.name} · <span className="mono">{t("common.km", { n: (st.distance_m / 1000).toFixed(1) })}</span></p>
+      {(st.readings_2020.day !== undefined || st.readings_2020.night !== undefined) &&
+        <p className="small">{t("report.stationYear")}: {t("common.day")} <Db value={st.readings_2020.day} />, {t("common.night")} <Db value={st.readings_2020.night} /></p>}
+      <p className="small muted">{t("map.stationNote")}</p>
+    </section>}
+    <section className="rule-top">
+      <h3>{t("report.evidence")}</h3>
+      <p className="small">{t("report.evidenceLine", { tracks: r.evidence.crowd_tracks_within_300m, samples: r.evidence.samples_within_300m })}
+        {r.evidence.first && r.evidence.last && <> {t("report.evidenceDates", { from: r.evidence.first.slice(0, 10), to: r.evidence.last.slice(0, 10) })}</>}{" "}
+        {t("report.evidenceSource")}</p>
+    </section>
+  </>;
+}
+
 function NearList({ title, items }: { title: string; items: { label: string; distance_m: number }[] }) {
+  const { t } = useTranslation();
   if (!items.length) return null;
   return (
     <section className="rule-top">
       <h3>{title}</h3>
-      <ul className="list">{items.map((i) => <li key={i.label + i.distance_m}><span>{i.label}</span><span className="mono">{i.distance_m} m</span></li>)}</ul>
+      <ul className="list">{items.map((i) => <li key={i.label + i.distance_m}><span>{i.label}</span><span className="mono">{t("common.m", { n: i.distance_m })}</span></li>)}</ul>
     </section>
   );
 }

@@ -33,8 +33,9 @@ export function AddressInput({ label, value, onChange, allowMyLocation = true, c
       const r = await searchAddress(text, city);
       setHits(r);
       if (r.length === 0) setMsg(t("addr.noResults"));
-    } catch (err) {
-      setMsg((err as Error).message || t("addr.searchFailed"));
+    } catch {
+      // The server's message is English only; show our own, translated one.
+      setMsg(t("addr.searchFailed"));
     } finally { setBusy(null); }
   };
 
@@ -78,7 +79,8 @@ export function AddressInput({ label, value, onChange, allowMyLocation = true, c
         <ul className="list" aria-label={t("addr.results")} style={{ margin: "4px 0" }}>
           {hits.map((h, i) => (
             <li key={`${h.lat},${h.lon},${i}`}>
-              <button type="button" className="linklike" onClick={() => choose(h)} style={{ textAlign: "left", width: "100%" }}>{shortLabel(h.label, 4) || h.label}</button>
+              <button type="button" className="linklike" onClick={() => choose(h)} style={{ textAlign: "left", width: "100%" }}>{shortLabel(h.label, 4) || h.label}
+                {h.approximate && <span className="small muted"> · {t("addr.approx")}</span>}</button>
             </li>
           ))}
         </ul>

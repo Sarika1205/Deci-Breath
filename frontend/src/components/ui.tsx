@@ -12,9 +12,10 @@ export function Badge({ kind }: { kind: Provenance | "violation" }) {
 }
 
 export function Skeleton({ lines = 3, height }: { lines?: number; height?: number }) {
+  const { t } = useTranslation();
   return (
     <div aria-busy="true" aria-live="polite" style={{ display: "grid", gap: 10 }}>
-      <span className="sr-only">Loading</span>
+      <span className="sr-only">{t("common.loading")}</span>
       {Array.from({ length: lines }, (_, i) => (
         <div key={i} className="skeleton" style={{ height: height ?? 14, width: `${90 - i * 17}%` }} />
       ))}
