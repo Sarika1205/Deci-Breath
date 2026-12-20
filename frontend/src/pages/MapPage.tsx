@@ -119,7 +119,9 @@ export default function MapPage() {
 
   const ramp = dark ? ISO_COLORS_DARK : ISO_COLORS;
   const toggles: [LayerKey | "places", string][] = [["places", "map.places"], ["hotspots", "map.hotspots"], ["stations", "map.stations"], ["sensitive", "map.sensitive"], ["cases", "map.cases"]];
-  const noiseLayers = layer === "noise" ? layers : { contours: false };
+  // Contours, hotspots, school/hospital alerts and cases exist only for a chosen modelled city.
+  const noiseLayers = layer !== "noise" ? { contours: false } : chosen ? layers : { ...layers, contours: false, hotspots: false, sensitive: false, cases: false };
+  const shownToggles = chosen ? toggles : toggles.filter(([k]) => k === "places" || k === "stations");
   const selectedPlace = detail?.kind === "place" ? detail.place : null;
 
   const list = layer === "air"
@@ -135,7 +137,7 @@ export default function MapPage() {
       {tapNote && <p className="small notice" role="status" style={{ margin: 0 }}>{t("loc.tapOutside")}</p>}
       {layer === "noise" ? <>
         <div className="row-between">
-          <h2 className="map-title">{mode === "hour" ? t("map.titleHour", { time: `${HOURS[hour]}:00` }) : t("map.title", { when: t(`common.${mode}`).toLowerCase() })}</h2>
+          <h2 className="map-title">{!chosen ? t("map.indiaTitle") : mode === "hour" ? t("map.titleHour", { time: `${HOURS[hour]}:00` }) : t("map.title", { when: t(`common.${mode}`).toLowerCase() })}</h2>
           {cities.length > 1 && (
             <select aria-label={t("map.city")} value={chosen ? city.id : ""} onChange={(e) => { if (e.target.value) { setCity(e.target.value); setFocus(null); setDetail(null); } }} className="compact-select">
               {/* India-wide until a city is picked: no city is pre-selected (the contours exist only for the modelled cities). */}
@@ -147,9 +149,13 @@ export default function MapPage() {
         {showMap && <button type="button" className="btn ghost mobile-only options-toggle" aria-expanded={optionsOpen} aria-controls="map-options" onClick={() => setOptionsOpen(!optionsOpen)}>
           <Icon name="clock" />{t("map.options")}</button>}
         <div className="map-options" id="map-options">
-        <Segmented label={t("map.time")} value={mode} onChange={(m) => { setMode(m); setPlaying(false); }} options={[
-          { value: "day", label: t("common.day"), icon: "sun" }, { value: "night", label: t("common.night"), icon: "moon" }, { value: "hour", label: t("common.byHour"), icon: "clock" },
+        {!chosen && <p className="small notice" role="status" style={{ margin: 0 }}>{t("map.pickCityHint")}</p>}
+        {/* Day/night also colours the India-wide measured squares; hour-by-hour exists only in a city model. */}
+        <Segmented label={t("map.time")} value={chosen ? mode : mode === "hour" ? "night" : mode} onChange={(m) => { setMode(m); setPlaying(false); }} options={[
+          { value: "day", label: t("common.day"), icon: "sun" }, { value: "night", label: t("common.night"), icon: "moon" },
+          ...(chosen ? [{ value: "hour" as const, label: t("common.byHour"), icon: "clock" as const }] : []),
         ]} />
+        {chosen && <>
         {mode === "hour" && (
           <div className="slider-row">
             {!low.on && <button className="btn ghost" aria-label={playing ? t("common.pause") : t("common.play")} onClick={() => setPlaying(!playing)}>
@@ -164,9 +170,10 @@ export default function MapPage() {
         {missing === "model"
           ? <p className="small notice" role="status" style={{ margin: 0 }}>{t("map.modelNotBuilt", { city: city.name })}</p>
           : missing && <p className="small muted" role="status" style={{ margin: 0 }}>{t("map.noBand")}</p>}
+        </>}
         <fieldset className="layer-toggles">
           <legend className="eyebrow">{t("map.layers")}</legend>
-          {toggles.map(([k, label]) => (
+          {shownToggles.map(([k, label]) => (
             <label key={k} className="check">
               <input type="checkbox" checked={layers[k]} onChange={(e) => setLayers({ ...layers, [k]: e.target.checked })} />{t(label)}
             </label>

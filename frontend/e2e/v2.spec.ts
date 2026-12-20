@@ -1,5 +1,5 @@
 import hi from "../src/locales/hi";
-import { expect, openMapOptions, test } from "./fixtures";
+import { chooseCity, expect, openMapOptions, test } from "./fixtures";
 import { LUCKNOW, mockV2 } from "./v2mocks";
 
 test.describe("v2: India-wide air and noise (mocked endpoints)", () => {
@@ -142,6 +142,8 @@ test.describe("v2: city model not built (mocked surface)", () => {
     await page.route(/\/api\/v1\/cities\/[a-z]+\/surface\/\w+$/, (route) =>
       route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "The model for this city is still being built." }) }));
     await page.goto("/");
+    await chooseCity(page);
+    await openMapOptions(page);
     const controls = page.getByRole("region", { name: "Layers" });
     await expect(controls.getByRole("status").filter({ hasText: "has not been built yet" })).toBeVisible();
     await expect(controls.getByText(/Too few measurements at this hour/)).toHaveCount(0);

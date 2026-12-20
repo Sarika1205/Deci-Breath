@@ -39,6 +39,11 @@ export const test = base.extend<{ skipOnboarding: void }>({
 export { expect };
 
 /** Phones fold the noise map's time and layer options behind "Map options"; open them if folded. */
+/** The map opens India-wide; the detailed noise model needs a city to be chosen first. */
+export async function chooseCity(page: Page, id = "chennai"): Promise<void> {
+  await page.getByRole("combobox", { name: "City" }).first().selectOption(id);
+}
+
 export async function openMapOptions(page: Page): Promise<void> {
   const toggle = page.getByRole("button", { name: "Map options" });
   if (await toggle.isVisible() && (await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
