@@ -1,11 +1,12 @@
 /** India-wide map pieces: place search, place and air details, list views and the air legend. */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { minutesSince, NAQI_CATEGORIES, NAQI_COLORS, NAQI_TEXT, resolutionKm, resolveCategory } from "../lib/naqi";
-import { cellCount, haversineKm, MODELLED_CITIES, searchPlaces, type AirGrid, type AirPoint, type Cell, type Optional, type Place, type PlaceList as PlaceListT } from "../lib/places";
+import { coordsLabel, findAddress, findMe, ROUGH_FIX_M, shortLabel, type GeoPlace } from "../lib/geo";
+import { cellCount, haversineKm, modelledCityAt, MODELLED_CITIES, optional, searchPlaces, type AirAt, type AirGrid, type AirPoint, type Cell, type Optional, type Place, type PlaceAt, type PlaceList as PlaceListT } from "../lib/places";
 import { Icon } from "./Icon";
-import { Skeleton } from "./ui";
+import { Db, Skeleton } from "./ui";
 
 /** AQI value with its CPCB category: colour swatch plus the text label, never colour alone. */
 export function NaqiChip({ naqi, category }: { naqi: number | null | undefined; category?: string | null }) {
@@ -58,26 +59,169 @@ export function AirLegend() {
   );
 }
 
-export function PlaceSearch({ places, onSelect }: { places: Optional<PlaceListT> | null; onSelect: (p: Place) => void }) {
+/** A point the person asked about: their own location, a searched address, or a map tap. */
+export type Spot = GeoPlace & { kind: "me" | "search" | "tap" };
+
+/** Map search: the 283 places with measurements match as you type; anything else (an address,
+ * landmark or PIN code anywhere in India) goes to the address search; plus "use my location". */
+export function PlaceSearch({ places, onSelect, onLocate }: {
+  places: Optional<PlaceListT> | null; onSelect: (p: Place) => void; onLocate: (s: Spot) => void;
+}) {
   const { t } = useTranslation();
   const [q, setQ] = useState("");
-  const hits = useMemo(() => searchPlaces(places?.kind === "ok" ? places.data.items : [], q), [places, q]);
-  if (places && places.kind !== "ok") return <p className="small muted" style={{ margin: 0 }}>{t("map.placesUnavailable")}</p>;
-  const choose = (p: Place) => { onSelect(p); setQ(""); };
+  const [addr, setAddr] = useState<GeoPlace[] | null>(null);
+  const [busy, setBusy] = useState<"search" | "locate" | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const seq = useRef(0);
+  const items = places?.kind === "ok" ? places.data.items : null;
+  const hits = useMemo(() => searchPlaces(items ?? [], q), [items, q]);
+  const text = q.trim();
+
+  const reset = () => { seq.current++; setQ(""); setAddr(null); setMsg(null); setBusy(null); };
+  const choose = (p: Place) => { onSelect(p); reset(); };
+  const pick = (g: GeoPlace) => { onLocate({ ...g, label: shortLabel(g.label) || g.label, kind: "search" }); reset(); };
+  const findAddresses = async () => {
+    const n = ++seq.current;
+    setBusy("search"); setMsg(null); setAddr(null);
+    const r = await findAddress(text);
+    if (n !== seq.current) return;
+    setBusy(null);
+    setAddr(r.hits?.length ? r.hits : null);
+    setMsg(r.msg ? t(r.msg) : null);
+  };
+  const mine = async () => {
+    const n = ++seq.current;
+    setBusy("locate"); setMsg(null); setAddr(null);
+    const r = await findMe();
+    if (n !== seq.current) return;
+    setBusy(null);
+    if (r.place) { onLocate({ ...r.place, kind: "me" }); setQ(""); }
+    else setMsg(t(r.msg ?? "addr.unavailable"));
+  };
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (hits[0]) choose(hits[0]);
+    else void findAddresses();
+  };
+
   return (
-    <form role="search" className="place-search" onSubmit={(e) => { e.preventDefault(); if (hits[0]) choose(hits[0]); }}>
+    <form role="search" className="place-search" onSubmit={submit}>
       <label htmlFor="india-q" className="sr-only">{t("search.label")}</label>
       <div className="row-input">
-        <input id="india-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search.placeholder")} autoComplete="off" />
-        <button className="btn" aria-label={t("common.search")}><Icon name="search" /></button>
+        <input id="india-q" type="search" value={q} maxLength={120} autoComplete="off" enterKeyHint="search" placeholder={t("loc.placeholder")}
+          onChange={(e) => { setQ(e.target.value); setAddr(null); setMsg(null); }} />
+        <button className="btn" disabled={busy === "search"} aria-label={t("common.search")}><Icon name="search" /></button>
       </div>
-      {q.trim().length >= 2 && (hits.length ? (
+      <div className="row-wrap">
+        <button type="button" className="btn ghost" onClick={mine} disabled={busy === "locate"}>
+          <Icon name="locate" />{busy === "locate" ? t("addr.locating") : t("addr.useMine")}
+        </button>
+      </div>
+      {places && places.kind !== "ok" && <p className="small muted" style={{ margin: 0 }}>{t("map.placesUnavailable")}</p>}
+      {text.length >= 2 && hits.length > 0 && (
         <ul className="list results" aria-label={t("search.results")}>
           {hits.map((p) => <li key={p.id}><button type="button" className="btn ghost" onClick={() => choose(p)}>
             {p.name}{p.name_local ? ` (${p.name_local})` : ""}, {p.state} <span className="small muted">· {t(`place.tier_${p.tier}`)}</span></button></li>)}
         </ul>
-      ) : <p className="small muted" role="status" style={{ margin: 0 }}>{t("search.none")}</p>)}
+      )}
+      {text.length >= 3 && !addr && busy !== "search" && (
+        <button type="button" className="linklike small" onClick={() => void findAddresses()}>{t("loc.findAddress", { q: text })}</button>
+      )}
+      {busy === "search" && <p className="small muted" role="status" style={{ margin: 0 }}>{t("common.loading")}</p>}
+      {msg && <p className="small" role="alert" style={{ margin: 0 }}>{msg}</p>}
+      {addr && (
+        <ul className="list results" aria-label={t("addr.results")}>
+          {addr.map((g, i) => <li key={`${g.lat},${g.lon},${i}`}><button type="button" className="btn ghost" onClick={() => pick(g)}>{shortLabel(g.label, 4) || g.label}</button></li>)}
+        </ul>
+      )}
     </form>
+  );
+}
+
+const kmText = (km: number) => (km < 10 ? km.toFixed(1) : String(Math.round(km)));
+
+/** What we know at one point anywhere in India: modelled air, measured noise nearby (or the
+ * nearest place that has some), and where to go next. Never claims a legal limit outside the
+ * modelled cities. */
+export function SpotDetail({ spot, places, onSelectPlace, onClose }: {
+  spot: Spot; places: Place[]; onSelectPlace: (p: Place) => void; onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [air, setAir] = useState<Optional<AirAt> | null>(null);
+  const [noise, setNoise] = useState<Optional<PlaceAt> | null>(null);
+  const { lat, lon } = spot;
+  useEffect(() => {
+    let live = true;
+    setAir(null); setNoise(null);
+    const q = `lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`;
+    void optional<AirAt>(`/air/at?${q}`).then((r) => live && setAir(r));
+    void optional<PlaceAt>(`/places/at?${q}`).then((r) => live && setNoise(r));
+    return () => { live = false; };
+  }, [lat, lon]);
+
+  const city = modelledCityAt(lon, lat);
+  const cells = noise?.kind === "ok" && Array.isArray(noise.data.nearest_cells) ? noise.data.nearest_cells : [];
+  const inside = noise?.kind === "ok" ? noise.data.place : null;
+  const insideHasData = !!inside && cellCount(inside) > 0;
+  const nearest = useMemo(() => {
+    let best: { p: Place; km: number } | null = null;
+    for (const p of places) {
+      if (cellCount(p) <= 0 || !Array.isArray(p.centroid)) continue;
+      const km = haversineKm([lon, lat], p.centroid);
+      if (!best || km < best.km) best = { p, km };
+    }
+    return best;
+  }, [places, lat, lon]);
+  const rough = spot.accuracy_m !== undefined && spot.accuracy_m > ROUGH_FIX_M;
+  const q = `lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`;
+  const title = shortLabel(spot.label) || coordsLabel(lat, lon);
+  const a = air?.kind === "ok" ? air.data : null;
+
+  return (
+    <aside className="panel detail" aria-live="polite" aria-labelledby="spot-title">
+      <button className="btn ghost close" onClick={onClose} aria-label={t("loc.close")}><Icon name="close" /></button>
+      <span className="eyebrow">{t(`loc.kind_${spot.kind}`)}{spot.accuracy_m ? ` · ${t("addr.accuracy", { n: spot.accuracy_m })}` : ""}</span>
+      <h2 id="spot-title">{title}</h2>
+      {rough && <p className="small notice warn" role="status">{t("addr.rough")}</p>}
+
+      <h3 className="eyebrow" style={{ marginTop: 12 }}>{t("loc.airHere")}</h3>
+      {!air ? <Skeleton lines={1} />
+        : air.kind === "warming" ? <p className="small notice" role="status">{t("air.warming")}</p>
+        : !a?.modelled ? <p className="small notice" role="status">{t("common.notAvailable")}. {t("air.unavailable")}</p>
+        : <>
+          <p style={{ margin: "4px 0" }}><span className="small">{t("air.aqi")}: </span><NaqiChip naqi={a.modelled.naqi} category={a.modelled.category} /></p>
+          <p className="small modelled-note"><Icon name="warn" width={16} height={16} /> {typeof a.modelled.distance_km === "number" && a.modelled.distance_km >= 1
+            ? t("loc.airNote", { km: kmText(a.modelled.distance_km) }) : t("loc.airNoteNear")}</p>
+          <Freshness iso={a.generated_at} />
+        </>}
+      {a?.measured && <p className="small" style={{ margin: "4px 0" }}>
+        <span className="badge official"><Icon name="station" />{t("common.official")}</span>{" "}{t("here.measuredNearby")}: {a.measured.name ?? a.measured.station}
+        {typeof a.measured.max_reported_subindex === "number" && <> · {t("here.stationSubindex", { n: Math.round(a.measured.max_reported_subindex), p: (a.measured.max_reported_pollutant ?? "").toUpperCase() })}</>}
+        {typeof a.measured.distance_km === "number" && <> · <span className="mono">{t("common.km", { n: kmText(a.measured.distance_km) })}</span></>}
+      </p>}
+
+      <h3 className="eyebrow" style={{ marginTop: 12 }}>{t("loc.noiseHere")}</h3>
+      {!noise ? <Skeleton lines={1} />
+        : noise.kind !== "ok" ? <p className="small notice" role="status">{t("loc.noiseUnavailable")}</p>
+        : cells.length > 0 ? <>
+          <p className="small" style={{ margin: "4px 0" }}>{t("loc.cellsNear", { n: cells.length, m: Math.round(cells[0].distance_m ?? 0) })}</p>
+          <ul className="list" aria-label={t("loc.nearestSquare")}>
+            <li><span>{t("common.day")}</span><Db value={cells[0].laeq_day} /></li>
+            <li><span>{t("common.night")}</span><Db value={cells[0].laeq_night} /></li>
+          </ul>
+          <p className="small muted"><span className="badge crowd"><Icon name="mic" />{t("common.crowd")}</span> {t("loc.crowdNote")}</p>
+        </> : <p className="small" style={{ margin: "4px 0" }}>{t("loc.noNoise")}</p>}
+      {inside && insideHasData && <p><button className="btn secondary" onClick={() => onSelectPlace(places.find((p) => p.id === inside.id) ?? inside)}>
+        <Icon name="contour" />{t("loc.showPlace", { name: inside.name })}</button></p>}
+      {!insideHasData && cells.length === 0 && nearest && <p><button className="btn secondary" onClick={() => onSelectPlace(nearest.p)}>
+        <Icon name="pin" />{t("loc.nearestPlace", { name: nearest.p.name, km: kmText(nearest.km) })}</button></p>}
+
+      {city ? <p><Link to={`/report?${q}`}>{t("loc.reportLink", { city: city.name })} →</Link></p>
+        : <p className="small muted">{t("place.noLimit")}</p>}
+      <p><Link to={`/here?${q}`}>{t("loc.fullPicture")} →</Link></p>
+      <p><Link to="/record">{t("here.helpMeasure")} →</Link></p>
+    </aside>
   );
 }
 
@@ -88,14 +232,25 @@ function TierBadge({ tier }: { tier: Place["tier"] }) {
 
 type CellState = { status: "idle" | "loading" | "unavailable" } | { status: "ok"; cells: Cell[] };
 
-export function PlaceDetail({ place, cells, period, onClose, onLoadCells, onOpenCity }: {
+/** Day or night levels of the loaded cells, for describing them in words when there is no map. */
+function levelSummary(cells: Cell[], period: "day" | "night") {
+  const v = cells.map((c) => (period === "day" ? c.laeq_day : c.laeq_night)).filter((x): x is number => typeof x === "number" && Number.isFinite(x)).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const mid = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+  return { n: v.length, min: v[0].toFixed(1), max: v[v.length - 1].toFixed(1), median: mid.toFixed(1) };
+}
+
+export function PlaceDetail({ place, cells, period, onClose, onLoadCells, onOpenCity, mapless = false }: {
   place: Place; cells: CellState; period: "day" | "night"; onClose: () => void; onLoadCells: () => void; onOpenCity: (id: string) => void;
+  /** No map on screen (low-bandwidth or no WebGL): describe the cells in words instead of "shown". */
+  mapless?: boolean;
 }) {
   const { t } = useTranslation();
   const [lon, lat] = place.centroid;
   const city = MODELLED_CITIES.find((c) => c.id === place.id || c.name.toLowerCase() === place.name.toLowerCase());
   const dr = place.stats?.date_range;
   const shown = cells.status === "ok" ? cells.cells.filter((c) => (period === "day" ? c.laeq_day : c.laeq_night) !== null).length : 0;
+  const summary = mapless && cells.status === "ok" ? levelSummary(cells.cells, period) : null;
   return (
     <aside className="panel detail" aria-live="polite" aria-labelledby="place-title">
       <button className="btn ghost close" onClick={onClose} aria-label={t("common.close")}><Icon name="close" /></button>
@@ -107,7 +262,9 @@ export function PlaceDetail({ place, cells, period, onClose, onLoadCells, onOpen
       {cells.status === "idle" && <button className="btn secondary" onClick={onLoadCells}><Icon name="download" />{t("place.loadCells")}</button>}
       {cells.status === "loading" && <p className="small" role="status">{t("place.cellsLoading")}</p>}
       {cells.status === "unavailable" && <p className="small notice" role="status">{t("place.cellsUnavailable")}</p>}
-      {cells.status === "ok" && <p className="small" role="status">{shown ? t("place.cellsShown", { n: shown, period: t(`common.${period}`).toLowerCase() }) : t("place.cellsNone")}</p>}
+      {cells.status === "ok" && <p className="small" role="status">{!shown ? t("place.cellsNone")
+        : summary ? t("loc.cellsSummary", { ...summary, period: t(`common.${period}`) })
+        : t("place.cellsShown", { n: shown, period: t(`common.${period}`).toLowerCase() })}</p>}
       {city ? <p><button className="btn secondary" onClick={() => onOpenCity(city.id)}><Icon name="contour" />{t("place.openCity", { city: city.name })}</button></p>
         : <p className="small muted">{t("place.noLimit")}</p>}
       <p><Link to={`/here?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`}>{t("place.checkHere")} →</Link></p>

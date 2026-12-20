@@ -1,13 +1,14 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
 import { Badge, Db, Segmented } from "../components/ui";
-import { AirDetail, AirLegend, AirList, AirStatus, PlaceDetail, PlaceList, PlaceSearch } from "../components/IndiaPanels";
+import { AirDetail, AirLegend, AirList, AirStatus, PlaceDetail, PlaceList, PlaceSearch, SpotDetail, type Spot } from "../components/IndiaPanels";
 import { ThemeCtx, useCity } from "../lib/city";
 import { ISOPHONES } from "../lib/contours";
+import { coordsLabel, inIndia, reverseName } from "../lib/geo";
 import { useLowData } from "../lib/lowData";
-import { cellCount, cellsToObjects, INDIA_BBOX, loadPlaces, modelledCityAt, optional, type AirGrid, type Cell, type Cells, type Optional, type Place, type PlaceList as PlaceListT } from "../lib/places";
+import { cellCount, cellsToObjects, INDIA_BBOX, loadPlaces, optional, type AirGrid, type Cell, type Cells, type Optional, type Place, type PlaceList as PlaceListT } from "../lib/places";
 import { NoiseMap, type LayerKey, type PickedFeature } from "../map/NoiseMap";
 import { ISO_COLORS, ISO_COLORS_DARK } from "../map/style";
 
@@ -18,7 +19,7 @@ const NIGHT_LIMIT: Record<string, number> = { residential: 45, commercial: 55, i
 const DAY_LIMIT: Record<string, number> = { residential: 55, commercial: 65, industrial: 75, silence: 50 };
 type Focus = { key: string; bbox: [number, number, number, number] };
 type CellState = { status: "idle" | "loading" | "unavailable" } | { status: "ok"; cells: Cell[] };
-type Detail = { kind: "feature"; f: PickedFeature } | { kind: "place"; place: Place } | { kind: "air"; index: number } | null;
+type Detail = { kind: "feature"; f: PickedFeature } | { kind: "place"; place: Place } | { kind: "air"; index: number } | { kind: "spot" } | null;
 
 const center = (b: [number, number, number, number]): [number, number] => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
 
@@ -26,8 +27,7 @@ export default function MapPage() {
   const { t } = useTranslation();
   const dark = useContext(ThemeCtx);
   const low = useLowData();
-  const { city, cities, setCity } = useCity();
-  const nav = useNavigate();
+  const { city, cities, setCity, chosen } = useCity();
   const [layer, setLayer] = useState<MapLayer>("noise");
   const [mode, setMode] = useState<Mode>("night");
   const [hour, setHour] = useState(7); // 21:00
@@ -41,9 +41,12 @@ export default function MapPage() {
   const [places, setPlaces] = useState<Optional<PlaceListT> | null>(null);
   const [air, setAir] = useState<Optional<AirGrid> | null>(null);
   const [cells, setCells] = useState<CellState>({ status: "idle" });
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const [mapFailed, setMapFailed] = useState(false);
+  const [tapNote, setTapNote] = useState(false);
   const band = mode === "hour" ? HOURS[hour] : mode;
   const cellPeriod: "day" | "night" = mode === "hour" ? (hour >= 2 && hour <= 6 ? "day" : "night") : mode;
-  const showMap = !low.on || mapWanted;
+  const showMap = (!low.on || mapWanted) && !mapFailed;
 
   useEffect(() => {
     if (!playing || low.on) return;
@@ -61,8 +64,13 @@ export default function MapPage() {
 
   const placeItems = useMemo(() => (places?.kind === "ok" ? places.data.items : []), [places]);
   const airPoints = useMemo(() => (air?.kind === "ok" && Array.isArray(air.data.points) ? air.data.points : []), [air]);
-  const refBox = focus?.bbox ?? (layer === "air" ? INDIA_BBOX : city.bbox);
-  const ref = useMemo(() => center(refBox), [refBox]);
+  // India-wide until the person picks a modelled city: never assume Chennai.
+  const homeBox = chosen ? city.bbox : INDIA_BBOX;
+  const refBox = focus?.bbox ?? (layer === "air" ? INDIA_BBOX : homeBox);
+  const ref = useMemo<[number, number]>(() => (spot ? [spot.lon, spot.lat] : center(refBox)), [spot, refBox]);
+  // Keyed on the point only: a name arriving later must not re-centre the map.
+  const spotLat = spot?.lat, spotLon = spot?.lon;
+  const pins = useMemo(() => (spotLat !== undefined && spotLon !== undefined ? [{ lon: spotLon, lat: spotLat, label: "" }] : []), [spotLat, spotLon]);
 
   const loadCells = (p: Place) => {
     setCells({ status: "loading" });
@@ -74,12 +82,20 @@ export default function MapPage() {
     setDetail({ kind: "place", place: p });
     setFocus({ key: `place:${p.id}`, bbox: p.bbox });
     setCells({ status: "idle" });
-    if (!low.on && (p.stats ? cellCount(p) : 1) > 0) loadCells(p);
+    if (showMap && (p.stats ? cellCount(p) : 1) > 0) loadCells(p);
+  };
+  /** Show what we know at a point: from "use my location", an address search or a map tap. */
+  const goToSpot = (s: Spot) => {
+    setTapNote(false);
+    setSpot(s);
+    setDetail({ kind: "spot" });
+    const r = layer === "air" ? 0.6 : 0.01;
+    setFocus({ key: `spot:${s.lat},${s.lon}:${Date.now()}`, bbox: [s.lon - r, s.lat - r, s.lon + r, s.lat + r] });
   };
   const switchLayer = (l: MapLayer) => {
     setLayer(l);
-    setDetail(null);
-    if (l === "air") setFocus({ key: `india:${Date.now()}`, bbox: INDIA_BBOX });
+    setDetail((d) => (d?.kind === "spot" ? d : null));
+    if (l === "air") setFocus(spot ? { key: `spot-air:${Date.now()}`, bbox: around(spot.lon, spot.lat) } : { key: `india:${Date.now()}`, bbox: INDIA_BBOX });
   };
   const onFeature = (f: PickedFeature) => {
     if (f.layer === "place") {
@@ -89,8 +105,11 @@ export default function MapPage() {
     else setDetail({ kind: "feature", f });
   };
   const onPick = (lon: number, lat: number) => {
-    const q = `lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`;
-    nav(layer === "noise" && modelledCityAt(lon, lat) ? `/report?${q}` : `/here?${q}`);
+    if (!inIndia(lat, lon)) { setTapNote(true); return; }
+    const s: Spot = { lat, lon, label: coordsLabel(lat, lon), kind: "tap" };
+    goToSpot(s);
+    // Name the point when we can; keep the coordinates if the person has moved on meanwhile.
+    void reverseName(lat, lon).then((label) => setSpot((cur) => (cur && cur.lat === lat && cur.lon === lon ? { ...cur, label } : cur)));
   };
 
   const ramp = dark ? ISO_COLORS_DARK : ISO_COLORS;
@@ -107,11 +126,15 @@ export default function MapPage() {
       <Segmented label={t("layer.label")} value={layer} onChange={switchLayer} options={[
         { value: "noise", label: t("layer.noise"), icon: "contour" }, { value: "air", label: t("layer.air"), icon: "globe" },
       ]} />
+      <PlaceSearch places={places} onSelect={selectPlace} onLocate={goToSpot} />
+      {tapNote && <p className="small notice" role="status" style={{ margin: 0 }}>{t("loc.tapOutside")}</p>}
       {layer === "noise" ? <>
         <div className="row-between">
           <h2 className="map-title">{t("map.title", { when: mode === "hour" ? `${HOURS[hour]}:00` : t(`common.${mode}`).toLowerCase() })}</h2>
           {cities.length > 1 && (
-            <select aria-label={t("map.city")} value={city.id} onChange={(e) => { setCity(e.target.value); setFocus(null); setDetail(null); }} className="compact-select">
+            <select aria-label={t("map.city")} value={chosen ? city.id : ""} onChange={(e) => { if (e.target.value) { setCity(e.target.value); setFocus(null); setDetail(null); } }} className="compact-select">
+              {/* India-wide until a city is picked: no city is pre-selected (the contours exist only for the modelled cities). */}
+              {!chosen && <option value="" disabled>{t("loc.pickCity")}</option>}
               {cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           )}
@@ -130,7 +153,6 @@ export default function MapPage() {
           </div>
         )}
         {missing && <p className="small muted" role="status" style={{ margin: 0 }}>{t("map.noBand")}</p>}
-        <PlaceSearch places={places} onSelect={selectPlace} />
         <fieldset className="layer-toggles">
           <legend className="eyebrow">{t("map.layers")}</legend>
           {toggles.map(([k, label]) => (
@@ -139,7 +161,7 @@ export default function MapPage() {
             </label>
           ))}
         </fieldset>
-        {city.model && <p className="small muted" style={{ margin: 0 }}>
+        {chosen && city.model && <p className="small muted" style={{ margin: 0 }}>
           {t("map.tracks", { n: city.model.n_tracks })} · {city.model.date_range?.join(" → ")} · <Badge kind="crowd" />
         </p>}
       </> : <>
@@ -174,7 +196,8 @@ export default function MapPage() {
 
   const detailPanel = detail === null ? null
     : detail.kind === "feature" ? <FeaturePanel f={detail.f} onClose={() => setDetail(null)} />
-    : detail.kind === "place" ? <PlaceDetail place={detail.place} cells={cells} period={cellPeriod} onClose={() => setDetail(null)} onLoadCells={() => loadCells(detail.place)}
+    : detail.kind === "spot" ? (spot ? <SpotDetail spot={spot} places={placeItems} onSelectPlace={selectPlace} onClose={() => { setDetail(null); setSpot(null); }} /> : null)
+    : detail.kind === "place" ? <PlaceDetail place={detail.place} cells={cells} period={cellPeriod} mapless={!showMap} onClose={() => setDetail(null)} onLoadCells={() => loadCells(detail.place)}
         onOpenCity={(id) => { setCity(id); setFocus(null); setDetail(null); }} />
     : air?.kind === "ok" && airPoints[detail.index] ? <AirDetail grid={air.data} point={airPoints[detail.index]} onClose={() => setDetail(null)} /> : null;
 
@@ -183,8 +206,13 @@ export default function MapPage() {
     return (
       <div className="page mapless">
         {controls}
-        <p className="small muted" role="note">{t("map.mapOff")}</p>
-        <button className="btn" onClick={() => setMapWanted(true)}><Icon name="map" />{t("map.showMap")}</button>
+        {mapFailed ? <>
+          <p className="small notice warn" role="note">{t("loc.mapFailed")}</p>
+          <button className="btn secondary" onClick={() => { setMapFailed(false); setMapWanted(true); }}><Icon name="map" />{t("loc.retryMap")}</button>
+        </> : <>
+          <p className="small muted" role="note">{t("map.mapOff")}</p>
+          <button className="btn" onClick={() => setMapWanted(true)}><Icon name="map" />{t("map.showMap")}</button>
+        </>}
         {detailPanel}
         {list}
       </div>
@@ -193,11 +221,12 @@ export default function MapPage() {
 
   return (
     <div className="mapview">
-      <NoiseMap city={city.id} bbox={city.bbox} band={band} layers={noiseLayers} dark={dark}
+      <NoiseMap city={city.id} bbox={homeBox} band={band} layers={noiseLayers} dark={dark}
         label={layer === "air" ? t("map.airRegion") : t("map.region")}
         places={layer === "noise" && layers.places ? placeItems : undefined}
         cells={layer === "noise" && cells.status === "ok" && selectedPlace ? cells.cells : undefined} cellPeriod={cellPeriod}
         air={layer === "air" ? airPoints : undefined} focus={focus} still={low.on}
+        pins={pins} geolocate={false} onFail={() => setMapFailed(true)}
         onBandMissing={setMissing} onFeature={onFeature} onPick={onPick} />
       {controls}
       {legend}
