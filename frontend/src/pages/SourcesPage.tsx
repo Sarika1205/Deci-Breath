@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { DISCLAIMER, NAME, NOISE_LAYER, TAGLINE_EN, TAGLINE_HI } from "../brand";
+import { NAME, NOISE_LAYER } from "../brand";
 import { Icon } from "../components/Icon";
 import { Freshness } from "../components/IndiaPanels";
 import { Badge, ErrorState, Skeleton } from "../components/ui";
@@ -42,10 +42,10 @@ export default function SourcesPage() {
     <div className="page" style={{ maxWidth: 900 }}>
       <section aria-labelledby="about-h" className="card" style={{ marginBottom: 24 }}>
         <h2 id="about-h">{t("about.title", { name: NAME })}</h2>
-        <p><strong>{TAGLINE_EN}</strong><br /><span lang="hi">{TAGLINE_HI}</span></p>
+        <p><strong>{t("app.tagline")}</strong></p>
         <p>{t("about.noiseLayer", { name: NAME, noise: NOISE_LAYER })}</p>
         <p>{t("about.airLayer")}</p>
-        <p className="small" role="note"><strong>{DISCLAIMER}</strong></p>
+        <p className="small" role="note"><strong>{t("app.disclaimer")}</strong></p>
       </section>
       <h1>{t("sources.title")}</h1>
       <p>{t("sources.lead")}</p>

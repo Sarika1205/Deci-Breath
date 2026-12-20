@@ -37,9 +37,29 @@ export function resolveCategory(category: string | null | undefined, naqi: numbe
 
 export interface ForecastHour { hour: string; naqi: number | null; category?: string | null }
 
-/** The `count` forecast hours with the lowest NAQI (ties: earlier first), returned in time order. */
-export function bestHours(forecast: ForecastHour[], count = 3): ForecastHour[] {
-  const valid = forecast.map((f, i) => ({ f, i })).filter(({ f }) => typeof f.naqi === "number" && Number.isFinite(f.naqi));
+/** Forecast hours that have not passed yet: the current clock hour onwards (needs parseable times). */
+export function upcomingHours<T extends ForecastHour>(forecast: T[], now = Date.now()): T[] {
+  const hourStart = Math.floor(now / 3_600_000) * 3_600_000;
+  return forecast.filter((f) => { const t = Date.parse(f.hour); return !Number.isNaN(t) && t >= hourStart; });
+}
+
+/** How many hours ahead the forecast really reaches, counted from now (0 when it is all in the past). */
+export function forecastHorizon(forecast: ForecastHour[], now = Date.now()): number {
+  const times = forecast.map((f) => Date.parse(f.hour)).filter((t) => !Number.isNaN(t));
+  if (!times.length) return 0;
+  return Math.max(0, Math.round((Math.max(...times) - now) / 3_600_000));
+}
+
+/** True when at least one of these hours is Good or Satisfactory (CPCB), i.e. worth calling "good". */
+export function anyGoodHour(hours: ForecastHour[]): boolean {
+  return hours.some((f) => { const c = resolveCategory(f.category, f.naqi); return c === "good" || c === "satisfactory"; });
+}
+
+/** The `count` forecast hours with the lowest NAQI (ties: earlier first), returned in time order.
+ *  With `now`, hours that have already passed are left out. */
+export function bestHours(forecast: ForecastHour[], count = 3, now?: number): ForecastHour[] {
+  const pool = now === undefined ? forecast : upcomingHours(forecast, now);
+  const valid = pool.map((f, i) => ({ f, i })).filter(({ f }) => typeof f.naqi === "number" && Number.isFinite(f.naqi));
   valid.sort((a, b) => (a.f.naqi as number) - (b.f.naqi as number) || a.i - b.i);
   return valid.slice(0, count).sort((a, b) => a.i - b.i).map(({ f }) => f);
 }

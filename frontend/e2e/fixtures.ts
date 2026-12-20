@@ -26,13 +26,28 @@ export const MAILPIT_URL = env.MAILPIT_URL ?? "http://localhost:8025";
 export const test = base.extend<{ skipOnboarding: void }>({
   skipOnboarding: [
     async ({ page }, use) => {
-      await page.addInitScript(() => localStorage.setItem("maunam.onboarded", "1"));
+      // The map opens on the air layer (or the last one used); these journeys start on noise, as a returning user.
+      await page.addInitScript(() => {
+        localStorage.setItem("maunam.onboarded", "1");
+        if (!localStorage.getItem("anila.mapLayer")) localStorage.setItem("anila.mapLayer", "noise");
+      });
       await use();
     },
     { auto: true },
   ],
 });
 export { expect };
+
+/** Phones fold the noise map's time and layer options behind "Map options"; open them if folded. */
+export async function openMapOptions(page: Page): Promise<void> {
+  const toggle = page.getByRole("button", { name: "Map options" });
+  if (await toggle.isVisible() && (await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+}
+
+/** Mocked sign-in: the app asks /auth/me only when the readable CSRF cookie that real sign-in sets is present. */
+export async function fakeSessionCookie(page: Page): Promise<void> {
+  await page.addInitScript(() => { document.cookie = "maunam_csrf=e2e-mock; path=/"; });
+}
 
 /** A fresh address per call so tests never collide, across projects and retries. */
 export function uniqueEmail(tag: string): string {

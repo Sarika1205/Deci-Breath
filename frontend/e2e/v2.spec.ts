@@ -1,5 +1,5 @@
 import hi from "../src/locales/hi";
-import { expect, test } from "./fixtures";
+import { expect, openMapOptions, test } from "./fixtures";
 import { LUCKNOW, mockV2 } from "./v2mocks";
 
 test.describe("v2: India-wide air and noise (mocked endpoints)", () => {
@@ -41,19 +41,22 @@ test.describe("v2: India-wide air and noise (mocked endpoints)", () => {
     await expect(detail.getByRole("status")).toHaveText("3 measured squares shown, coloured by night level.");
     await expect(detail).toContainText("Zone unknown here, so the legal limit is not assessed.");
     // Day/night follows the time control.
+    await openMapOptions(page);
     await page.getByRole("radio", { name: "Day" }).click();
     await expect(detail.getByRole("status")).toHaveText("3 measured squares shown, coloured by day level.");
   });
 
-  test("'Is it healthy here?' answers with AQI, a 48 h forecast, best hours and nearby noise", async ({ page }) => {
+  test("'Is it healthy here?' answers with AQI, the forecast, best hours and nearby noise", async ({ page }) => {
     await mockV2(page);
     await page.goto(`/here?lat=${LUCKNOW.lat}&lon=${LUCKNOW.lon}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Is it healthy here?");
     await expect(page.getByText(/^The air is poor\./)).toBeVisible();
     await expect(page.getByText("230 Poor").first()).toBeVisible();
     await expect(page.getByText("Modelled (CAMS, ~45 km), not a measurement")).toBeVisible();
-    await page.locator("summary", { hasText: "Next 48 hours" }).click(); // hour-by-hour runs sit in a disclosure
-    await expect(page.getByRole("list", { name: "Next 48 hours" }).getByRole("listitem").first()).toBeVisible();
+    // The heading states the real horizon of the data (48 hourly values from now reach 47 h ahead).
+    await expect(page.getByRole("heading", { name: /^Forecast for the next 47 h \(until / })).toBeVisible();
+    await page.locator("summary", { hasText: "Forecast for the next 47 h" }).click(); // hour-by-hour runs sit in a disclosure
+    await expect(page.getByRole("list", { name: /^Forecast for the next 47 h/ }).getByRole("listitem").first()).toBeVisible();
     const best = page.getByRole("list", { name: "Best hours to be outdoors" });
     await expect(best.getByRole("listitem")).toHaveCount(3);
     await expect(best).toContainText("55 Satisfactory");

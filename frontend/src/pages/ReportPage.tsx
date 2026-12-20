@@ -12,7 +12,7 @@ import { api, ApiError, post } from "../lib/api";
 import { ThemeCtx } from "../lib/city";
 import { inIndia, reverseName, type GeoPlace } from "../lib/geo";
 import { useLowData } from "../lib/lowData";
-import { NAQI_COLORS, resolveCategory } from "../lib/naqi";
+import { anyGoodHour, bestHours, forecastHorizon, NAQI_COLORS, resolveCategory, upcomingHours } from "../lib/naqi";
 import { INDIA_BBOX, joinAttribution, modelledCityAt, type Tier } from "../lib/places";
 import { coordsLabel, placeFromParams, pollutantLabel } from "../lib/report";
 import { NoiseMap } from "../map/NoiseMap";
@@ -51,7 +51,7 @@ interface IndiaReport extends Common {
 }
 type Report = CityReport | IndiaReport;
 
-type Problem = "outside" | "shareMissing" | "loadFailed" | null;
+type Problem = "outside" | "shareMissing" | "loadFailed" | "badParams" | null;
 
 export default function ReportPage() {
   const { t } = useTranslation();
@@ -80,6 +80,8 @@ export default function ReportPage() {
     }
     const p = placeFromParams(params);
     setPlace(p);
+    // A link with a location that isn't one (?lat=abc) should say so, not show a blank form.
+    if (!p && (params.has("lat") || params.has("lon"))) setProblem("badParams");
     // A map tap has no name yet: look one up, and keep the coordinates if that fails.
     if (p && !params.get("label")?.trim()) {
       void reverseName(p.lat, p.lon).then((label) => {
@@ -129,6 +131,7 @@ export default function ReportPage() {
 
           {problem === "outside" && <p className="notice warn" role="alert">{t("report.outsideIndia")}</p>}
           {problem === "shareMissing" && <p className="notice warn" role="alert">{t("report.shareMissing")}</p>}
+          {problem === "badParams" && <p className="notice warn" role="alert">{t("report.badParams")}</p>}
           {problem === "loadFailed" && <ErrorState message={t("report.loadFailed")} onRetry={() => { setProblem(null); setTick((n) => n + 1); }} />}
           {place && loading && <Skeleton lines={6} height={20} />}
           {report && place && !loading && <ReportBody r={report} place={place} />}
@@ -271,7 +274,16 @@ function NoiseMeasured({ n }: { n: MeasuredNoise }) {
 
 function AirBlock({ a }: { a: AirPart }) {
   const { t, i18n } = useTranslation();
-  const forecast = useMemo(() => a.forecast ?? [], [a]);
+  // Hours still ahead only; best hours only from a fresh forecast (an old snapshot's "best" may be long gone).
+  const forecast = useMemo(() => upcomingHours(a.forecast ?? []), [a]);
+  const best = useMemo(() => (a.stale ? [] : bestHours(forecast, 3)), [forecast, a.stale]);
+  const horizon = forecastHorizon(forecast);
+  // Lowest and highest of the hours still ahead (the server's summary may include hours already past).
+  const range = useMemo(() => {
+    const v = forecast.filter((f) => typeof f.naqi === "number");
+    if (!v.length) return null;
+    return { low: v.reduce((m, f) => ((f.naqi as number) < (m.naqi as number) ? f : m)), high: v.reduce((m, f) => ((f.naqi as number) > (m.naqi as number) ? f : m)) };
+  }, [forecast]);
   if (a.status !== "ok") {
     return (
       <section className="rule-top" aria-labelledby="air-h">
@@ -282,7 +294,6 @@ function AirBlock({ a }: { a: AirPart }) {
   }
   const m = a.modelled;
   const cat = resolveCategory(m?.category, m?.naqi);
-  const s = a.forecast_summary;
   return (
     <section className="rule-top" aria-labelledby="air-h">
       <h2 id="air-h">{t("here.airHeading")}</h2>
@@ -294,16 +305,19 @@ function AirBlock({ a }: { a: AirPart }) {
       <Freshness iso={a.generated_at} />
       {a.stale && <p className="small notice warn" role="status">{t("air.stale")}</p>}
       {a.service_status === "degraded" && <p className="small notice warn" role="status">{t("air.degraded")}</p>}
-      <h3>{t("here.forecast")}</h3>
-      {s ? <>
+      <h3>{forecast.length ? t("here.forecastUntil", { n: horizon, when: fmtHour(forecast[forecast.length - 1].hour, i18n.language) }) : t("here.forecastTitle")}</h3>
+      {forecast.length ? <>
         <div className="forecast-strip" aria-hidden="true">
           {forecast.map((f) => { const c = resolveCategory(f.category, f.naqi); return <span key={f.hour} style={{ background: c ? NAQI_COLORS[c] : "var(--paper-3)" }} />; })}
         </div>
-        <p className="small">{t("report.forecastRange", { n: s.hours, low: s.lowest.naqi, lowAt: fmtHour(s.lowest.hour, i18n.language), high: s.highest.naqi, highAt: fmtHour(s.highest.hour, i18n.language) })}</p>
+        {range && <p className="small">{t("report.forecastRange", { n: forecast.length, low: range.low.naqi, lowAt: fmtHour(range.low.hour, i18n.language), high: range.high.naqi, highAt: fmtHour(range.high.hour, i18n.language) })}</p>}
         <h3>{t("here.bestHours")}</h3>
-        <ul className="list" aria-label={t("here.bestHours")}>
-          {s.best.map((f) => <li key={f.hour}><span className="mono">{fmtHour(f.hour, i18n.language)}</span><NaqiChip naqi={f.naqi} category={f.category} /></li>)}
-        </ul>
+        {a.stale ? <p className="small muted" role="note">{t("here.bestStale")}</p> : <>
+          <p className="small muted">{anyGoodHour(best) ? t("here.bestHoursHint") : t("here.bestNone", { n: horizon })}</p>
+          <ul className="list" aria-label={t("here.bestHours")}>
+            {best.map((f) => <li key={f.hour}><span className="mono">{fmtHour(f.hour, i18n.language)}</span><NaqiChip naqi={f.naqi} category={f.category} /></li>)}
+          </ul>
+        </>}
       </> : <p className="small muted">{t("here.forecastNone")}</p>}
       <h3>{t("here.measuredNearby")}</h3>
       {a.measured ? <p className="small"><Badge kind="official" />{" "}{a.measured.name ?? a.measured.station}
@@ -364,10 +378,11 @@ function CityDetails({ r }: { r: CityReport }) {
 function NearList({ title, items }: { title: string; items: { label: string; distance_m: number }[] }) {
   const { t } = useTranslation();
   if (!items.length) return null;
+  const sorted = [...items].sort((a, b) => a.distance_m - b.distance_m);
   return (
     <section className="rule-top">
       <h3>{title}</h3>
-      <ul className="list">{items.map((i) => <li key={i.label + i.distance_m}><span>{i.label}</span><span className="mono">{t("common.m", { n: i.distance_m })}</span></li>)}</ul>
+      <ul className="list">{sorted.map((i) => <li key={i.label + i.distance_m}><span>{i.label}</span><span className="mono">{t("common.m", { n: i.distance_m })}</span></li>)}</ul>
     </section>
   );
 }

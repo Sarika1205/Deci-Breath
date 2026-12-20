@@ -4,7 +4,7 @@
  */
 import type { Page, Route } from "@playwright/test";
 import hi from "../src/locales/hi";
-import { expect, test } from "./fixtures";
+import { expect, fakeSessionCookie, test } from "./fixtures";
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -26,6 +26,7 @@ const user = (role: Role, extra: Record<string, unknown> = {}) => ({
 interface Mock { role?: Role | null; userExtra?: Record<string, unknown>; posted?: string[] }
 
 async function mockApi(page: Page, { role = "citizen", userExtra = {}, posted = [] }: Mock = {}) {
+  if (role) await fakeSessionCookie(page);
   // Registered first = matched last: the catch-all only answers what nothing else does.
   await page.route(/\/api\//, (route) => json(route, { detail: "Not Found" }, 404));
   await page.route(/\/api\/v1\/auth\/me$/, (route) => (role ? json(route, user(role, userExtra)) : json(route, { detail: "Not signed in." }, 401)));

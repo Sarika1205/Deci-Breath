@@ -26,7 +26,9 @@ export default function AdminPage() {
   const reqs = useFetch<Req[]>(ok && tab === "requests" ? "/admin/official-requests" : null);
   const audit = useFetch<Audit[]>(ok && tab === "audit" ? "/admin/audit?limit=200" : null);
   if (!ready) return <div className="page"><Skeleton /></div>;
-  if (!ok) return <Navigate to="/" replace />;
+  // Signed out: sign in first (like /account and /dashboard). Signed in without the role: say so.
+  if (!user) return <Navigate to="/signin?next=/admin" replace />;
+  if (!ok) return <div className="page narrow"><h1>{t("admin.title")}</h1><ErrorState message={t("errors.noAccess")} /></div>;
 
   const setRole = async (u: { id: string }, role: Role, organisation?: string) => {
     try { await patch(`/admin/users/${u.id}`, { role, organisation }); toast(t("admin.roleSet", { role: t(`role.${role}`) })); users.reload(); reqs.reload(); }

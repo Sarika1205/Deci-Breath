@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, openMapOptions, test } from "./fixtures";
 
 test.describe("noise map", () => {
   test("map loads with legend and time control", async ({ page }) => {
@@ -7,6 +7,7 @@ test.describe("noise map", () => {
     const map = page.getByRole("region", { name: "Noise map", exact: true });
     await expect(map).toHaveCount(1);
     await expect(map).toBeVisible();
+    await openMapOptions(page);
     await expect(page.getByRole("radiogroup", { name: "Time of day" })).toBeVisible();
     await expect(page.getByRole("radio", { name: "Night" })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByRole("heading", { name: "How loud is it here, at night?" })).toBeVisible();
@@ -20,6 +21,7 @@ test.describe("noise map", () => {
 
   test("time control switches day, night and hour-by-hour with the keyboard", async ({ page }) => {
     await page.goto("/");
+    await openMapOptions(page);
     await page.getByRole("radio", { name: "Day" }).click();
     await expect(page.getByRole("heading", { name: "How loud is it here, at day?" })).toBeVisible();
     await page.getByRole("radio", { name: "By hour" }).click();
