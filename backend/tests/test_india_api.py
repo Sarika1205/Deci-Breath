@@ -170,6 +170,44 @@ def test_at_point_sparse_place_without_nearby_cells(client: TestClient) -> None:
     assert "thin data overall" in body["note"]
 
 
+def test_at_point_matches_nearest_measurements_not_the_box(client: TestClient) -> None:
+    # ~1.5 km south of every alpha-testland recording: outside its box, still clearly nearest.
+    p = client.get("/api/v1/places/alpha-testland").json()
+    w, s, e, n = p["bbox"]
+    lat = s - 0.005
+    assert lat < s
+    body = client.get("/api/v1/places/at", params={"lat": lat, "lon": 80.2005}).json()
+    assert body["place"]["id"] == "alpha-testland"
+    assert body["nearest_cells"] == []
+    d = body["place_distance_m"]
+    assert d == body["place"]["match"]["distance_m"]
+    assert 500 < d < 2500
+    assert "25 km" in body["place"]["match"]["rule"]
+
+
+def test_at_point_picks_the_place_with_the_nearest_measurements(client: TestClient) -> None:
+    metro = client.get("/api/v1/places/at", params={"lat": 12.965, "lon": 77.600}).json()
+    kolkata = client.get("/api/v1/places/at", params={"lat": 22.60, "lon": 88.35}).json()
+    assert metro["place"]["id"] == "metro" and kolkata["place"]["id"] == "alpha-otherland"
+    assert metro["place_distance_m"] < kolkata["place_distance_m"] < 25_000
+
+
+def test_at_point_beyond_25_km_has_no_place(client: TestClient) -> None:
+    # ~30 km east of the alpha-testland recordings, nothing else near.
+    body = client.get("/api/v1/places/at", params={"lat": 13.0, "lon": 80.48}).json()
+    assert body["place"] is None and body["place_distance_m"] is None and body["tier"] is None
+    near = client.get("/api/v1/places/at", params={"lat": 13.0, "lon": 80.40}).json()
+    assert near["place"]["id"] == "alpha-testland"
+    assert 20_000 < near["place_distance_m"] <= 25_000
+
+
+def test_match_place_returns_a_copy(client: TestClient) -> None:
+    store = places_route.get_store()
+    m = places_route.match_place(13.0, 80.2)
+    assert m is not None and "match" in m
+    assert "match" not in store.by_id[m["id"]]
+
+
 @pytest.mark.parametrize(
     ("lat", "lon"),
     [(95, 80), (-95, 80), (13, 190), (51.5, -0.1), (5.0, 80.0), (13.0, 99.0), (40.0, 75.0)],
@@ -207,6 +245,37 @@ def test_committed_data_serves(monkeypatch: pytest.MonkeyPatch) -> None:
     assert r.json()["items"][0]["id"] == "bengaluru"
     assert c.get("/api/v1/places/bengaluru/cells").json()["rows"]
     assert c.get("/api/v1/places", params={"q": "madras"}).json()["items"][0]["id"] == "chennai"
+
+
+@pytest.mark.parametrize(
+    ("lat", "lon", "place_id", "max_km"),
+    [
+        (8.08, 77.55, "kanniyakumari", 3),  # Kanyakumari town, south of the data's box
+        (11.62, 92.73, "south-andaman", 5),  # Port Blair, west of the data's box
+        (28.6315, 77.2167, "delhi-west", 3),  # Connaught Place
+        (13.04, 80.23, "chennai", 3),  # T. Nagar
+    ],
+)
+def test_committed_data_point_lookup(
+    monkeypatch: pytest.MonkeyPatch, lat: float, lon: float, place_id: str, max_km: float
+) -> None:
+    monkeypatch.delenv("MAUNAM_INDIA_DATA", raising=False)
+    app = FastAPI()
+    app.include_router(places_route.router, prefix="/api/v1")
+    body = TestClient(app).get("/api/v1/places/at", params={"lat": lat, "lon": lon}).json()
+    assert body["place"]["id"] == place_id
+    assert body["place_distance_m"] <= max_km * 1000
+
+
+def test_committed_delhi_is_not_labelled_west(monkeypatch: pytest.MonkeyPatch) -> None:
+    # NoiseCapture files all of Delhi under one district called "West"; its points span the
+    # whole territory, so the place is shown as Delhi (the source name stays an alias).
+    monkeypatch.delenv("MAUNAM_INDIA_DATA", raising=False)
+    app = FastAPI()
+    app.include_router(places_route.router, prefix="/api/v1")
+    p = TestClient(app).get("/api/v1/places/delhi-west").json()
+    assert p["name"] == "Delhi"
+    assert "Delhi (West)" in p["aliases"]
 
 
 def test_registered_in_main_app() -> None:

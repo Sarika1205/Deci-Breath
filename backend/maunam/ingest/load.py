@@ -234,18 +234,33 @@ def load_all() -> dict[str, Any]:
     return result
 
 
+def cities_without_model(db: Session) -> list[str]:
+    """Modelled cities that have no current pipeline run (their map and report answer 503)."""
+    built = set(db.scalars(select(PipelineRun.city_id).where(PipelineRun.is_current)))
+    return [c for c in CITIES if c not in built]
+
+
 def bootstrap() -> None:
-    """First-start convenience for `docker compose up`: load data and run the pipeline once."""
+    """First-start convenience for `docker compose up`: load data and build missing models.
+
+    Checked per city: if one city's build failed or was killed (out of memory on a small host),
+    the next start builds that city again instead of seeing "a model exists" and stopping.
+    """
     from maunam.auth.users import ensure_bootstrap_admin
     from maunam.ml.pipeline import run_all
 
     with new_session() as db:
         has_data = db.scalar(select(DataSource.id).limit(1)) is not None
-        has_run = (
-            db.scalar(select(PipelineRun.id).where(PipelineRun.is_current).limit(1)) is not None
-        )
+        missing = cities_without_model(db)
     if not has_data:
         log.info("loading snapshots: %s", load_all())
-    if not has_run:
-        log.info("running pipeline: %s", run_all(None))
+    failed: list[str] = []
+    for city in missing:
+        try:
+            log.info("running pipeline: %s", run_all(city))
+        except Exception:  # one city must not stop the others; retried at the next start
+            log.exception("pipeline for %s failed", city)
+            failed.append(city)
     ensure_bootstrap_admin()
+    if failed:
+        raise RuntimeError(f"pipeline failed for {', '.join(failed)}; retried at the next start")
