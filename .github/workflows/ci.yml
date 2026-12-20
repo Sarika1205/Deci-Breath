@@ -28,7 +28,7 @@ jobs:
       - run: mypy decibreath
       # Coverage gate: fail_under lives in pyproject.toml ([tool.coverage.report]).
       - run: pytest --cov=decibreath --cov-report=term-missing --cov-report=xml
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with: { name: coverage, path: backend/coverage.xml }
 
   frontend:
@@ -69,7 +69,7 @@ jobs:
         working-directory: frontend
         run: npx playwright test
       - if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with: { name: playwright-report, path: frontend/playwright-report }
       - name: API logs
         if: always()

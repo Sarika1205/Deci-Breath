@@ -50,7 +50,7 @@ jobs:
       - run: alembic upgrade head
       - run: decibreath load
       - run: decibreath validate > "$RUNNER_TEMP/validate.log"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: results-json
           path: data/validation/results.json
