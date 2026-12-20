@@ -14,11 +14,11 @@ from fastapi.testclient import TestClient
 from test_air_service import PTS, Clock, FakeCpcb, FakeGrid, grid_data
 from test_india_fixture import build_fixture
 
-from maunam.air.service import AirService, get_air_service
-from maunam.air.settings import AirSettings
-from maunam.api.routes import reports
-from maunam.db import get_db
-from maunam.services import geocode, report
+from decibreath.air.service import AirService, get_air_service
+from decibreath.air.settings import AirSettings
+from decibreath.api.routes import reports
+from decibreath.db import get_db
+from decibreath.services import geocode, report
 
 CELL = {
     "lon": 88.35,
@@ -171,7 +171,7 @@ def air() -> AirService:
 def client(
     data_dir: Path, air: AirService, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[TestClient]:
-    monkeypatch.setenv("MAUNAM_INDIA_DATA", str(data_dir))
+    monkeypatch.setenv("DECIBREATH_INDIA_DATA", str(data_dir))
     app = FastAPI()
     app.include_router(reports.router, prefix="/api/v1")
 

@@ -127,7 +127,7 @@ def make_zip(path: Path) -> Path:
 
 def build_fixture(tmp: Path) -> Path:
     """Build a tiny data/india directory from the synthetic export; returns its path."""
-    from maunam.india.build import write_artifacts
+    from decibreath.india.build import write_artifacts
 
     tmp.mkdir(parents=True, exist_ok=True)
     out = tmp / "india"

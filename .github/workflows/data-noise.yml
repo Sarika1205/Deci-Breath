@@ -75,11 +75,11 @@ jobs:
             echo "downloaded $actual bytes, HEAD said $BYTES; not rebuilding" >&2
             exit 1
           fi
-          python -m maunam.india.build --zip "$zip" --out ../data/india \
+          python -m decibreath.india.build --zip "$zip" --out ../data/india \
             --last-modified "$LM" \
             --retrieved-at "$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" \
             --code-sha "$GITHUB_SHA" > "$RUNNER_TEMP/summary.json"
-          python -m maunam.india.build --check --zip "$zip" --out ../data/india
+          python -m decibreath.india.build --check --zip "$zip" --out ../data/india
           du -sh ../data/india
 
       - name: Open a pull request for review

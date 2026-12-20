@@ -3,11 +3,11 @@ from datetime import UTC, datetime, timedelta
 import numpy as np
 import pandas as pd
 
-from maunam.legal import ZoneClass
-from maunam.ml import baseline, hotspots, interpolate
-from maunam.ml.metrics import internal_metrics, jaccard, precision_recall
-from maunam.ml.zoning import assign_zones
-from maunam.services.cases import CaseState, match_case
+from decibreath.legal import ZoneClass
+from decibreath.ml import baseline, hotspots, interpolate
+from decibreath.ml.metrics import internal_metrics, jaccard, precision_recall
+from decibreath.ml.zoning import assign_zones
+from decibreath.services.cases import CaseState, match_case
 
 
 def _blobs(seed: int = 0) -> pd.DataFrame:

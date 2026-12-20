@@ -8,7 +8,7 @@ Every generated region sits between a pair of markers:
 and is rebuilt from data/validation/results.json, data/snapshots/manifest.json and (for the
 crowd-data years and the CPCB fallback) the snapshot files themselves. The `bias-*` blocks
 (milestone M2) come from data/validation/selection_bias.json, written by
-`python -m maunam.analysis.selection_bias`; they read "pending" while that file is absent.
+`python -m decibreath.analysis.selection_bias`; they read "pending" while that file is absent.
 Nothing else in the documents is touched.
 
     python scripts/render_tables.py           # rewrite the generated regions
@@ -74,7 +74,7 @@ def sha256_file(path: Path) -> str:
 
 def manifest_hashes(manifest: dict[str, Any]) -> dict[str, str]:
     """File name → sha256, from every manifest section that records one (mirrors
-    backend/maunam/ml/validation.py:manifest_hashes)."""
+    backend/decibreath/ml/validation.py:manifest_hashes)."""
     out: dict[str, str] = {}
     out.update(manifest.get("cpcb", {}).get("files", {}))
     out.update(manifest.get("osm", {}).get("files", {}))
@@ -252,7 +252,7 @@ def flag_all_f1(ctx: Context, cid: str, unseen: bool = False) -> tuple[str, bool
 
 DERIVED_NOTE = (
     "† Derived from the base rate b (flagging every cell gives precision b, recall 1, "
-    "F1 = 2b / (1 + b)); `maunam validate` now reports it directly."
+    "F1 = 2b / (1 + b)); `decibreath validate` now reports it directly."
 )
 
 
@@ -597,7 +597,7 @@ def _nyc_paragraph(ctx: Context) -> str:
     per_case = r.get("complaints_per_case")
     return (
         f"Over 1–14 June 2025, Manhattan received {n(r.get('complaints'))} noise complaints. "
-        "Maunam's case rule (same category, within 150 m, within 7 days) groups them into "
+        "Deci-Breath's case rule (same category, within 150 m, within 7 days) groups them into "
         f"**{n(r.get('cases'))} cases**, "
         f"{PENDING if per_case is None else f'{per_case:.1f}'} complaints per case. Grouping "
         f"by exact address gives {n(r.get('naive_exact_address_cases'))}. Multi-complaint cases "
@@ -660,7 +660,7 @@ def _provenance(ctx: Context) -> str:
 # --- selection bias (M2): data/validation/selection_bias.json ---------------------------------
 
 BIAS_PENDING = (
-    "*pending: run `python -m maunam.analysis.selection_bias --data-dir ../data` from backend/*"
+    "*pending: run `python -m decibreath.analysis.selection_bias --data-dir ../data` from backend/*"
 )
 NOT_ESTIMABLE = "not estimable"
 REWEIGHTED = "Reweighted (assumes unsampled cells resemble sampled ones)"

@@ -9,7 +9,7 @@ import httpx
 import numpy as np
 import pytest
 
-from maunam.air import cpcb, openmeteo
+from decibreath.air import cpcb, openmeteo
 
 FIXTURE = Path(__file__).resolve().parents[2] / "data" / "air" / "fixtures"
 TIMES = [f"2026-12-19T{h:02d}:00" for h in range(24)] + [

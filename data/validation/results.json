@@ -3,7 +3,7 @@
   "provenance": {
     "code_version": {
       "git_sha": "d1e99e80c087acd2bb0541efba0030eff1fb641f",
-      "source": "MAUNAM_GIT_SHA"
+      "source": "DECIBREATH_GIT_SHA"
     },
     "python": "3.12.16",
     "packages": {
@@ -13,7 +13,7 @@
       "pandas": "3.1.2",
       "shapely": "2.2.0",
       "pyproj": "3.8.0",
-      "maunam": "0.1.0"
+      "decibreath": "0.1.0"
     },
     "clustering_implementation": "sklearn.cluster.HDBSCAN",
     "seeds": {

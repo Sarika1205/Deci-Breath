@@ -63,7 +63,7 @@ test.describe("accounts", () => {
     await page.getByRole("button", { name: "Email me a link" }).click();
     await expect(page.getByText("If that address has an account, a reset link is on its way.")).toBeVisible();
 
-    const mail = await waitForMail(request, email, /Reset your Maunam password/);
+    const mail = await waitForMail(request, email, /Reset your Deci-Breath password/);
     await page.goto(linkFrom(mail, "/reset"));
     await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
     await page.getByLabel("Password", { exact: true }).fill("Brand-New-Quiet-2027");

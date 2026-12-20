@@ -34,7 +34,7 @@ proposes how they reach the app. Nothing here is built yet.
 | n_readings, n_sessions, n_devices | int | |
 | is_current | bool | one current version at a time |
 
-Loaded by a small idempotent loader (`maunam field load-calibration <json>`, added to the CLI by
+Loaded by a small idempotent loader (`decibreath field load-calibration <json>`, added to the CLI by
 the lead) that refuses tables with a different `schema_version` and records the input hashes.
 
 **Measurement row additions**

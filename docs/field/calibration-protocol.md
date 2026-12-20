@@ -1,11 +1,11 @@
 # Phone-microphone calibration study (M5a)
 
-**Goal:** for each phone model people use with Maunam, measure how far the app's reading is
+**Goal:** for each phone model people use with Deci-Breath, measure how far the app's reading is
 from a calibrated sound level meter (SLM), with an honest uncertainty, so the app can apply a
 per-model offset and show "±x dB" instead of "uncalibrated".
 
 **What you produce:** three filled sheets (`device_registry.csv`, `calibration_sessions.csv`,
-`calibration_readings.csv`) → `python -m maunam.field.calibration` → `calibration_table.json`.
+`calibration_readings.csv`) → `python -m decibreath.field.calibration` → `calibration_table.json`.
 
 Nothing in this repository contains real offsets. Until you collect them, the app stays
 "uncalibrated".
@@ -114,7 +114,7 @@ their own microphone/circuit noise; the per-environment offsets will show whethe
    - write: rep, start time, app LAeq, app Lmax, clip warning yes/no, SLM LAeq, SLM LAFmax,
      separation, orientation, valid yes/no, and a note if something odd happened (a horn right
      next to one device, someone walked between, a call came in → `valid = no`).
-   - Do **not** submit the app recording to Maunam during the study (or, if you do, it will be
+   - Do **not** submit the app recording to Deci-Breath during the study (or, if you do, it will be
      a normal contribution; that is fine but unnecessary).
 5. Change phone, repeat step 4. Keep the phone order different in each session.
 6. **Calibration check after:** record `slm_check_after_db`.
@@ -150,7 +150,7 @@ analysis subtracts it (the app adds it linearly), and prints a warning.
 
 ## 8. Analysis (what the script computes)
 
-`python -m maunam.field.calibration --readings … --sessions … --devices … --out data/field/calibration_table.json`
+`python -m decibreath.field.calibration --readings … --sessions … --devices … --out data/field/calibration_table.json`
 
 For each phone model (make + model; several units of the same model are pooled):
 

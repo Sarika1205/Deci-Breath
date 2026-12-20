@@ -14,14 +14,14 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_air_service import Clock, FakeGrid, grid_data
 
-from maunam.air.points import Point
-from maunam.air.service import AirService, get_air_service
-from maunam.air.settings import AirSettings
-from maunam.api.routes import places as places_route
-from maunam.api.routes import routing as routing_route
-from maunam.config import get_settings
-from maunam.db import get_db
-from maunam.services import routing
+from decibreath.air.points import Point
+from decibreath.air.service import AirService, get_air_service
+from decibreath.air.settings import AirSettings
+from decibreath.api.routes import places as places_route
+from decibreath.api.routes import routing as routing_route
+from decibreath.config import get_settings
+from decibreath.db import get_db
+from decibreath.services import routing
 
 # Two points in Lucknow, about 1.6 km apart (lon, lat).
 A = (80.9400, 26.8400)
@@ -84,7 +84,7 @@ def _air(ready: bool = True) -> AirService:
 def _client(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rows: list[Any], air: AirService
 ) -> TestClient:
-    monkeypatch.setenv("MAUNAM_INDIA_DATA", str(_write_india(tmp_path / "india", rows)))
+    monkeypatch.setenv("DECIBREATH_INDIA_DATA", str(_write_india(tmp_path / "india", rows)))
     app = FastAPI()
     app.include_router(routing_route.router, prefix="/api/v1")
 
@@ -234,7 +234,7 @@ def test_endpoint_air_warming_up_and_missing_india_data(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     c = _client(tmp_path, monkeypatch, [], _air(ready=False))
-    monkeypatch.setenv("MAUNAM_INDIA_DATA", str(tmp_path / "nowhere"))
+    monkeypatch.setenv("DECIBREATH_INDIA_DATA", str(tmp_path / "nowhere"))
     r = _get(c, A, B)
     assert r.status_code == 200, r.text
     assert r.json()["air"] == {"status": "warming_up"}
@@ -274,7 +274,9 @@ def test_endpoint_router_down_is_502_and_no_route_is_empty(
 
 
 def test_store_all_rows_reads_every_place(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MAUNAM_INDIA_DATA", str(_write_india(tmp_path / "i", _line_cells(1, 2, 3))))
+    monkeypatch.setenv(
+        "DECIBREATH_INDIA_DATA", str(_write_india(tmp_path / "i", _line_cells(1, 2, 3)))
+    )
     assert len(places_route.get_store().all_rows()) == 4
 
 

@@ -1,6 +1,6 @@
 // Public read traffic against a seeded stack (see .github/workflows/perf.yml and docs/operations.md).
 //
-//   docker run --rm --network maunam_default -v "$PWD/perf:/perf" -e BASE_URL=http://api:8000 \
+//   docker run --rm --network decibreath_default -v "$PWD/perf:/perf" -e BASE_URL=http://api:8000 \
 //     grafana/k6 run /perf/k6/public.js
 //
 // Open model: requests arrive at a set rate whether or not earlier ones finished (ramping-arrival-
@@ -81,11 +81,11 @@ export const options = {
 };
 
 export function setup() {
-  // One API key for the public API, created with a seeded account (maunam seed-e2e).
+  // One API key for the public API, created with a seeded account (decibreath seed-e2e).
   const jar = http.cookieJar();
   const login = http.post(
     `${BASE}/api/v1/auth/login`,
-    JSON.stringify({ email: "citizen@maunam.test", password: "Quiet-Streets-2026" }),
+    JSON.stringify({ email: "citizen@decibreath.test", password: "Quiet-Streets-2026" }),
     { headers: { "Content-Type": "application/json" }, responseType: "text" },
   );
   if (login.status !== 200) throw new Error(`login failed: ${login.status} ${login.body}`);

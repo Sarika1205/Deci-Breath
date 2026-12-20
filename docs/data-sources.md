@@ -1,17 +1,17 @@
 # Data sources and verification log
 
 Checked from a residential connection in India on **19 December 2026**. The registry the app
-loads is `backend/maunam/ingest/sources.py`; snapshot checksums are in
+loads is `backend/decibreath/ingest/sources.py`; snapshot checksums are in
 `data/snapshots/manifest.json`.
 
-Snapshot files are compared byte-for-byte with those checksums by `maunam validate` and by
+Snapshot files are compared byte-for-byte with those checksums by `decibreath validate` and by
 `python scripts/render_tables.py --check` (CI). `.gitattributes` keeps git from converting
 their line endings; the CPCB CSVs are written with CRLF.
 
 In the app, the **Data** page (`/sources`) shows all of this from `GET /api/v1/sources` (datasets,
 standards and runtime services, grouped as air, noise, laws and standards, maps and search) and the
 noise and air limits from `GET /api/v1/legal` (Noise Rules 2000, NAAQS 2009, the CPCB AQI table).
-The air rows are built at request time from the running air service (`maunam/air/catalogue.py`),
+The air rows are built at request time from the running air service (`decibreath/air/catalogue.py`),
 so their status and snapshot time are live; the noise rows come from the `data_source` table.
 
 ## Used

@@ -26,7 +26,7 @@ def _follow(client: Any, url: str) -> tuple[list[Any], int]:
 
 
 def test_perf_indexes_exist(clean_db: None) -> None:
-    from maunam.db import get_engine
+    from decibreath.db import get_engine
 
     with get_engine().connect() as c:
         names = set(c.execute(text("SELECT indexname FROM pg_indexes")).scalars())
@@ -56,7 +56,7 @@ def test_deep_health_with_a_model_is_200(client: Any, seeded_city: str) -> None:
     pipeline = r.json()["components"]["pipeline"]
     assert pipeline["age_hours"] < 1
     # Only Chennai is built here: the other modelled cities are named, not hidden behind "ok".
-    from maunam.cities import CITIES
+    from decibreath.cities import CITIES
 
     missing = [c for c in CITIES if c != seeded_city]
     assert pipeline["cities_missing"] == missing
@@ -64,17 +64,17 @@ def test_deep_health_with_a_model_is_200(client: Any, seeded_city: str) -> None:
 
 
 def test_cities_without_model(seeded_city: str) -> None:
-    from maunam.cities import CITIES
-    from maunam.db import new_session
-    from maunam.ingest.load import cities_without_model
+    from decibreath.cities import CITIES
+    from decibreath.db import new_session
+    from decibreath.ingest.load import cities_without_model
 
     with new_session() as db:
         assert cities_without_model(db) == [c for c in CITIES if c != seeded_city]
 
 
 def test_bootstrap_is_single_flight(clean_db: None) -> None:
-    from maunam.db import get_engine
-    from maunam.services import bootstrap
+    from decibreath.db import get_engine
+    from decibreath.services import bootstrap
 
     ran: list[int] = []
     with get_engine().connect() as other:
@@ -110,8 +110,8 @@ def test_admin_users_keyset_pages(login: Any, make_user: Any) -> None:
 
 
 def test_admin_audit_keyset_pages(login: Any) -> None:
-    from maunam.db import new_session
-    from maunam.models import AuditLog
+    from decibreath.db import new_session
+    from decibreath.models import AuditLog
 
     c = login("admin")
     with new_session() as db:
@@ -125,8 +125,8 @@ def test_admin_audit_keyset_pages(login: Any) -> None:
 
 @pytest.mark.parametrize("sort", ["priority", "recent", "reports"])
 def test_official_cases_keyset_pages(login: Any, seeded_city: str, sort: str) -> None:
-    from maunam.db import new_session
-    from maunam.models import CaseStatus, ComplaintCase, ComplaintCategory
+    from decibreath.db import new_session
+    from decibreath.models import CaseStatus, ComplaintCase, ComplaintCategory
 
     now = datetime.now(UTC)
     with new_session() as db:

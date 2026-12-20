@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_india_fixture import build_fixture
 
-from maunam.api.routes import places as places_route
+from decibreath.api.routes import places as places_route
 
 
 @pytest.fixture(scope="module")
@@ -18,7 +18,7 @@ def data_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture
 def client(data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    monkeypatch.setenv("MAUNAM_INDIA_DATA", str(data_dir))
+    monkeypatch.setenv("DECIBREATH_INDIA_DATA", str(data_dir))
     app = FastAPI()
     app.include_router(places_route.router, prefix="/api/v1")
     return TestClient(app)
@@ -223,20 +223,20 @@ def test_at_point_requires_coordinates(client: TestClient) -> None:
 
 
 def test_missing_data_dir_is_503(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MAUNAM_INDIA_DATA", str(tmp_path / "absent"))
+    monkeypatch.setenv("DECIBREATH_INDIA_DATA", str(tmp_path / "absent"))
     app = FastAPI()
     app.include_router(places_route.router, prefix="/api/v1")
     assert TestClient(app).get("/api/v1/places").status_code == 503
 
 
 def test_default_data_dir_is_repo_data_india(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("MAUNAM_INDIA_DATA", raising=False)
+    monkeypatch.delenv("DECIBREATH_INDIA_DATA", raising=False)
     repo = Path(__file__).resolve().parents[2]
     assert places_route.data_dir() == repo / "data" / "india"
 
 
 def test_committed_data_serves(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("MAUNAM_INDIA_DATA", raising=False)
+    monkeypatch.delenv("DECIBREATH_INDIA_DATA", raising=False)
     app = FastAPI()
     app.include_router(places_route.router, prefix="/api/v1")
     c = TestClient(app)
@@ -259,7 +259,7 @@ def test_committed_data_serves(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_committed_data_point_lookup(
     monkeypatch: pytest.MonkeyPatch, lat: float, lon: float, place_id: str, max_km: float
 ) -> None:
-    monkeypatch.delenv("MAUNAM_INDIA_DATA", raising=False)
+    monkeypatch.delenv("DECIBREATH_INDIA_DATA", raising=False)
     app = FastAPI()
     app.include_router(places_route.router, prefix="/api/v1")
     body = TestClient(app).get("/api/v1/places/at", params={"lat": lat, "lon": lon}).json()
@@ -270,7 +270,7 @@ def test_committed_data_point_lookup(
 def test_committed_delhi_is_not_labelled_west(monkeypatch: pytest.MonkeyPatch) -> None:
     # NoiseCapture files all of Delhi under one district called "West"; its points span the
     # whole territory, so the place is shown as Delhi (the source name stays an alias).
-    monkeypatch.delenv("MAUNAM_INDIA_DATA", raising=False)
+    monkeypatch.delenv("DECIBREATH_INDIA_DATA", raising=False)
     app = FastAPI()
     app.include_router(places_route.router, prefix="/api/v1")
     p = TestClient(app).get("/api/v1/places/delhi-west").json()
@@ -280,7 +280,7 @@ def test_committed_delhi_is_not_labelled_west(monkeypatch: pytest.MonkeyPatch) -
 
 def test_registered_in_main_app() -> None:
     pytest.importorskip("sklearn", exc_type=ImportError)
-    from maunam.main import app
+    from decibreath.main import app
 
     paths = set(app.openapi()["paths"])
     assert {"/api/v1/places", "/api/v1/places/at", "/api/v1/places/{place_id}"} <= paths
@@ -290,7 +290,7 @@ def test_frontend_tier_rules_match_rules_json() -> None:
     """The web app explains tiers with its own copy of the rule; keep it equal to rules.json."""
     import re
 
-    from maunam.india.registry import load_rules
+    from decibreath.india.registry import load_rules
 
     repo = Path(__file__).resolve().parents[2]
     src = (repo / "frontend" / "src" / "lib" / "places.ts").read_text("utf-8")

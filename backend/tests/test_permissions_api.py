@@ -98,7 +98,7 @@ def test_contribution_outside_modelled_cities_is_stored_without_a_city(
 ) -> None:
     from sqlalchemy import text
 
-    from maunam.db import new_session
+    from decibreath.db import new_session
 
     c = login("contributor")
     r = c.post(
@@ -126,7 +126,7 @@ def test_contribution_outside_modelled_cities_is_stored_without_a_city(
 def test_typed_address_contribution_is_coarse_and_marked(login: Any, seeded_city: str) -> None:
     from sqlalchemy import text
 
-    from maunam.db import new_session
+    from decibreath.db import new_session
 
     c = login("contributor")
     typed = {k: v for k, v in READING.items() if k != "gps_accuracy_m"}
@@ -135,7 +135,7 @@ def test_typed_address_contribution_is_coarse_and_marked(login: Any, seeded_city
     gps = c.post("/api/v1/contributions", json=READING, headers=csrf(c)).json()
     assert r.json()["location_source"] == "typed"
     assert r.json()["confidence"] < gps["confidence"]
-    from maunam.ml.pipeline import load_points
+    from decibreath.ml.pipeline import load_points
 
     with new_session() as db:
         acc = db.scalar(

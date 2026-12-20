@@ -1,4 +1,4 @@
-"""`maunam.ingest.load.bootstrap` builds each missing city model, without a database."""
+"""`decibreath.ingest.load.bootstrap` builds each missing city model, without a database."""
 
 import sys
 import types
@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from maunam.ingest import load
+from decibreath.ingest import load
 
 
 class _FakeDb:
@@ -31,12 +31,12 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[str]]:
             raise RuntimeError("killed")
         return [{"city": city}]
 
-    pipeline = types.ModuleType("maunam.ml.pipeline")
+    pipeline = types.ModuleType("decibreath.ml.pipeline")
     pipeline.run_all = run_all  # type: ignore[attr-defined]
-    users = types.ModuleType("maunam.auth.users")
+    users = types.ModuleType("decibreath.auth.users")
     users.ensure_bootstrap_admin = lambda: calls["admin"].append("x")  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "maunam.ml.pipeline", pipeline)
-    monkeypatch.setitem(sys.modules, "maunam.auth.users", users)
+    monkeypatch.setitem(sys.modules, "decibreath.ml.pipeline", pipeline)
+    monkeypatch.setitem(sys.modules, "decibreath.auth.users", users)
     monkeypatch.setattr(load, "new_session", session)
     monkeypatch.setattr(load, "load_all", lambda: calls["load"].append("x"))
     return calls

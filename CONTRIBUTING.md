@@ -1,13 +1,11 @@
 # Contributing
 
-Thank you for helping. Deci-Breath (air and noise for India; Maunam is the noise layer and the code
-name) is a volunteer, non-commercial project. Code is MIT; data keeps its source licence.
+Thank you for helping. Deci-Breath (air and noise for India) is a volunteer, non-commercial project. Code is MIT; data keeps its source licence.
 
 ## Names
 
-The product is **Deci-Breath**. The repository, Python package (`maunam`), CLI, API paths and
-environment variables keep the name **Maunam** ([ADR 0001](docs/adr/0001-umbrella-brand-anila.md)).
-Do not rename them in a pull request.
+The product is **Deci-Breath**. The repository is `Deci-Breath`; the Python package and CLI are
+`decibreath`, and environment variables start with `DECIBREATH_` ([ADR 0007](docs/adr/0007-rename-to-deci-breath.md)).
 
 ## Development setup
 

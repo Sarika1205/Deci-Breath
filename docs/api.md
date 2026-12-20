@@ -34,5 +34,5 @@ uncalibrated phones: treat them as indicative (±5 dB).
 ## Licence of responses
 
 Crowd-derived values are a derivative of NoiseCapture and OpenStreetMap data and are ODbL 1.0.
-CPCB values are GODL-India. Attribute "Maunam, NoiseCapture contributors, OpenStreetMap
+CPCB values are GODL-India. Attribute "Deci-Breath, NoiseCapture contributors, OpenStreetMap
 contributors, CPCB".

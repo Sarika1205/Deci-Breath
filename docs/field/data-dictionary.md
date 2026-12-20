@@ -1,7 +1,7 @@
 # Field data dictionary
 
-Generated from the column specs in `backend/maunam/field/calibration.py` and `campaign.py` by
-`python -m maunam.field.dictionary --write`, so the code and this page cannot disagree (a test
+Generated from the column specs in `backend/decibreath/field/calibration.py` and `campaign.py` by
+`python -m decibreath.field.dictionary --write`, so the code and this page cannot disagree (a test
 checks it). Blank templates (header only) are in `data/field/templates/`. Copy a template to
 `data/field/<name>.csv` and fill it in.
 

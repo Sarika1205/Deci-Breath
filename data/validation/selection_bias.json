@@ -1,9 +1,9 @@
 {
-  "schema": "maunam.selection_bias/1",
+  "schema": "decibreath.selection_bias/1",
   "provenance": {
     "code_version": {
       "git_sha": "d754e1c16978c4ed9c65fd2872b46d3ad0166d9c",
-      "source": "MAUNAM_GIT_SHA"
+      "source": "DECIBREATH_GIT_SHA"
     },
     "python": "3.15.3",
     "packages": {
@@ -12,7 +12,7 @@
       "pandas": "3.1.2",
       "shapely": "2.2.0",
       "pyproj": "3.8.0",
-      "maunam": "0.1.0"
+      "decibreath": "0.1.0"
     },
     "seeds": {
       "bootstrap_track_resample": 20261220
@@ -42,7 +42,7 @@
       -5.0,
       -10.0
     ],
-    "determinism": "output is identical across runs at a fixed commit and environment; provenance embeds the git SHA (MAUNAM_GIT_SHA if set, else git rev-parse HEAD), Python and package versions, which change with them",
+    "determinism": "output is identical across runs at a fixed commit and environment; provenance embeds the git SHA (DECIBREATH_GIT_SHA if set, else git rev-parse HEAD), Python and package versions, which change with them",
     "road_bands_m": [
       "0-50",
       "50-150",

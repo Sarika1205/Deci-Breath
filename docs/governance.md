@@ -4,7 +4,7 @@ How Deci-Breath decides what to publish, how mistakes get corrected, and what it
 
 ## The golden rule
 
-> **Maunam must never confuse a compelling map with scientific evidence.**
+> **Deci-Breath must never confuse a compelling map with scientific evidence.**
 
 It applies to Deci-Breath as a whole. In practice:
 

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { NAME, NOISE_LAYER } from "../brand";
+import { NAME } from "../brand";
 import { Icon } from "../components/Icon";
 import { Freshness } from "../components/IndiaPanels";
 import { Badge, ErrorState, Skeleton } from "../components/ui";
@@ -11,7 +11,7 @@ import { useFetch } from "../lib/useFetch";
 /** Plain-language "what we use it for", translated, for the datasets we know. Others show only the server's notes. */
 const USE: Record<string, string> = {
   "cams-openmeteo-air": "cams", "cpcb-aqi-realtime": "cpcbAir", "noisecapture-india": "noisecapture", "cpcb-nanmn-2019-2020": "nanmn",
-  "cpcb-nanmn-2015": "nanmnTrend", "cpcb-nanmn-2011-2014": "nanmnTrend", "maunam-contributions": "contributions", "osm-overpass": "osm",
+  "cpcb-nanmn-2015": "nanmnTrend", "cpcb-nanmn-2011-2014": "nanmnTrend", "decibreath-contributions": "contributions", "osm-overpass": "osm",
   "naqi-2014": "naqi", "naaqs-2009": "naaqs", "noise-rules-2000": "noiseRules", nominatim: "nominatim", photon: "photon", "osrm-foot": "osrm",
   openfreemap: "openfreemap", "geoboundaries-india": "geoboundaries",
 };
@@ -43,7 +43,7 @@ export default function SourcesPage() {
       <section aria-labelledby="about-h" className="card" style={{ marginBottom: 24 }}>
         <h2 id="about-h">{t("about.title", { name: NAME })}</h2>
         <p><strong>{t("app.tagline")}</strong></p>
-        <p>{t("about.noiseLayer", { name: NAME, noise: NOISE_LAYER })}</p>
+        <p>{t("about.noiseLayer", { name: NAME })}</p>
         <p>{t("about.airLayer")}</p>
         <p className="small" role="note"><strong>{t("app.disclaimer")}</strong></p>
       </section>

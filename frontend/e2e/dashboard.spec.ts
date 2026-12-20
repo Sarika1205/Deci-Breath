@@ -63,12 +63,12 @@ test.describe("official dashboard", () => {
     await expect(page.getByRole("cell", { name: /^zone\./ })).toHaveCount(0);
 
     const [pdfDownload] = await Promise.all([page.waitForEvent("download"), pdf.click()]);
-    expect(pdfDownload.suggestedFilename()).toMatch(/^maunam-hotspot-\d+-run\d+\.pdf$/);
+    expect(pdfDownload.suggestedFilename()).toMatch(/^decibreath-hotspot-\d+-run\d+\.pdf$/);
     expect(await pdfDownload.failure()).toBeNull();
 
     const csv = page.getByRole("link", { name: "CSV", exact: true }).first();
     const [csvDownload] = await Promise.all([page.waitForEvent("download"), csv.click()]);
-    expect(csvDownload.suggestedFilename()).toMatch(/^maunam-hotspot-\d+-run\d+\.csv$/);
+    expect(csvDownload.suggestedFilename()).toMatch(/^decibreath-hotspot-\d+-run\d+\.csv$/);
     expect(await csvDownload.failure()).toBeNull();
 
     // Same requests over HTTP to check the content types and bodies.
@@ -77,7 +77,7 @@ test.describe("official dashboard", () => {
     expect((await pdfRes.text()).startsWith("%PDF")).toBeTruthy();
     const csvRes = await page.request.get((await csv.getAttribute("href"))!);
     expect(csvRes.headers()["content-type"]).toMatch(/^text\/csv/);
-    expect(csvRes.headers()["content-disposition"]).toMatch(/attachment; filename="maunam-hotspot-\d+-run\d+\.csv"/);
+    expect(csvRes.headers()["content-disposition"]).toMatch(/attachment; filename="decibreath-hotspot-\d+-run\d+\.csv"/);
     expect((await csvRes.text()).length).toBeGreaterThan(0);
   });
 });

@@ -4,8 +4,14 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pytest
 
-from maunam.legal import LIMITS, ZoneClass, exceedance, period_of
-from maunam.ml.acoustics import a_weighting_db, exposure_leq, leq, leq_of_groups, percentile_level
+from decibreath.legal import LIMITS, ZoneClass, exceedance, period_of
+from decibreath.ml.acoustics import (
+    a_weighting_db,
+    exposure_leq,
+    leq,
+    leq_of_groups,
+    percentile_level,
+)
 
 IST = ZoneInfo("Asia/Kolkata")
 

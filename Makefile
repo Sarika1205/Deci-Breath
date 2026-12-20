@@ -8,20 +8,20 @@ down:
 
 test:          ## backend tests against PostGIS in compose
 	docker compose up -d db
-	docker compose run --rm api pytest --cov=maunam
+	docker compose run --rm api pytest --cov=decibreath
 
 lint:
-	docker compose run --rm --no-deps api sh -c "ruff check . && ruff format --check . && mypy maunam"
+	docker compose run --rm --no-deps api sh -c "ruff check . && ruff format --check . && mypy decibreath"
 	cd frontend && npm run lint && npm run typecheck
 
 fetch:         ## re-pull every verified source into data/snapshots
-	docker compose run --rm api maunam fetch
+	docker compose run --rm api decibreath fetch
 
 pipeline:
-	docker compose run --rm api maunam pipeline
+	docker compose run --rm api decibreath pipeline
 
 validate:
-	docker compose run --rm api maunam validate
+	docker compose run --rm api decibreath validate
 
 e2e:
 	cd frontend && npx playwright test

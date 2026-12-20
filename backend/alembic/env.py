@@ -2,9 +2,9 @@ from geoalchemy2 import alembic_helpers
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-from maunam import models  # noqa: F401  (registers tables)
-from maunam.config import get_settings
-from maunam.db import Base
+from decibreath import models  # noqa: F401  (registers tables)
+from decibreath.config import get_settings
+from decibreath.db import Base
 
 config = context.config
 config.set_main_option("sqlalchemy.url", get_settings().database_url)

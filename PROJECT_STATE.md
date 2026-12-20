@@ -26,7 +26,7 @@ Verified:
   snapshot files matched `manifest.json`: the 2 CPCB CSVs were hashed with CRLF but committed with
   LF (they matched only in a Windows working tree; fixed in M1 with `.gitattributes`), and the 4
   OSM files had no hash.
-- Live demo responds: https://maunam.vercel.app (API on https://maunam.onrender.com). Bengaluru
+- Live demo responds: https://decibreath.vercel.app (API on https://maunam.onrender.com). Bengaluru
   returns 503 (model never built on the host).
 
 Wrong or unproven at baseline:
@@ -67,10 +67,10 @@ Not done in M1 (by design): any change to the model or headline method (M2/M3).
 ## v2 ("Deci-Breath": air + noise for India) — in progress
 
 The owner asked (2026-12-20) for an all-India release that adds air quality under a new umbrella
-name. Name **Deci-Breath** (decibel + breath); **Maunam** stays the noise layer. The name lives in one
+name. Name **Deci-Breath** (decibel + breath). The name lives in one
 config file; an IP India trademark check is still needed before a formal launch. Renamed from the
 working name Anila on 2026-12-21 at the owner's request (ADR 0007): the GitHub repository is
-now Deci-Breath; the Python package, API paths and env vars keep `maunam`.
+now Deci-Breath; the Python package and CLI are `decibreath`.
 
 Base: `v2` = `m1-reconcile` + M2 + M3 + M5 (conflicts in `scripts/render_tables.py`, its tests and
 `docs/methodology.md` resolved by hand; render check, ruff, mypy and the locally runnable tests

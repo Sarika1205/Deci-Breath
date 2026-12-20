@@ -1,6 +1,6 @@
 /** Server sentences on the air endpoints, shown in the reader's language.
  * The CPCB health statement and the activity suggestion are fixed per NAQI category
- * (backend/maunam/air/naqi.py, air/service.py SUGGESTIONS), so they are rendered from our own
+ * (backend/decibreath/air/naqi.py, air/service.py SUGGESTIONS), so they are rendered from our own
  * translations by category key. Known notes (air/service.py at_payload) are matched by pattern;
  * anything we do not recognise is shown as the server wrote it. */
 import type { TFunction } from "i18next";

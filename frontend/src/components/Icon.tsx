@@ -1,4 +1,4 @@
-/** Maunam icon set: 24×24, 1.6 stroke, square-ish terminals — drawn for this project. */
+/** Deci-Breath icon set: 24×24, 1.6 stroke, square-ish terminals — drawn for this project. */
 import type { SVGProps } from "react";
 
 const paths = {

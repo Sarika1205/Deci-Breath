@@ -1,6 +1,6 @@
 # Operations
 
-How Maunam runs in production, what to set, how to scale it, and what to do when it misbehaves.
+How Deci-Breath runs in production, what to set, how to scale it, and what to do when it misbehaves.
 Architecture and data flow are in [architecture.md](architecture.md); this page is for whoever
 keeps the service up.
 
@@ -12,7 +12,7 @@ browser ──► Vercel (static web app, PWA)
               ▼
             Render web service (root Dockerfile, one container)
               ├─ uvicorn, 1 worker: the API, plus the built web app for direct onrender.com visits
-              ├─ in the background, niced: `maunam bootstrap --if-enabled` at start
+              ├─ in the background, niced: `decibreath bootstrap --if-enabled` at start
               ▼
             Postgres + PostGIS (Render free, or Neon)     Redis, optional (Render Key Value or Upstash)
 ```
@@ -49,7 +49,7 @@ Deploy-specific values are listed in `render.yaml`; `sync: false` means you set 
 | `DB_POOL_TIMEOUT_S` | 10 | How long a request waits for a free connection before it fails |
 | `DB_POOL_RECYCLE_S` | 300 | Connections older than this are replaced (Neon and proxies drop idle ones) |
 | `DB_CONNECT_TIMEOUT_S` | 10 | libpq connect timeout |
-| `DB_STATEMENT_TIMEOUT_MS` | 15000 | Web process only; `0` disables it. The `maunam` CLI always runs without it |
+| `DB_STATEMENT_TIMEOUT_MS` | 15000 | Web process only; `0` disables it. The `decibreath` CLI always runs without it |
 | `WEB_CONCURRENCY` | 1 | uvicorn workers. Keep 1: it fits in 512 MB, and the air refresher runs once per worker (see scaling) |
 | `UVICORN_LIMIT_CONCURRENCY` | 100 | With this many open connections or requests, uvicorn answers new requests with 503 at once instead of queueing them |
 | `UVICORN_KEEPALIVE` | 5 | Seconds an idle keep-alive connection is kept |
@@ -109,7 +109,7 @@ no client IP. A test (`test_request_log_never_contains_query_strings`) enforces 
 
 - **Request id**: every response carries `X-Request-ID`. That is the caller's value if it matches
   `^[A-Za-z0-9-]{8,64}$`, else a new uuid4. Every log line written during the request includes it.
-- **Logs**: one `maunam.request` line per request (see above). Health probes and `/metrics` are
+- **Logs**: one `decibreath.request` line per request (see above). Health probes and `/metrics` are
   logged only when they fail with a 5xx.
 - **Metrics** (`GET /metrics`, Prometheus text format): `http_requests_total{route,method,status}`,
   the `http_request_duration_seconds{route,method}` histogram and `db_pool_connections_in_use`.
@@ -146,7 +146,7 @@ Plan details as published by the providers (December 2026); check before you buy
 
 Guidance:
 - Keep one worker. A second worker doubles memory and gains nothing on 0.1 CPU. Also, the air
-  refresher (`maunam.air`, which pulls Open-Meteo data) runs inside each uvicorn worker, so two
+  refresher (`decibreath.air`, which pulls Open-Meteo data) runs inside each uvicorn worker, so two
   workers fetch twice and spend the daily request budget twice. To scale out, add instances only
   after the refresher has moved to a scheduled job, or set `AIR_REFRESH=0` on all but one.
 - Redis matters only with more than one worker or instance; otherwise rate limits are per process.
@@ -195,7 +195,7 @@ Duration 180 s, dropped iterations: 0, peak VUs: 50.
 
 "avg req/s" is the average over the whole three minutes, ramp included; the peak rate was
 200 req/s, held for 60 s. API container after the run: 159.5 MiB. A fresh interpreter that imports
-`maunam.main` peaks at 174 MB RSS; importing the old ML path as well (`ml.interpolate`,
+`decibreath.main` peaks at 174 MB RSS; importing the old ML path as well (`ml.interpolate`,
 `ml.aggregate`, which loads scikit-learn, scipy and pandas) peaks at 234 MB.
 
 How it got there. Each step was measured on the same workflow:
@@ -242,7 +242,7 @@ at the next start, while cities that already have a model are left alone.
   (`pipeline: missing`, or `partial` with `cities_missing` when one city is built and another
   is not). To build one city by hand without waiting for a restart, run from any machine with the
   backend installed, against the database's external URL:
-  `DATABASE_URL=postgresql+psycopg://… maunam pipeline --city bengaluru` (free Render plans have
+  `DATABASE_URL=postgresql+psycopg://… decibreath pipeline --city bengaluru` (free Render plans have
   no shell). Keep the web instance awake (ping `/api/health`) while a background build runs.
 - A plain-text `Service Unavailable` from uvicorn means `UVICORN_LIMIT_CONCURRENCY` was reached.
   The instance is saturated; see scaling.
@@ -271,13 +271,13 @@ otherwise per IP (see client IP above). Check the `X-RateLimit-*` headers on a r
 ## Backups
 
 - The source data is in git (`data/snapshots`, with hashes in `manifest.json`). Models can always
-  be rebuilt with `maunam load && maunam pipeline`.
+  be rebuilt with `decibreath load && decibreath pipeline`.
 - User data cannot be rebuilt: accounts, complaints and cases, contributions, API keys and the
-  audit log. Back it up with `pg_dump --format=custom "$DATABASE_URL" > maunam-$(date +%F).dump`
+  audit log. Back it up with `pg_dump --format=custom "$DATABASE_URL" > decibreath-$(date +%F).dump`
   from any machine that has the URL. A weekly GitHub Actions cron with the URL as a secret works.
   Keep copies outside the database provider. Neon keeps a short restore history on its free plan;
   Render's free Postgres has no backups.
-- To restore: `pg_restore --clean --no-owner -d "$DATABASE_URL" maunam-YYYY-MM-DD.dump`.
+- To restore: `pg_restore --clean --no-owner -d "$DATABASE_URL" decibreath-YYYY-MM-DD.dump`.
 
 ## Moving the bootstrap to a scheduled job
 
@@ -285,7 +285,7 @@ Today the web container builds the models in the background when it starts. That
 CPU-heavy pipeline next to the web server on a 0.1 CPU instance. To move it out:
 
 1. Create a job that runs the same image with the command
-   `sh -c 'alembic upgrade head && maunam bootstrap'`, or `maunam load && maunam pipeline` to
+   `sh -c 'alembic upgrade head && decibreath bootstrap'`, or `decibreath load && decibreath pipeline` to
    force a rebuild. Two ways to run it:
    - a Render Cron Job built from the same Dockerfile (paid);
    - a GitHub Actions schedule with `DATABASE_URL` as a secret (free).

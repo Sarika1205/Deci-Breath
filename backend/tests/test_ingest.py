@@ -1,7 +1,7 @@
 import pandas as pd
 
-from maunam.ingest import cpcb, noisecapture
-from maunam.legal import ZoneClass
+from decibreath.ingest import cpcb, noisecapture
+from decibreath.legal import ZoneClass
 
 
 def _rec(city: str, loc: str, **vals: float) -> dict[str, object]:

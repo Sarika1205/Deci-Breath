@@ -3,7 +3,7 @@ import io
 import pytest
 from PIL import Image
 
-from maunam.services.complaints import PhotoError, process_photo
+from decibreath.services.complaints import PhotoError, process_photo
 
 
 def _jpeg_with_gps() -> bytes:

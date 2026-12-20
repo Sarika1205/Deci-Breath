@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - "backend/maunam/field/**"
+      - "backend/decibreath/field/**"
       - "data/field/**"
 permissions: { contents: read }
 concurrency: { group: "field-predictions-${{ github.ref }}", cancel-in-progress: true }
@@ -25,11 +25,11 @@ jobs:
       - run: pip install -e backend
       - name: Export unmasked predictions
         env:
-          MAUNAM_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          DECIBREATH_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           mkdir -p field-predictions
           args=(--data-dir data --sites data/field/site_plan.csv --out field-predictions/predictions_offline.csv)
           if [ -f data/field/field_sites.csv ]; then args+=(--field-sites data/field/field_sites.csv); fi
-          python -m maunam.field.campaign predict-offline "${args[@]}" | tee field-predictions/summary.txt
+          python -m decibreath.field.campaign predict-offline "${args[@]}" | tee field-predictions/summary.txt
       - uses: actions/upload-artifact@v5
         with: { name: field-predictions, path: field-predictions/ }

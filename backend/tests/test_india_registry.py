@@ -9,9 +9,9 @@ import pandas as pd
 import pytest
 from test_india_fixture import OVERRIDES, RULES, build_fixture, make_zip
 
-from maunam.india import build, registry
-from maunam.ml import aggregate as city_aggregate
-from maunam.ml.grid import MetricGrid
+from decibreath.india import build, registry
+from decibreath.ml import aggregate as city_aggregate
+from decibreath.ml.grid import MetricGrid
 
 
 def _places(out: Path) -> dict[str, dict]:
@@ -179,7 +179,7 @@ def test_publishability_rule() -> None:
 
 def test_publishability_constant_matches_city_pipeline() -> None:
     pytest.importorskip("sklearn", exc_type=ImportError)
-    from maunam.ml import pipeline
+    from decibreath.ml import pipeline
 
     assert registry.MIN_PRIVATE_CONTRIBUTORS == pipeline.MIN_PRIVATE_CONTRIBUTORS
 
@@ -197,7 +197,7 @@ def test_tiers() -> None:
 
 
 def test_utm_zone_from_longitude() -> None:
-    assert registry.utm_epsg_for(80.27, 13.08) == 32644  # Chennai, as in maunam.cities
+    assert registry.utm_epsg_for(80.27, 13.08) == 32644  # Chennai, as in decibreath.cities
     assert registry.utm_epsg_for(77.59, 12.97) == 32643  # Bengaluru
     assert registry.utm_epsg_for(72.88, 19.07) == 32643  # Mumbai
     assert registry.utm_epsg_for(91.7, 26.1) == 32646  # Guwahati

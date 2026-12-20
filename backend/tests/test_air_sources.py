@@ -9,11 +9,11 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_air_service import PTS, Clock, FakeCpcb, FakeGrid, grid_data
 
-from maunam.air import catalogue, naqi, standards
-from maunam.air.service import AirService, get_air_service
-from maunam.air.settings import AirSettings
-from maunam.api.routes import world
-from maunam.db import get_db
+from decibreath.air import catalogue, naqi, standards
+from decibreath.air.service import AirService, get_air_service
+from decibreath.air.settings import AirSettings
+from decibreath.api.routes import world
+from decibreath.db import get_db
 
 
 def svc(cpcb: FakeCpcb | None = None, clock: Clock | None = None) -> AirService:

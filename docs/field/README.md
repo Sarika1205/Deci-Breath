@@ -49,7 +49,7 @@ Column definitions: [data-dictionary.md](data-dictionary.md). Printable sheet:
 
    ```
    cd backend
-   python -m maunam.field.calibration --readings ../data/field/calibration_readings.csv \
+   python -m decibreath.field.calibration --readings ../data/field/calibration_readings.csv \
        --sessions ../data/field/calibration_sessions.csv \
        --devices ../data/field/device_registry.csv \
        --out ../data/field/calibration_table.json
@@ -68,13 +68,13 @@ Column definitions: [data-dictionary.md](data-dictionary.md). Printable sheet:
 
       ```
       cd backend
-      python -m maunam.field.campaign predict --sites ../data/field/site_plan.csv \
+      python -m decibreath.field.campaign predict --sites ../data/field/site_plan.csv \
           --field-sites ../data/field/field_sites.csv --out ../data/field/predictions.csv
       ```
 
    3. Export the unmasked model: run the GitHub workflow "Field predictions (offline,
       unmasked)" and save the `field-predictions` artifact's CSV as
-      `data/field/predictions_offline.csv` (or run `python -m maunam.field.campaign
+      `data/field/predictions_offline.csv` (or run `python -m decibreath.field.campaign
       predict-offline …` where scikit-learn is available).
    4. Commit both CSVs, and write the "how many sites are masked" line in the protocol from the
       export's summary.
@@ -88,7 +88,7 @@ Column definitions: [data-dictionary.md](data-dictionary.md). Printable sheet:
 4. Run the evaluation any time to check the sheets; final run when the campaign is done:
 
    ```
-   python -m maunam.field.campaign evaluate --visits ../data/field/field_visits.csv \
+   python -m decibreath.field.campaign evaluate --visits ../data/field/field_visits.csv \
        --predictions ../data/field/predictions.csv \
        --predictions-offline ../data/field/predictions_offline.csv \
        --plan ../data/field/site_plan.csv \

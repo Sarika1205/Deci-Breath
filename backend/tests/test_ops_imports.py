@@ -33,19 +33,19 @@ def _loaded_after(statement: str) -> list[str]:
 
 
 def test_web_app_import_does_not_load_ml_stack() -> None:
-    assert _loaded_after("import maunam.main") == []
+    assert _loaded_after("import decibreath.main") == []
 
 
 def test_raster_helpers_are_still_importable_from_interpolate() -> None:
-    from maunam.ml import raster
+    from decibreath.ml import raster
 
     # Old import path keeps working (without importing interpolate here: sklearn may be absent).
     source = (Path(raster.__file__).parent / "interpolate.py").read_text(encoding="utf-8")
-    assert "from maunam.ml.raster import MASK_STD_DB, Raster, sample_raster" in source
+    assert "from decibreath.ml.raster import MASK_STD_DB, Raster, sample_raster" in source
 
 
 def test_sample_raster_nearest_node_and_mask() -> None:
-    from maunam.ml.raster import Raster, sample_raster
+    from decibreath.ml.raster import Raster, sample_raster
 
     r: Raster = {
         "bbox": [80.0, 13.0, 80.01, 13.01],
@@ -67,8 +67,8 @@ def test_sample_raster_nearest_node_and_mask() -> None:
 
 def test_places_fold_matches_registry_fold() -> None:
     pytest.importorskip("pandas")
-    from maunam.api.routes.places import fold as web_fold
-    from maunam.india.registry import fold as registry_fold
+    from decibreath.api.routes.places import fold as web_fold
+    from decibreath.india.registry import fold as registry_fold
 
     for s in (
         "Bengaluru",

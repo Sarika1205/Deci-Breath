@@ -13,5 +13,5 @@ to them.
 `cpcb_stations.csv` adds geocoded coordinates (Nominatim / OpenStreetMap, ODbL); they are
 approximate.
 
-**Share-alike:** databases derived from the ODbL files — including Maunam's cell aggregates,
+**Share-alike:** databases derived from the ODbL files — including Deci-Breath's cell aggregates,
 surfaces and hotspots — are themselves offered under ODbL 1.0.

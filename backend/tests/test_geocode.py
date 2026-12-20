@@ -6,8 +6,8 @@ from typing import Any
 import httpx
 import pytest
 
-from maunam.config import get_settings
-from maunam.services import geocode
+from decibreath.config import get_settings
+from decibreath.services import geocode
 
 NOMINATIM = "https://nominatim.test"
 PHOTON = "https://photon.test"

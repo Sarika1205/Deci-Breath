@@ -13,10 +13,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from maunam.cities import CITIES
-from maunam.field import calibration as cal
-from maunam.field import campaign as cp
-from maunam.field._schema import SchemaError
+from decibreath.cities import CITIES
+from decibreath.field import calibration as cal
+from decibreath.field import campaign as cp
+from decibreath.field._schema import SchemaError
 
 IST = ZoneInfo("Asia/Kolkata")
 FROZEN = "2027-01-01T00:00:00+00:00"  # synthetic "predictions frozen" time, before every visit
@@ -677,7 +677,7 @@ def test_offline_rows_flag_masking_and_load_as_predictions(tmp_path: Path) -> No
 
 
 def load_predictions(path: Path) -> pd.DataFrame:
-    from maunam.field._schema import load
+    from decibreath.field._schema import load
 
     return load(path, cp.PREDICTION_COLUMNS)
 
@@ -733,10 +733,10 @@ def test_field_sites_override_plan_coordinates(tmp_path: Path) -> None:
 
 
 def test_git_sha_prefers_ci_variables(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MAUNAM_GIT_SHA", "deadbeef")
+    monkeypatch.setenv("DECIBREATH_GIT_SHA", "deadbeef")
     monkeypatch.setenv("GITHUB_SHA", "merge-commit")
-    assert cp.git_sha() == ("deadbeef", "MAUNAM_GIT_SHA")
-    monkeypatch.delenv("MAUNAM_GIT_SHA")
+    assert cp.git_sha() == ("deadbeef", "DECIBREATH_GIT_SHA")
+    monkeypatch.delenv("DECIBREATH_GIT_SHA")
     assert cp.git_sha() == ("merge-commit", "GITHUB_SHA")
 
 
@@ -753,7 +753,7 @@ def test_committed_plan_has_a_reserve_for_every_stratified_site() -> None:
 
 
 def test_data_dictionary_and_templates_match_the_specs() -> None:
-    from maunam.field import dictionary
+    from decibreath.field import dictionary
 
     assert dictionary.stale() == []
 
@@ -777,7 +777,7 @@ needs_sklearn = pytest.mark.skipif(not _sklearn_usable(), reason="scikit-learn n
 
 @needs_sklearn
 def test_gp_predictor_separates_latent_and_predictive_sd() -> None:
-    from maunam.ml import interpolate
+    from decibreath.ml import interpolate
 
     rng = np.random.default_rng(3)
     x, y = rng.uniform(0, 5000, 60), rng.uniform(0, 5000, 60)
@@ -799,7 +799,7 @@ def test_gp_predictor_separates_latent_and_predictive_sd() -> None:
 )
 @needs_sklearn
 def test_predict_offline_on_the_committed_snapshot() -> None:
-    from maunam.ml import interpolate
+    from decibreath.ml import interpolate
 
     sites = cp.load_sites(REPO / "data/field/site_plan.csv")
     rows, info = cp.predict_offline(REPO / "data", CITIES["chennai"], sites)

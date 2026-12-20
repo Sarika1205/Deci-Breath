@@ -306,7 +306,7 @@
       6,
       22
     ],
-    "publishable_rule": "publish unless the cell is built only from Maunam contributors and has fewer than 3",
+    "publishable_rule": "publish unless the cell is built only from Deci-Breath contributors and has fewer than 3",
     "rules": {
       "bbox_pad_m": 1000,
       "bbox_percentiles": [
