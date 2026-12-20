@@ -146,8 +146,12 @@ is dated 18 November 2009. Units are µg/m³ unless stated.
   * If fewer than 50% of points return data, the snapshot is not replaced (circuit breaker).
 * `stale` is true when the snapshot is older than `AIR_STALE_HOURS` (default 9: the 6-hour fetch
   interval plus 3 hours of grace).
-* With `AIR_CACHE_DIR` set, the last good snapshot is written to disk (`air_snapshot.npz`), so a
-  restart is warm.
+* The last good snapshot is also kept in Postgres (table `air_snapshot`, one row; `AIR_CACHE_DB=0`
+  turns this off). Render's free tier stops the app after about 15 idle minutes and has no
+  persistent disk; without this row every wake-up started empty. On restart the app serves the
+  stored snapshot at once and refetches only if it is older than `AIR_FETCH_HOURS`.
+* With `AIR_CACHE_DIR` set, the snapshot is also written to disk (`air_snapshot.npz`). When both
+  exist, the newer one wins.
 * Until the first snapshot exists, the endpoints return `503 {"status":"warming_up"}`. A cold
   start takes about 3 minutes because of the pacing.
 
@@ -164,7 +168,8 @@ Environment variables are documented in `backend/maunam/air/settings.py`. Tests 
    * Add it as `DATAGOV_API_KEY`: a Render environment variable for the service, and a GitHub
      Actions secret if a workflow needs it.
    * Never commit it. The public sample key returns only 10 rows per request.
-3. **Optional.** Set `AIR_CACHE_DIR` to a persistent disk path, for warm restarts.
+3. **Optional.** Set `AIR_CACHE_DIR` to a persistent disk path. Not needed on Render: the
+   database row already makes restarts warm.
 
 ## Attribution (must be shown wherever the data is shown)
 

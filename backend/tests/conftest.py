@@ -83,6 +83,7 @@ TABLES = [
     "app_user",
     "city",
     "data_source",
+    "air_snapshot",
 ]
 
 

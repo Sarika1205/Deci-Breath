@@ -14,6 +14,8 @@ AIR_MAX_CALLS              40         max HTTP requests (retries included) per r
 AIR_BATCH_SIZE             100        coordinates per Open-Meteo request
 AIR_BATCH_PAUSE_S          12         pause between Open-Meteo requests (600/min/IP limit)
 AIR_CACHE_DIR              unset      if set, the last good snapshot is kept here (warm restarts)
+AIR_CACHE_DB               "1"        "0" stops keeping the last good snapshot in Postgres (table
+                                      air_snapshot). Off when ENV=test unless AIR_CACHE_DB=1.
 AIR_POINTS_FILE            unset      override for the sampling points JSON
 DATAGOV_API_KEY            unset      enables the measured CPCB layer
 =========================  =========  ===========================================================
@@ -45,12 +47,15 @@ class AirSettings:
     batch_size: int = 100
     batch_pause_s: float = 12.0
     cache_dir: Path | None = None
+    cache_db: bool = False
     datagov_api_key: str | None = None
 
 
 def load_settings() -> AirSettings:
     flag = os.environ.get("AIR_REFRESH", "").strip()
     enabled = flag != "0" if flag else os.environ.get("ENV", "dev") != "test"
+    db_flag = os.environ.get("AIR_CACHE_DB", "").strip()
+    cache_db = db_flag != "0" if db_flag else os.environ.get("ENV", "dev") != "test"
     cache = os.environ.get("AIR_CACHE_DIR", "").strip()
     key = os.environ.get("DATAGOV_API_KEY", "").strip()
     return AirSettings(
@@ -63,5 +68,6 @@ def load_settings() -> AirSettings:
         batch_size=min(100, max(1, _int("AIR_BATCH_SIZE", 100))),
         batch_pause_s=_float("AIR_BATCH_PAUSE_S", 12.0),
         cache_dir=Path(cache) if cache else None,
+        cache_db=cache_db,
         datagov_api_key=key or None,
     )
