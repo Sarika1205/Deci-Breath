@@ -56,13 +56,48 @@ async function photonGet(path: string, timeoutMs = 8000): Promise<{ features?: P
   } finally { if (timer) clearTimeout(timer); }
 }
 
+/* Nominatim from the reader's browser (allowed by its usage policy for interactive use: the browser
+ * sends a Referer; one search per explicit request, never autocomplete). Second browser fallback. */
+const NOMINATIM = "https://nominatim.openstreetmap.org";
+interface NominatimHit { lat?: string; lon?: string; display_name?: string }
+
+async function getJson<T>(url: string, timeoutMs: number): Promise<T> {
+  const ctl = typeof AbortController === "undefined" ? null : new AbortController();
+  const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+  try {
+    const r = await fetch(url, ctl ? { signal: ctl.signal } : {});
+    if (!r.ok) throw new Error(`${r.status}`);
+    return (await r.json()) as T;
+  } finally { if (timer) clearTimeout(timer); }
+}
+
+export function nominatimPlaces(hits: NominatimHit[] | null | undefined): GeoPlace[] {
+  const out: GeoPlace[] = [];
+  for (const h of Array.isArray(hits) ? hits : []) {
+    const lat = Number(h.lat), lon = Number(h.lon);
+    if (h.display_name && inIndia(lat, lon)) out.push({ lat, lon, label: h.display_name });
+  }
+  return out;
+}
+
+/** Photon, then Nominatim, each from the browser with a short timeout. Throws if both fail. */
 export async function browserSearch(q: string): Promise<GeoPlace[]> {
-  return photonPlaces(await photonGet(`/api?q=${encodeURIComponent(q)}&limit=6&lang=en&bbox=${INDIA_BBOX_PARAM}`));
+  try {
+    const hits = photonPlaces(await photonGet(`/api?q=${encodeURIComponent(q)}&limit=6&lang=en&bbox=${INDIA_BBOX_PARAM}`, 4000));
+    if (hits.length) return hits;
+  } catch { /* try Nominatim */ }
+  return nominatimPlaces(await getJson<NominatimHit[]>(
+    `${NOMINATIM}/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=6&countrycodes=in&accept-language=${lang()}`, 8000));
 }
 
 export async function browserReverse(lat: number, lon: number, timeoutMs = 5000): Promise<string | null> {
-  const hit = photonPlaces(await photonGet(`/reverse?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&lang=en`, timeoutMs))[0];
-  return hit ? hit.label : null;
+  try {
+    const hit = photonPlaces(await photonGet(`/reverse?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&lang=en`, Math.min(timeoutMs, 3000)))[0];
+    if (hit) return hit.label;
+  } catch { /* try Nominatim */ }
+  const r = await getJson<NominatimHit>(
+    `${NOMINATIM}/reverse?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&format=jsonv2&zoom=16&accept-language=${lang()}`, timeoutMs);
+  return r?.display_name ? shortLabel(r.display_name, 3) : null;
 }
 
 /** Our API first; if its address services are down (5xx/network) or it could only offer town centres,

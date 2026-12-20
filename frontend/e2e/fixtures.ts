@@ -28,7 +28,7 @@ export const test = base.extend<{ skipOnboarding: void; offlinePhoton: void }>({
   // "unavailable", so server-mocked outcomes stay what each test expects. Tests can override per page.
   offlinePhoton: [
     async ({ page }, use) => {
-      await page.route(/^https:\/\/photon\.komoot\.io\//, (route) => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
+      await page.route(/^https:\/\/(photon\.komoot\.io|nominatim\.openstreetmap\.org)\//, (route) => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
       await use();
     },
     { auto: true },
