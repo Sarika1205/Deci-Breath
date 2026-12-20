@@ -138,7 +138,8 @@ class Measurement(Base):
 
     __tablename__ = "measurement"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    city_id: Mapped[str] = mapped_column(ForeignKey("city.id"), index=True)
+    # NULL for contributor readings outside the modelled cities (migration 0004).
+    city_id: Mapped[str | None] = mapped_column(ForeignKey("city.id"), index=True)
     geom: Mapped[Any] = mapped_column(Point)
     measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     # The corrected level as submitted: any calibration offset is already included.
@@ -154,6 +155,8 @@ class Measurement(Base):
     contributor_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("app_user.id", ondelete="CASCADE"), index=True
     )
+    # How a contributor gave the position: NULL/"gps" = device fix, "typed" = typed address.
+    location_source: Mapped[str | None] = mapped_column(String(8))
     created_at: Mapped[datetime] = _now()
     __table_args__ = (
         Index("ix_measurement_geog", text("(geom::geography)"), postgresql_using="gist"),

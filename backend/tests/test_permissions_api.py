@@ -79,6 +79,76 @@ def test_contribution_location_is_fuzzed(login: Any, seeded_city: str) -> None:
     assert r["confidence"] <= 0.6 and r["provenance"] == "crowd"
 
 
+def test_contribution_outside_modelled_cities_is_stored_without_a_city(
+    login: Any, seeded_city: str
+) -> None:
+    from sqlalchemy import text
+
+    from maunam.db import new_session
+
+    c = login("contributor")
+    r = c.post(
+        "/api/v1/contributions",
+        json={**READING, "lat": 26.850123, "lon": 80.950456},  # Lucknow, not modelled
+        headers=csrf(c),
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["city"] is None and body["location_source"] == "gps"
+    assert (body["stored_lat"], body["stored_lon"]) != (26.850123, 80.950456)
+    with new_session() as db:
+        row = db.execute(
+            text("SELECT city_id, location_source FROM measurement WHERE id = :i"),
+            {"i": body["id"]},
+        ).one()
+    assert (row.city_id, row.location_source) == (None, "gps")
+    mine = c.get("/api/v1/contributions/mine").json()
+    assert mine[0]["id"] == body["id"] and mine[0]["city_id"] is None
+    # City-scoped views do not see it (and do not break on a NULL city).
+    o = login("official", email="o2@example.org")
+    assert o.get("/api/v1/dashboard/chennai/trends").status_code == 200
+
+
+def test_typed_address_contribution_is_coarse_and_marked(login: Any, seeded_city: str) -> None:
+    from sqlalchemy import text
+
+    from maunam.db import new_session
+
+    c = login("contributor")
+    typed = {k: v for k, v in READING.items() if k != "gps_accuracy_m"}
+    r = c.post("/api/v1/contributions", json={**typed, "location_source": "typed"}, headers=csrf(c))
+    assert r.status_code == 201, r.text
+    gps = c.post("/api/v1/contributions", json=READING, headers=csrf(c)).json()
+    assert r.json()["location_source"] == "typed"
+    assert r.json()["confidence"] < gps["confidence"]
+    from maunam.ml.pipeline import load_points
+
+    with new_session() as db:
+        acc = db.scalar(
+            text("SELECT accuracy_m FROM measurement WHERE id = :i"), {"i": r.json()["id"]}
+        )
+        pts = load_points(db, seeded_city)
+    assert acc == 250.0
+    # Only the GPS reading is used to train the model; the typed one has no device fix.
+    assert pts["track"].str.startswith("c:").sum() == 1
+
+
+@pytest.mark.parametrize(
+    ("change", "status"),
+    [
+        ({"lat": 51.5, "lon": -0.12}, 422),  # London: outside India
+        ({"gps_accuracy_m": 450}, 422),  # GPS too coarse: the app offers "type the address"
+        ({"gps_accuracy_m": None}, 422),  # a device fix must say how accurate it is
+    ],
+)
+def test_contribution_rejections(
+    login: Any, seeded_city: str, change: dict[str, Any], status: int
+) -> None:
+    c = login("contributor")
+    r = c.post("/api/v1/contributions", json={**READING, **change}, headers=csrf(c))
+    assert r.status_code == status, r.text
+
+
 def test_official_case_workflow_and_evidence(login: Any, seeded_city: str) -> None:
     resident = login("citizen", email="r@example.org")
     resident.post("/api/v1/complaints", data=COMPLAINT, headers=csrf(resident))
