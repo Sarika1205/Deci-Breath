@@ -64,7 +64,7 @@ test.describe("complain anywhere in India (mocked API)", () => {
     const note = page.getByRole("region", { name: /can't be filed here yet/ });
     await expect(note).toBeVisible();
     await expect(note).toContainText("State Pollution Control Board");
-    await expect(note.getByRole("link", { name: "Air & noise here" })).toHaveAttribute("href", /\/here\?lat=26\.84670&lon=80\.94620/);
+    await expect(note.getByRole("link", { name: "Air & noise here" })).toHaveAttribute("href", /\/report\?lat=26\.84670&lon=80\.94620/);
     await expect(note.getByRole("link", { name: "Record the noise" })).toHaveAttribute("href", "/record");
     await expect(page.getByRole("button", { name: "Send report" })).toHaveCount(0);
   });

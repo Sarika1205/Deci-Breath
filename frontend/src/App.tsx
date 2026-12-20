@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { atLeast, useAuth } from "./auth";
 import { NAME, ASSETS } from "./brand";
 import { Icon, type IconName } from "./components/Icon";
@@ -12,7 +12,6 @@ import { useTheme } from "./lib/theme";
 import { documentTitle, titleKey } from "./lib/titles";
 
 const MapPage = lazy(() => import("./pages/MapPage"));
-const HerePage = lazy(() => import("./pages/HerePage"));
 const ReportPage = lazy(() => import("./pages/ReportPage"));
 const RecordPage = lazy(() => import("./pages/RecordPage"));
 const RoutesPage = lazy(() => import("./pages/RoutesPage"));
@@ -37,10 +36,9 @@ export default function App() {
   // On phones the bottom bar holds five tools plus "More", which opens the rest (nav-extra links).
   const links: [string, string, IconName, boolean?][] = [
     ["/", "nav.map", "contour"],
-    ["/here", "nav.here", "locate"],
-    ["/report", "nav.report", "pin"],
+    ["/report", "nav.here", "locate"],
     ["/record", "nav.record", "mic"],
-    ["/routes", "nav.routes", "route", true],
+    ["/routes", "nav.routes", "route"],
     ["/complain", "nav.complain", "megaphone"],
     ["/sources", "nav.sources", "source", true],
   ];
@@ -69,7 +67,7 @@ export default function App() {
           <Suspense fallback={<div className="page"><Skeleton lines={5} /></div>}>
             <Routes>
               <Route path="/" element={<MapPage />} />
-              <Route path="/here" element={<HerePage />} />
+              <Route path="/here" element={<HereRedirect />} />
               <Route path="/report" element={<ReportPage />} />
               <Route path="/r/:slug" element={<ReportPage />} />
               <Route path="/record" element={<RecordPage />} />
@@ -127,4 +125,15 @@ function MoreMenu({ links }: { links: [string, string, IconName, boolean?][] }) 
       </ul>}
     </div>
   );
+}
+
+/** "/here" was a second page for the same question; old links and bookmarks land on the one page. */
+function HereRedirect() {
+  const [params] = useSearchParams();
+  const q = new URLSearchParams();
+  for (const k of ["lat", "lon"]) { const v = params.get(k); if (v !== null) q.set(k, v); }
+  const name = params.get("name") ?? params.get("label");
+  if (name) q.set("label", name);
+  const qs = q.toString();
+  return <Navigate replace to={`/report${qs ? `?${qs}` : ""}`} />;
 }

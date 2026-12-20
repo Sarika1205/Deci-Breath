@@ -37,7 +37,7 @@ test.describe("map: find any place in India, or where I am", () => {
     await expect(panel).toContainText("2 measured squares within 300 m; the nearest is 120 m away.");
     await expect(panel).toContainText("Zone unknown here, so the legal limit is not assessed.");
     await expect(panel).not.toContainText(/over the limit/i);
-    await expect(panel.getByRole("link", { name: /Full air and noise details/ })).toHaveAttribute("href", "/here?lat=26.85050&lon=80.94620");
+    await expect(panel.getByRole("link", { name: /Full air and noise details/ })).toHaveAttribute("href", "/report?lat=26.85050&lon=80.94620");
     // From the spot to the nearby measured place.
     await panel.getByRole("button", { name: "Show measurements for Lucknow" }).click();
     await expect(page.getByRole("complementary").filter({ has: page.getByRole("heading", { name: /Lucknow/ }) })).toContainText("42 recordings");

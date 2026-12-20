@@ -90,7 +90,7 @@ export function AirLegend() {
         {NAQI_CATEGORIES.map((c) => <li key={c}><span className="swatch" style={{ background: NAQI_COLORS[c] }} aria-hidden="true" />{t(`naqi.${c}`)} <span className="small muted db">{NAQI_RANGES[c]}</span></li>)}
         <li><span className="swatch" style={{ background: NAQI_NONE }} aria-hidden="true" />{t("air.noData")}</li>
       </ul>
-      <p className="small muted" style={{ margin: "6px 0 0", maxWidth: 220 }}>{t("air.legendNote")}</p>
+      <p className="small muted legend-notes" style={{ margin: "6px 0 0", maxWidth: 220 }}>{t("air.legendNote")}</p>
     </aside>
   );
 }
@@ -255,8 +255,7 @@ export function SpotDetail({ spot, places, onSelectPlace, onClose }: {
         <Icon name="pin" />{t("loc.nearestPlace", { name: nearest.p.name, km: kmText(nearest.km) })}</button></p>}
 
       {city ? <p><Link to={`/report?${q}`}>{t("loc.reportLink", { city: city.name })} →</Link></p>
-        : <p className="small muted">{t("place.noLimit")}</p>}
-      <p><Link to={`/here?${q}`}>{t("loc.fullPicture")} →</Link></p>
+        : <><p className="small muted">{t("place.noLimit")}</p><p><Link to={`/report?${q}`}>{t("loc.fullPicture")} →</Link></p></>}
       <p><Link to="/record">{t("here.helpMeasure")} →</Link></p>
     </aside>
   );
@@ -305,7 +304,7 @@ export function PlaceDetail({ place, cells, period, onClose, onLoadCells, onOpen
         : t("place.cellsShown", { n: shown, period: t(`common.${period}`).toLowerCase() })}</p>}
       {city ? <p><button className="btn secondary" onClick={() => onOpenCity(city.id)}><Icon name="contour" />{t("place.openCity", { city: city.name })}</button></p>
         : <p className="small muted">{t("place.noLimit")}</p>}
-      <p><Link to={`/here?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`}>{t("place.checkHere")} →</Link></p>
+      <p><Link to={`/report?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`}>{t("place.checkHere")} →</Link></p>
     </aside>
   );
 }
@@ -336,7 +335,7 @@ export function AirDetail({ grid, point, onClose }: { grid: AirGrid; point: AirP
         <p className="small muted">{t("air.hourlyNote")}</p>
       </>}
       {grid.attribution && <p className="small muted">{grid.attribution}</p>}
-      <p><Link to={`/here?lat=${point.lat.toFixed(4)}&lon=${point.lon.toFixed(4)}`}>{t("place.checkHere")} →</Link></p>
+      <p><Link to={`/report?lat=${point.lat.toFixed(4)}&lon=${point.lon.toFixed(4)}`}>{t("place.checkHere")} →</Link></p>
     </aside>
   );
 }
@@ -374,7 +373,7 @@ export function AirList({ grid, points, onSelect }: { grid: Optional<AirGrid> | 
         </table>
       </div>
     )}
-    <p className="small">{between > 0 ? t("air.listNote", { n: between }) : null} <Link to="/here">{t("nav.here")} →</Link></p>
+    <p className="small">{between > 0 ? t("air.listNote", { n: between }) : null} <Link to="/report">{t("nav.here")} →</Link></p>
   </>;
 }
 

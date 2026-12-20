@@ -23,7 +23,7 @@ test.describe("Map air layer (mocked)", () => {
     await expect(names).toHaveText(["Lucknow"]);
     await list.getByPlaceholder("Filter cities").fill("zzz");
     await expect(list.getByText("No city matches.")).toBeVisible();
-    await expect(list.getByRole("link", { name: /Air & noise here/ })).toHaveAttribute("href", "/here");
+    await expect(list.getByRole("link", { name: /Air & noise here/ })).toHaveAttribute("href", "/report");
   });
 
   test("point details give units, the hour and the main pollutant by its real name", async ({ page }) => {
