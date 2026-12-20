@@ -152,6 +152,15 @@ input[type="checkbox"] { width: 20px; min-height: 20px; accent-color: var(--ink)
 .badge.official { color: var(--ink); }
 .badge.crowd { color: var(--ink-2); border-style: dashed; }
 .badge.simulated { color: var(--ink-3); border-style: dotted; background: repeating-linear-gradient(135deg, transparent 0 4px, var(--paper-2) 4px 8px); }
+.badge.modelled { color: var(--ink-2); border-style: dotted; }
+/* Data page: dataset facts as a compact two-column list. */
+.source-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 6px 0 0; }
+.source-meta dt { color: var(--ink-3); }
+.source-meta dd { margin: 0; overflow-wrap: anywhere; }
+.swatch-label { display: inline-flex; gap: 6px; align-items: center; }
+/* Map list view, air: sort and filter above the city table. */
+.air-list-tools { align-items: center; margin-bottom: 8px; }
+.air-list-tools input { flex: 1 1 160px; min-width: 0; }
 .badge.violation { color: var(--signal); }
 .badge svg { width: 11px; height: 11px; }
 

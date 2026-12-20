@@ -8,6 +8,12 @@ Snapshot files are compared byte-for-byte with those checksums by `maunam valida
 `python scripts/render_tables.py --check` (CI). `.gitattributes` keeps git from converting
 their line endings; the CPCB CSVs are written with CRLF.
 
+In the app, the **Data** page (`/sources`) shows all of this from `GET /api/v1/sources` (datasets,
+standards and runtime services, grouped as air, noise, laws and standards, maps and search) and the
+noise and air limits from `GET /api/v1/legal` (Noise Rules 2000, NAAQS 2009, the CPCB AQI table).
+The air rows are built at request time from the running air service (`maunam/air/catalogue.py`),
+so their status and snapshot time are live; the noise rows come from the `data_source` table.
+
 ## Used
 
 ### CPCB National Ambient Noise Monitoring Network (data.gov.in)

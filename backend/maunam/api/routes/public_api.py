@@ -63,5 +63,5 @@ def stations(_: ApiKeyAuth, db: DB, response: Response, city: str | None = None)
 
 
 @router.get("/sources")
-def sources(_: ApiKeyAuth, db: DB, response: Response) -> list[dict[str, Any]]:
-    return _private(response, world.sources(db, response))
+def sources(_: ApiKeyAuth, db: DB, air: world.AirSvc, response: Response) -> list[dict[str, Any]]:
+    return _private(response, world.sources(db, air, response))

@@ -20,7 +20,7 @@ export interface AirPoint {
 }
 export interface AirGrid {
   provenance: string; model?: string; resolution_deg?: number; attribution?: string; generated_at?: string;
-  status?: "ok" | "degraded"; stale?: boolean; hour?: string; points: AirPoint[];
+  status?: "ok" | "degraded"; stale?: boolean; hour?: string; latest_hour?: string | null; units?: Record<string, string>; points: AirPoint[];
 }
 export interface AirAdvice { category?: string; label?: string; health_statement?: string; suggestion?: string; source?: string; disclaimer?: string }
 
@@ -137,4 +137,19 @@ export const INDIA_BBOX: [number, number, number, number] = [68.1, 6.5, 97.4, 35
 /** Publishable 150 m cells for a place (the API calls it `publishable_cells`; older fixtures `cells`). */
 export function cellCount(p: Pick<Place, "stats">): number {
   return p.stats?.publishable_cells ?? p.stats?.cells ?? 0;
+}
+
+/** Display names of the pollutant keys the API uses (`pm25` is PM2.5, not "PM25"). */
+export const POLLUTANT_LABELS: Record<string, string> = { pm25: "PM2.5", pm10: "PM10", no2: "NO₂", o3: "O₃", so2: "SO₂", co: "CO", nh3: "NH₃" };
+export const pollutantLabel = (k: string | null | undefined): string => (k ? POLLUTANT_LABELS[k.toLowerCase()] ?? k.toUpperCase() : "");
+
+export type AirSort = "worst" | "name";
+/** The named (city) points of the air grid, filtered by name and sorted; `i` indexes into `points`.
+ *  The grid points between cities have no name, so a list of them would only show coordinates. */
+export function airCityRows(points: AirPoint[], sort: AirSort, q = ""): { p: AirPoint; i: number }[] {
+  const needle = fold(q);
+  const rows = points.map((p, i) => ({ p, i, name: p.name?.trim() ?? "" })).filter((r) => r.name && (!needle || fold(r.name).includes(needle)));
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "en");
+  rows.sort(sort === "name" ? byName : (a, b) => (b.p.naqi ?? -1) - (a.p.naqi ?? -1) || byName(a, b));
+  return rows.map(({ p, i }) => ({ p, i }));
 }

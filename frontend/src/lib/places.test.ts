@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellsToObjects, haversineKm, modelledCityAt, searchPlaces, type Place } from "./places";
+import { airCityRows, cellsToObjects, haversineKm, modelledCityAt, pollutantLabel, searchPlaces, type Place } from "./places";
 
 const mk = (id: string, name: string, tier: Place["tier"], extra: Partial<Place> = {}): Place => ({
   id, name, state: "X", kind: "city", tier, bbox: [0, 0, 1, 1], centroid: [0.5, 0.5], aliases: [],
@@ -31,5 +31,24 @@ describe("places", () => {
     expect(modelledCityAt(80.23, 13.04)?.id).toBe("chennai");
     expect(modelledCityAt(77.2, 28.6)).toBeNull();
     expect(haversineKm([77.2, 28.6], [80.23, 13.04])).toBeGreaterThan(1700);
+  });
+});
+
+describe("air city list", () => {
+  const pt = (name: string | null, naqi: number | null) => ({ lat: 20, lon: 78, name, naqi, category: null, prominent: null });
+  const pts = [pt(null, 400), pt("Delhi", 320), pt("Chennai", 45), pt("Aizawl", null), pt("Lucknow", 180)];
+  it("lists only named points, worst first, unknown last", () => {
+    expect(airCityRows(pts, "worst").map((r) => r.p.name)).toEqual(["Delhi", "Lucknow", "Chennai", "Aizawl"]);
+    expect(airCityRows(pts, "worst")[0].i).toBe(1);
+  });
+  it("sorts by name and filters", () => {
+    expect(airCityRows(pts, "name").map((r) => r.p.name)).toEqual(["Aizawl", "Chennai", "Delhi", "Lucknow"]);
+    expect(airCityRows(pts, "name", "luck").map((r) => r.p.name)).toEqual(["Lucknow"]);
+    expect(airCityRows(pts, "name", "zzz")).toEqual([]);
+  });
+  it("labels pollutant keys", () => {
+    expect(pollutantLabel("pm25")).toBe("PM2.5");
+    expect(pollutantLabel("NO2")).toBe("NO₂");
+    expect(pollutantLabel(null)).toBe("");
   });
 });

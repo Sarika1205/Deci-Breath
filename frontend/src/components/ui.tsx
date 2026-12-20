@@ -4,9 +4,9 @@ import { Icon, type IconName } from "./Icon";
 
 export type Provenance = "official" | "crowd" | "simulated";
 
-export function Badge({ kind }: { kind: Provenance | "violation" }) {
+export function Badge({ kind }: { kind: Provenance | "modelled" | "violation" }) {
   const { t } = useTranslation();
-  const icon: Record<string, IconName> = { official: "station", crowd: "mic", simulated: "warn", violation: "warn" };
+  const icon: Record<string, IconName> = { official: "station", crowd: "mic", simulated: "warn", modelled: "globe", violation: "warn" };
   const label = kind === "violation" ? t("common.over") : t(`common.${kind}`);
   return <span className={`badge ${kind}`}><Icon name={icon[kind]} />{label}</span>;
 }
