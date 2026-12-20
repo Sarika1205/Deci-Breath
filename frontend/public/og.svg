@@ -21,13 +21,10 @@
   </g>
   <g>
     <g transform="translate(82.7 76.8) scale(0.6768)">
-      <rect width="64" height="64" rx="14" fill="#14172E"/>
-      <path d="M21.5 26a6.5 6.5 0 1 0-6.5 6H26" fill="none" stroke="url(#mark-g)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <g fill="url(#mark-g)">
-        <rect x="29" y="25" width="5" height="14" rx="2.5"/>
-        <rect x="36" y="16" width="5" height="32" rx="2.5"/>
-        <rect x="43" y="21" width="5" height="22" rx="2.5"/>
-        <rect x="50" y="26" width="5" height="12" rx="2.5"/>
+      <rect width="64" height="64" rx="14" fill="#B8A1FF"/>
+      <g transform="scale(0.64)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M38 80 C44 88 56 84 58 72 C60 62 74 56 74 40 C74 26 64 16 50 16 C36 16 28 26 28 40" stroke="#14172E" stroke-width="7"/>
+        <path d="M10 60 H40 C52 60 56 48 50 41 C45 36 38 40 42 47" stroke="#3A3F8F" stroke-width="6"/>
       </g>
     </g>
     <text x="141.8" y="105.3" font-family="'IBM Plex Mono', Consolas, monospace" font-weight="500" font-size="16.7" letter-spacing="2.4" fill="#5B6178">AIR &amp; NOISE FOR INDIA</text>
