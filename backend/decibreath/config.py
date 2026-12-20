@@ -2,14 +2,25 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @field_validator("*", mode="before")
+    @classmethod
+    def _blank_number_is_default(cls, value: Any, info: ValidationInfo) -> Any:
+        """A blank number or flag (e.g. "SMTP_PORT=" from an uploaded .env) means "not set".
+        Blank text keeps its meaning (REDIS_URL= is "no Redis")."""
+        if value == "" and info.field_name:
+            default = cls.model_fields[info.field_name].default
+            if isinstance(default, (bool, int, float)):
+                return default
+        return value
 
     env: Literal["dev", "test", "prod"] = "dev"
     database_url: str = "postgresql+psycopg://decibreath:decibreath@localhost:5433/decibreath"
