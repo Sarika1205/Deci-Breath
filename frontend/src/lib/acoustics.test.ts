@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aWeightedFrameDb, aWeightingDb, leq, toSpl } from "./acoustics";
+import { aWeightedFrameDb, aWeightingDb, levelKey, leq, toSpl } from "./acoustics";
 
 describe("A-weighting", () => {
   it("matches IEC 61672-1 reference points", () => {
@@ -27,5 +27,12 @@ describe("leq", () => {
   });
   it("applies calibration offset", () => {
     expect(toSpl(-40, 3)).toBe(63);
+  });
+});
+
+describe("levelKey", () => {
+  it("maps levels to the everyday comparison keys used in the locales", () => {
+    expect([35, 45, 55, 65, 75, 85].map(levelKey)).toEqual(["library", "quietStreet", "conversation", "busyRoad", "heavyTraffic", "horns"]);
+    expect(levelKey(40)).toBe("quietStreet"); // boundaries belong to the louder band
   });
 });

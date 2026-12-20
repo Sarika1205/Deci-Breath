@@ -3,10 +3,12 @@ import { useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { DISCLAIMER } from "../brand";
+import { AddressInput } from "../components/AddressInput";
 import { Icon } from "../components/Icon";
 import { Freshness, ModelledLabel, NaqiChip } from "../components/IndiaPanels";
 import { Db, Skeleton } from "../components/ui";
 import { ThemeCtx } from "../lib/city";
+import { inIndia, LocateFailed, myPosition, reverseName, shortLabel, type GeoPlace, type LocateError } from "../lib/geo";
 import { useLowData } from "../lib/lowData";
 import { bestHours, NAQI_COLORS, resolveCategory, type NaqiCategory } from "../lib/naqi";
 import { cellCount, INDIA_BBOX, joinAttribution, modelledCityAt, optional, type AirAt, type Optional, type PlaceAt } from "../lib/places";
@@ -21,14 +23,30 @@ export default function HerePage() {
   const dark = useContext(ThemeCtx);
   const low = useLowData();
   const [locating, setLocating] = useState(false);
-  const [denied, setDenied] = useState(false);
+  const [locError, setLocError] = useState<LocateError | "outside" | null>(null);
   const [mapWanted, setMapWanted] = useState(false);
   const lat = Number(params.get("lat")), lon = Number(params.get("lon"));
-  const has = Number.isFinite(lat) && Number.isFinite(lon) && params.has("lat") && params.has("lon");
+  const valid = params.has("lat") && params.has("lon") && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+  const outside = valid && !inIndia(lat, lon);
+  const has = valid && !outside;
+  const given = params.get("name")?.trim().slice(0, 120) || null;
+  const [found, setFound] = useState<{ key: string; label: string } | null>(null);
   const [air, setAir] = useState<Optional<AirAt> | null>(null);
   const [noise, setNoise] = useState<Optional<PlaceAt> | null>(null);
   const [report, setReport] = useState<Optional<CityReport> | null>(null);
   const city = has ? modelledCityAt(lon, lat) : null;
+  const key = `${lat},${lon}`;
+  const placeName = given ?? (found?.key === key ? found.label : null);
+
+  // A readable name when the point came from GPS or a map tap. Rounded to ~100 m first.
+  useEffect(() => {
+    if (!has || given) return;
+    let live = true;
+    void reverseName(Math.round(lat * 1000) / 1000, Math.round(lon * 1000) / 1000).then((n) => {
+      if (live && !/^-?\d/.test(n)) setFound({ key: `${lat},${lon}`, label: shortLabel(n) || n });
+    });
+    return () => { live = false; };
+  }, [has, given, lat, lon]);
 
   useEffect(() => {
     if (!has) return;
@@ -41,16 +59,21 @@ export default function HerePage() {
     return () => { live = false; };
   }, [has, lat, lon]);
 
-  const go = (lo: number, la: number) => nav(`/here?lat=${la.toFixed(5)}&lon=${lo.toFixed(5)}`);
-  const locate = () => {
-    if (!navigator.geolocation) { setDenied(true); return; }
-    setLocating(true); setDenied(false);
-    navigator.geolocation.getCurrentPosition(
-      (p) => { setLocating(false); go(p.coords.longitude, p.coords.latitude); },
-      () => { setLocating(false); setDenied(true); },
-      { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 },
-    );
+  const go = (lo: number, la: number, name?: string) => {
+    if (!inIndia(la, lo)) { setLocError("outside"); return; }
+    setLocError(null);
+    nav(`/here?lat=${la.toFixed(5)}&lon=${lo.toFixed(5)}${name ? `&name=${encodeURIComponent(name)}` : ""}`);
   };
+  const locate = async () => {
+    setLocating(true); setLocError(null);
+    try {
+      const c = await myPosition();
+      go(c.longitude, c.latitude);
+    } catch (e) {
+      setLocError(e instanceof LocateFailed ? e.reason : "unavailable");
+    } finally { setLocating(false); }
+  };
+  const typed = (p: GeoPlace | null) => { if (p) go(p.lon, p.lat, p.label); };
   const showMap = !low.on || mapWanted;
 
   return (
@@ -59,12 +82,19 @@ export default function HerePage() {
         <div>
           <span className="eyebrow">{t("nav.here")}</span>
           <h1>{t("here.title")}</h1>
-          {has ? <p className="mono small">{t("here.at", { lat: lat.toFixed(4), lon: lon.toFixed(4) })}</p> : <p>{t("here.lead")}</p>}
-          <div className="row-wrap" style={{ marginBottom: 16 }}>
-            <button className="btn" onClick={locate} disabled={locating}><Icon name="locate" />{locating ? t("here.locating") : t("here.useLocation")}</button>
+          {has ? <>
+            {placeName && <p className="here-place" style={{ marginBottom: 0 }}><Icon name="pin" /> <strong>{placeName}</strong></p>}
+            <p className="mono small">{t("here.at", { lat: lat.toFixed(4), lon: lon.toFixed(4) })}</p>
+          </> : <p>{t("here.lead")}</p>}
+          {outside && <p className="small notice" role="alert">{t("here.outsideIndia")}</p>}
+          <div className="row-wrap" style={{ marginBottom: 12 }}>
+            <button className="btn" onClick={() => void locate()} disabled={locating}><Icon name="locate" />{locating ? t("here.locating") : t("here.useLocation")}</button>
             {!showMap && <button className="btn secondary" onClick={() => setMapWanted(true)}><Icon name="map" />{t("here.pickOnMap")}</button>}
           </div>
-          {denied && <p className="small notice" role="alert">{t("here.locationDenied")}</p>}
+          {locError && <p className="small notice" role="alert">{locError === "outside" ? t("here.outsideIndia") : t(`addr.${locError}`)}</p>}
+          <div style={{ marginBottom: 16 }}>
+            <AddressInput label={has ? t("here.checkAnother") : t("here.checkPlace")} value={null} onChange={typed} allowMyLocation={false} />
+          </div>
           {has && <>
             <AirSection air={air} />
             <NoiseSection noise={noise} report={report} cityName={city?.name ?? null} lat={lat} lon={lon} />
@@ -75,7 +105,7 @@ export default function HerePage() {
         </div>
         {showMap && <div className="here-map">
           <NoiseMap city="" bbox={has ? [lon - 0.3, lat - 0.3, lon + 0.3, lat + 0.3] : INDIA_BBOX} layers={{ contours: false }} dark={dark} still={low.on}
-            pins={has ? [{ lon, lat, label: "" }] : []} onPick={go} label={t("here.pickOnMap")} />
+            pins={has ? [{ lon, lat, label: placeName ?? "" }] : []} onPick={(lo, la) => go(lo, la)} label={t("here.pickOnMap")} />
         </div>}
       </div>
     </div>

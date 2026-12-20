@@ -45,11 +45,13 @@ export function toSpl(dbfs: number, calibrationOffset: number): number {
 }
 
 /** Plain-language comparison for a level, used next to numbers. */
-export function describeLevel(db: number): string {
+/** Everyday comparison for a level; the text lives in the locales as `record.like_<key>`. */
+export type LevelKey = "library" | "quietStreet" | "conversation" | "busyRoad" | "heavyTraffic" | "horns";
+export function levelKey(db: number): LevelKey {
   if (db < 40) return "library";
-  if (db < 50) return "quiet residential street";
-  if (db < 60) return "normal conversation";
-  if (db < 70) return "busy road from the pavement";
-  if (db < 80) return "heavy traffic up close";
-  return "horns and pressure horns";
+  if (db < 50) return "quietStreet";
+  if (db < 60) return "conversation";
+  if (db < 70) return "busyRoad";
+  if (db < 80) return "heavyTraffic";
+  return "horns";
 }
