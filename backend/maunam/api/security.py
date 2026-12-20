@@ -27,7 +27,7 @@ CSP = "; ".join(
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: https://tiles.openfreemap.org",
         "font-src 'self' data:",
-        "connect-src 'self' https://tiles.openfreemap.org https://routing.openstreetmap.de",
+        "connect-src 'self' https://tiles.openfreemap.org https://routing.openstreetmap.de https://photon.komoot.io",
         "worker-src 'self' blob:",
         "frame-ancestors 'none'",
         "base-uri 'self'",

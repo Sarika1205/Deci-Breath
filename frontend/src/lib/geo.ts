@@ -19,9 +19,72 @@ export const inIndia = (lat: number, lon: number) =>
 /** The interface language, so place names come back in the reader's script where OSM has one. */
 const lang = () => (i18n.language || "en").slice(0, 2);
 
-export function searchAddress(q: string, city?: string): Promise<GeoPlace[]> {
+/* Photon (komoot, keyless, CORS-enabled, fair use) called from the reader's own browser. Used only when
+ * our server cannot reach an address service: cloud servers share outbound IPs that free geocoders
+ * rate-limit or block, while each reader's own connection is fine. */
+const PHOTON = "https://photon.komoot.io";
+const INDIA_BBOX_PARAM = `${INDIA_LIMITS.west},${INDIA_LIMITS.south},${INDIA_LIMITS.east},${INDIA_LIMITS.north}`;
+
+interface PhotonFeature { geometry?: { coordinates?: [number, number] }; properties?: Record<string, string | undefined> }
+
+export function photonLabel(p: Record<string, string | undefined>): string {
+  const parts = [p.name, p.housenumber && p.street ? `${p.housenumber} ${p.street}` : p.street, p.locality, p.district, p.city, p.county, p.state];
+  const out: string[] = [];
+  for (const x of parts) if (x && !out.includes(x)) out.push(x);
+  return out.join(", ");
+}
+
+export function photonPlaces(body: { features?: PhotonFeature[] } | null | undefined): GeoPlace[] {
+  const out: GeoPlace[] = [];
+  for (const f of body?.features ?? []) {
+    const c = f.geometry?.coordinates, p = f.properties ?? {};
+    if (!c || (p.countrycode && p.countrycode.toUpperCase() !== "IN")) continue;
+    const [lon, lat] = c;
+    const label = photonLabel(p);
+    if (label && inIndia(lat, lon)) out.push({ lat, lon, label });
+  }
+  return out;
+}
+
+async function photonGet(path: string, timeoutMs = 8000): Promise<{ features?: PhotonFeature[] }> {
+  const ctl = typeof AbortController === "undefined" ? null : new AbortController();
+  const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+  try {
+    const r = await fetch(`${PHOTON}${path}`, ctl ? { signal: ctl.signal } : {});
+    if (!r.ok) throw new Error(`photon ${r.status}`);
+    return await r.json();
+  } finally { if (timer) clearTimeout(timer); }
+}
+
+export async function browserSearch(q: string): Promise<GeoPlace[]> {
+  return photonPlaces(await photonGet(`/api?q=${encodeURIComponent(q)}&limit=6&lang=en&bbox=${INDIA_BBOX_PARAM}`));
+}
+
+export async function browserReverse(lat: number, lon: number, timeoutMs = 5000): Promise<string | null> {
+  const hit = photonPlaces(await photonGet(`/reverse?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&lang=en`, timeoutMs))[0];
+  return hit ? hit.label : null;
+}
+
+/** Our API first; if its address services are down (5xx/network) or it could only offer town centres,
+ *  ask Photon from the browser. Throws the original error only if both fail. */
+export async function searchAddress(q: string, city?: string): Promise<GeoPlace[]> {
+  const text = q.trim().replace(/\s+/g, " ");
   const c = city ? `&city=${encodeURIComponent(city)}` : "";
-  return api<GeoPlace[]>(`/geocode?q=${encodeURIComponent(q.trim().replace(/\s+/g, " "))}${c}&lang=${lang()}`);
+  let server: GeoPlace[] | null = null;
+  let failure: unknown = null;
+  try {
+    server = await api<GeoPlace[]>(`/geocode?q=${encodeURIComponent(text)}${c}&lang=${lang()}`);
+  } catch (err) {
+    if (err instanceof ApiError && err.status < 500) throw err; // 4xx: our answer (too short, unknown city, busy)
+    failure = err;
+  }
+  if (server && server.length && !server.every((h) => h.approximate)) return server;
+  try {
+    const hits = await browserSearch(text);
+    if (hits.length) return hits;
+  } catch { /* fall through to whatever we have */ }
+  if (server) return server;
+  throw failure;
 }
 
 /** "13.0418°N, 80.2337°E": what we show when a point has no name (yet). */
@@ -33,11 +96,17 @@ export async function reverseName(lat: number, lon: number, timeoutMs = 6000): P
   const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
   try {
     const r = await api<GeoPlace>(`/geocode/reverse?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}&lang=${lang()}`, ctl ? { signal: ctl.signal } : {});
-    return typeof r?.label === "string" && r.label.trim() ? r.label : coordsLabel(lat, lon);
+    const label = typeof r?.label === "string" ? r.label.trim() : "";
+    // The server answers with bare coordinates when its address services are down: try from the browser.
+    if (label && !label.includes("°N")) return label;
+  } catch { /* fall back below */ }
+  finally {
+    if (timer) clearTimeout(timer);
+  }
+  try {
+    return (await browserReverse(lat, lon, timeoutMs)) ?? coordsLabel(lat, lon);
   } catch {
     return coordsLabel(lat, lon);
-  } finally {
-    if (timer) clearTimeout(timer);
   }
 }
 

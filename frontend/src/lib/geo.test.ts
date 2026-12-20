@@ -129,3 +129,42 @@ describe("findAddress / findMe: every outcome is a plain message key", () => {
     expect(searchErrorKey(new ApiError(422, "short"))).toBe("addr.tooShort");
   });
 });
+
+describe("browser fallback when our server cannot reach an address service", () => {
+  const PHOTON_BODY = { features: [
+    { geometry: { coordinates: [77.2194, 28.6318] }, properties: { name: "Connaught Place", city: "New Delhi", state: "Delhi", countrycode: "IN" } },
+    { geometry: { coordinates: [-0.1, 51.5] }, properties: { name: "Elsewhere", countrycode: "GB" } },
+  ] };
+
+  it("asks Photon from the browser on a 502 and keeps only places in India", async () => {
+    const fetch = vi.fn(async (u: string) => (String(u).startsWith("/api/") ? jsonResponse({ detail: "down" }, 502) : jsonResponse(PHOTON_BODY)));
+    vi.stubGlobal("fetch", fetch);
+    expect(await findAddress("Connaught Place")).toEqual({ hits: [{ lat: 28.6318, lon: 77.2194, label: "Connaught Place, New Delhi, Delhi" }] });
+    expect(String((fetch.mock.calls[1] as unknown[])[0])).toMatch(/^https:\/\/photon\.komoot\.io\/api\?q=Connaught%20Place&limit=6&lang=en&bbox=68,6\.5,97\.5,37\.2$/);
+  });
+
+  it("prefers exact browser results over the server's approximate town centres", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => (String(u).startsWith("/api/")
+      ? jsonResponse([{ lat: 28.6, lon: 77.2, label: "Delhi", approximate: true }]) : jsonResponse(PHOTON_BODY))));
+    expect((await findAddress("Connaught Place")).hits?.[0].label).toBe("Connaught Place, New Delhi, Delhi");
+  });
+
+  it("keeps the server's approximate answer if the browser lookup fails too", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => (String(u).startsWith("/api/")
+      ? jsonResponse([{ lat: 28.6, lon: 77.2, label: "Delhi", approximate: true }]) : jsonResponse({}, 503))));
+    expect((await findAddress("Connaught Place")).hits?.[0].label).toBe("Delhi");
+  });
+
+  it("does not bypass our own 4xx answers (e.g. too many searches)", async () => {
+    const fetch = vi.fn(async () => jsonResponse({ detail: "slow down" }, 429));
+    vi.stubGlobal("fetch", fetch);
+    expect(await findAddress("Connaught Place")).toEqual({ msg: "addr.busy" });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("names a point from the browser when the server only has coordinates", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => (String(u).startsWith("/api/")
+      ? jsonResponse({ lat: 28.6, lon: 77.2, label: "28.6000°N, 77.2000°E" }) : jsonResponse(PHOTON_BODY))));
+    expect(await reverseName(28.6318, 77.2194)).toBe("Connaught Place, New Delhi, Delhi");
+  });
+});
