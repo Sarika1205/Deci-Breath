@@ -95,7 +95,7 @@ test.describe("v2: India-wide air and noise (mocked endpoints)", () => {
     await expect(lang.locator("option[value=hi]")).toHaveText(/machine-assisted, needs native review/);
     await lang.selectOption("hi");
     await expect(page.locator("html")).toHaveAttribute("lang", "hi");
-    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: hi.nav.map })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: hi.nav.main }).getByRole("link", { name: hi.nav.map })).toBeVisible();
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("lang", "hi");
     await expect(page.getByRole("radio", { name: hi.layer.air })).toBeVisible();

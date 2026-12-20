@@ -17,10 +17,10 @@ test.describe("complaints", () => {
     // Validation first: the description is required in practice.
     await page.getByRole("button", { name: "Send report" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "at least 10 characters" })).toBeVisible();
-    await page.getByLabel("What happened (optional)").fill(`Piling rig running past midnight (e2e ${Date.now()}).`);
+    await page.getByLabel("What happened", { exact: true }).fill(`Piling rig running past midnight (e2e ${Date.now()}).`);
     await page.getByRole("button", { name: "Send report" }).click();
     await expect(page.getByRole("heading", { name: "Report sent" })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText(/^Case\s+\S+/)).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: /case MNM-/i })).toBeVisible();
 
     await page.getByRole("main").getByRole("link", { name: "Account" }).click();
     await expect(page).toHaveURL(/\/account$/);
