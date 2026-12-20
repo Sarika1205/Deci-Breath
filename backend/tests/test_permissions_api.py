@@ -133,8 +133,22 @@ def test_address_report(client: Any, seeded_city: str) -> None:
     assert r["zone"]["class"] == "silence"
     assert r["night"]["limit_db"] == 40
     assert r["day"]["level_db"] is not None and r["day"]["exceeds_by_db"] > 0
-    assert client.get("/api/v1/report", params={"lat": 28.6, "lon": 77.2}).status_code == 404
+    assert r["kind"] == "city" and r["zone"]["basis_code"] == "silence"
+    assert {"measured_noise", "air", "unknowns"} <= set(r)
+    # Anywhere else in India: an honest India report, never a legal verdict.
+    india = client.get("/api/v1/report", params={"lat": 28.6, "lon": 77.2})
+    assert india.status_code == 200
+    assert india.json()["kind"] == "india" and india.json()["zone"]["class"] == "unknown"
+    assert client.get("/api/v1/report", params={"lat": 51.5, "lon": -0.1}).status_code == 422
     share = client.post(
         "/api/v1/reports/share", json={"lat": 13.0525, "lon": 80.2402, "label": "Home"}
     ).json()
     assert client.get(f"/api/v1/reports/share/{share['slug']}").json()["label"] == "Home"
+    # Sharing works India-wide, but not outside India.
+    delhi = client.post(
+        "/api/v1/reports/share", json={"lat": 28.6139, "lon": 77.209, "label": "Delhi"}
+    )
+    assert delhi.status_code == 201
+    assert client.get(f"/api/v1/reports/share/{delhi.json()['slug']}").json()["lat"] == 28.6139
+    bad = {"lat": 51.5, "lon": -0.1, "label": "London"}
+    assert client.post("/api/v1/reports/share", json=bad).status_code == 422

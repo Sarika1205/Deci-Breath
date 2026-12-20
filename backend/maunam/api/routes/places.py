@@ -189,14 +189,12 @@ def _distance_m(lat: float, lon: float, lats: np.ndarray, lons: np.ndarray) -> n
     return np.asarray(2 * r * np.arcsin(np.sqrt(a)), dtype=float)
 
 
-@router.get("/at")
-def at_point(
-    request: Request,
-    lat: float = Query(..., ge=-90, le=90),
-    lon: float = Query(..., ge=-180, le=180),
-) -> Response:
-    """The place around a point (smallest bounding box wins) and measured cells within 300 m."""
-    _check_india(lat, lon)
+def nearby(lat: float, lon: float) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+    """The place around a point (smallest bounding box wins) and measured cells within 300 m.
+
+    Shared by `/places/at` and the address report. Raises HTTPException(503) if the India data
+    directory is missing on this server.
+    """
     store = get_store()
     inside = [p for p in store.places if _contains(p["bbox"], lat, lon, (0.0, 0.0))]
     place = min(inside, key=_bbox_area, default=None)
@@ -226,6 +224,25 @@ def at_point(
         }
         for d, pid, row in near[:MAX_NEAR]
     ]
+    return place, cells
+
+
+def attribution() -> str | None:
+    """NoiseCapture attribution line for the committed India snapshot."""
+    attr = get_store().source.get("attribution")
+    return str(attr) if attr else None
+
+
+@router.get("/at")
+def at_point(
+    request: Request,
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+) -> Response:
+    """The place around a point (smallest bounding box wins) and measured cells within 300 m."""
+    _check_india(lat, lon)
+    store = get_store()
+    place, cells = nearby(lat, lon)
     body = {
         "place": place,
         "nearest_cells": cells,
