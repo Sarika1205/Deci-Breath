@@ -32,7 +32,7 @@ jobs:
           git init -q -b air-data
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          printf '%s\n' "Modelled air snapshot for Anila, published by .github/workflows/air-mirror.yml." \
+          printf '%s\n' "Modelled air snapshot for Deci-Breath, published by .github/workflows/air-mirror.yml." \
             "Source: Open-Meteo Air Quality API (CAMS), CC BY 4.0. Modelled, not measured." > README.md
           git add -A
           git commit -q -m "air snapshot $(date -u +%Y-%m-%dT%H:%MZ)"

@@ -1,4 +1,4 @@
-# Anila — air & noise for India
+# Deci-Breath — air & noise for India
 
 [![Live demo](https://img.shields.io/badge/demo-maunam.vercel.app-3A3F8F)](https://maunam.vercel.app)
 [![API status](https://img.shields.io/website?url=https%3A%2F%2Fmaunam.onrender.com%2Fapi%2Fhealth&label=api&up_message=up&down_message=down)](https://maunam.onrender.com/api/health)
@@ -6,13 +6,13 @@
 **Clean air. Quiet streets. Open data for every Indian city.**
 साफ़ हवा, शांत शहर — हर भारतीय के लिए खुला डेटा।
 
-**Anila** (अनिल, Sanskrit for air or wind) is an open, non-commercial platform for air-quality
+**Deci-Breath** (decibel + breath: the noise you hear and the air you breathe) is an open, non-commercial platform for air-quality
 and noise-pollution data in India. **Maunam** (मौनम्, silence) is its noise layer and the name
-of this repository and Python package. Anila turns published measurements into plain answers
+of this repository and Python package. Deci-Breath turns published measurements into plain answers
 ("Night limit: 45 dB. This lane averages 61.") and keeps measured and modelled values apart,
 with the uncertainty shown next to every number.
 
-> **Independent open project — not a Government of India service.** Anila is not affiliated
+> **Independent open project — not a Government of India service.** Deci-Breath is not affiliated
 > with or endorsed by CPCB, any State Pollution Control Board or any government body. See the
 > [disclaimer](#disclaimer).
 
@@ -29,7 +29,7 @@ below is being built on the `v2` branch and is not live yet.
 - **Researchers and journalists** who need open data with provenance, open methods and
   reproducible numbers.
 - **Pollution control boards and city officials** who need ranked, evidence-backed hotspots
-  and exportable evidence packs. Anila is meant to point a calibrated survey or an inspection
+  and exportable evidence packs. Deci-Breath is meant to point a calibrated survey or an inspection
   at the right place, not to replace one.
 
 ## Measured vs modelled
@@ -45,7 +45,7 @@ number without saying so.
 | Noise, India-wide places | Measured where dense, with **confidence tiers** (modelled / measured / sparse) | NoiseCapture India export | v2 (in review), see [docs/india-coverage.md](docs/india-coverage.md) |
 | Air quality, modelled | **Modelled** (atmospheric model, ~0.4° grid) | Open-Meteo air-quality API (CAMS) | v2 (in review), see [docs/air-quality.md](docs/air-quality.md) |
 | Air quality, measured | **Measured** (CPCB CAAQMS stations) | data.gov.in, needs a free API key | v2 (in review), optional |
-| Indian National AQI | **Computed by Anila** from the values above | CPCB NAQI breakpoints | v2 (in review); not the official CPCB bulletin |
+| Indian National AQI | **Computed by Deci-Breath** from the values above | CPCB NAQI breakpoints | v2 (in review); not the official CPCB bulletin |
 
 ## Coverage
 
@@ -104,7 +104,7 @@ v2 (in review):
 
 - India-wide noise places with confidence tiers (`/api/v1/places`).
 - Air-quality layer: modelled everywhere, measured where CPCB stations exist (`/api/v1/air/*`),
-  with the Indian National AQI computed by Anila and labelled as such.
+  with the Indian National AQI computed by Deci-Breath and labelled as such.
 - Search for any Indian place and a plain "Is the air healthy / is it too loud here?" report.
 - Low-bandwidth mode, and Hindi, Tamil and Kannada interfaces (machine-assisted translations,
   under review by native speakers).
@@ -232,9 +232,9 @@ are done, the noise levels above rest on uncalibrated phones.
   rates (see the model comparison above).
 - **Air quality (v2, in review):** the modelled layer is a coarse (~0.4°) atmospheric-model
   estimate. It cannot resolve a single street, a construction site or a local fire, and it is
-  not a measurement. The AQI Anila computes uses CPCB's published breakpoints but is **not the
+  not a measurement. The AQI Deci-Breath computes uses CPCB's published breakpoints but is **not the
   official CPCB bulletin**. CPCB station data is a rolling snapshot; history exists only from
-  the time Anila started archiving it.
+  the time Deci-Breath started archiving it.
 - Nothing here has been independently audited or validated against a calibrated field
   campaign.
 
@@ -341,7 +341,7 @@ fetcher (see [docs/adr/](docs/adr/)). More in [docs/architecture.md](docs/archit
 - **Record noise.** Sign in, become a contributor and use *Record* on your phone. Only the
   level (dB) and a position snapped to a 100 m square are sent, never audio
   ([docs/privacy.md](docs/privacy.md)). You can also record with
-  [NoiseCapture](https://noise-planet.org/noisecapture.html), whose open data Anila uses.
+  [NoiseCapture](https://noise-planet.org/noisecapture.html), whose open data Deci-Breath uses.
 - **Calibrate.** If you can borrow a Class 1 or 2 sound level meter, the phone-calibration
   protocol is in [docs/field/](docs/field/README.md).
 - **Build an air sensor with a college, school or RWA.** Low-cost PM sensors need calibration
@@ -353,10 +353,10 @@ fetcher (see [docs/adr/](docs/adr/)). More in [docs/architecture.md](docs/archit
 
 ## Disclaimer
 
-Anila is an independent open project. It is **not a Government of India service** and is not
+Deci-Breath is an independent open project. It is **not a Government of India service** and is not
 affiliated with, or endorsed by, CPCB, any State Pollution Control Board, or any government
 body. Station data is republished from public sources under their licences. Modelled values are
-estimates, not measurements. The AQI shown is computed by Anila and is not the official CPCB
+estimates, not measurements. The AQI shown is computed by Deci-Breath and is not the official CPCB
 bulletin. Noise levels from phones are indicative. Nothing here is medical advice or, on its
 own, legal evidence. Map boundaries are indicative ([docs/adr/0006-map-boundary-policy.md](docs/adr/0006-map-boundary-policy.md)).
 Governance, corrections and independence: [docs/governance.md](docs/governance.md).
@@ -366,7 +366,7 @@ Governance, corrections and independence: [docs/governance.md](docs/governance.m
 This repository began as a K-Means demo on randomly generated decibel values around
 Tiruchirappalli (commit `6ed7dc3`). That prototype and its simulated data were removed; the
 Tamil Nadu focus was kept. v1 (Maunam) covered noise in Chennai and Bengaluru. v2 adds air
-quality and India-wide coverage under the umbrella name Anila
+quality and India-wide coverage under the umbrella name Deci-Breath
 ([ADR 0001](docs/adr/0001-umbrella-brand-anila.md), [CHANGELOG.md](CHANGELOG.md)).
 
 ## Licence

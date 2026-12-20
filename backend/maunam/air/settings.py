@@ -47,7 +47,7 @@ def _float(name: str, default: float) -> float:
 
 # The snapshot GitHub Actions publishes every 3 h (.github/workflows/air-mirror.yml). Free APIs limit
 # by IP and Render shares its outbound IP with other tenants, so the server reads this copy first.
-DEFAULT_MIRROR_URL = "https://raw.githubusercontent.com/Sarika1205/Maunam/air-data/air_snapshot.npz"
+DEFAULT_MIRROR_URL = "https://raw.githubusercontent.com/Sarika1205/Deci-Breath/air-data/air_snapshot.npz"
 
 
 @dataclass(frozen=True)

@@ -12,9 +12,9 @@ averaging windows.
 
 ## Decision
 
-- Anila computes the NAQI itself from the published breakpoints, for both measured and modelled
+- Deci-Breath computes the NAQI itself from the published breakpoints, for both measured and modelled
   inputs, and shows which pollutants and averaging windows were used.
-- Every AQI value is labelled **"Computed by Anila — not the official CPCB bulletin"**, and a
+- Every AQI value is labelled **"Computed by Deci-Breath — not the official CPCB bulletin"**, and a
   modelled AQI is labelled as modelled.
 - Where the method's data requirements are not met (for example too few pollutants or hours),
   the value is marked incomplete or not shown, rather than filled.

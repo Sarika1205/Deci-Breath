@@ -152,7 +152,7 @@ class OpenMeteoClient:
     ) -> None:
         self.http = http or httpx.Client(
             timeout=httpx.Timeout(timeout_s, connect=10.0),
-            headers={"User-Agent": "anila-air/1 (open air-quality map; non-commercial)"},
+            headers={"User-Agent": "deci-breath-air/1 (open air-quality map; non-commercial)"},
         )
         self.batch_size = max(1, min(100, batch_size))
         self.retries = retries

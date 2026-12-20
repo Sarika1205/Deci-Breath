@@ -1,6 +1,6 @@
 # Threat model
 
-Scope: the Anila/Maunam web app, API, data pipeline and repository as of the `v2` branch
+Scope: the Deci-Breath/Maunam web app, API, data pipeline and repository as of the `v2` branch
 (December 2026). Method: list assets and actors, walk STRIDE (Spoofing, Tampering, Repudiation,
 Information disclosure, Denial of service, Elevation of privilege) over the main flows, and map
 each threat to the control in the code today. **Gaps are marked as gaps.** This is a
@@ -110,7 +110,7 @@ the live map.
 | Threat | Control | Status |
 |---|---|---|
 | A modelled air value is read as a station measurement | Measured and modelled are separate layers with their kind, source, resolution and time on every value ([ADR 0003](adr/0003-modelled-air-open-meteo.md)) | v2 |
-| Anila's computed AQI is cited as the official CPCB figure | Label "Computed by Anila — not the official CPCB bulletin" ([ADR 0004](adr/0004-naqi-computed-by-us.md)) | v2 |
+| Deci-Breath's computed AQI is cited as the official CPCB figure | Label "Computed by Deci-Breath — not the official CPCB bulletin" ([ADR 0004](adr/0004-naqi-computed-by-us.md)) | v2 |
 | A sparse place's single reading is quoted as the district's level | Confidence tiers; sparse places excluded from rankings ([ADR 0005](adr/0005-confidence-tiers.md)) | v2 |
 | "98% of cells exceed" quoted as a city-wide rate | README and case study state "along measured routes" next to every share and give the reweighted figure ([selection-bias.md](selection-bias.md)) | In place |
 | Screenshots of the map used as legal proof | Evidence packs and docs state phone data is indicative | Partial: evidence packs lack report ID, versions and integrity hash (PROJECT_STATE risk 4) |

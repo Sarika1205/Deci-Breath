@@ -1,11 +1,11 @@
 # Contributing
 
-Thank you for helping. Anila (air and noise for India; Maunam is the noise layer and the code
+Thank you for helping. Deci-Breath (air and noise for India; Maunam is the noise layer and the code
 name) is a volunteer, non-commercial project. Code is MIT; data keeps its source licence.
 
 ## Names
 
-The product is **Anila**. The repository, Python package (`maunam`), CLI, API paths and
+The product is **Deci-Breath**. The repository, Python package (`maunam`), CLI, API paths and
 environment variables keep the name **Maunam** ([ADR 0001](docs/adr/0001-umbrella-brand-anila.md)).
 Do not rename them in a pull request.
 
@@ -48,7 +48,7 @@ run the backend locally, CI is the reference.
    `python scripts/render_tables.py`. You may move a block or change the prose around it, but
    keep its name. CI fails on drift (`Results / docs-drift`).
 3. **Measured vs modelled.** Label every value with its kind and source. Do not present a
-   modelled value as a measurement, or Anila's computed AQI as the official CPCB figure.
+   modelled value as a measurement, or Deci-Breath's computed AQI as the official CPCB figure.
 4. **No overclaiming.** Do not call the platform validated, audited, official or endorsed.
 5. Data or model changes follow the review rule in [docs/governance.md](docs/governance.md).
 

@@ -8,7 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["anila-favicon.svg", "anila-logo.svg", "og.png"],
+      includeAssets: ["deci-breath-favicon.svg", "deci-breath-logo.svg", "og.png"],
       manifest: {
         name: TITLE,
         short_name: NAME,
@@ -17,7 +17,7 @@ export default defineConfig({
         background_color: PALETTE.sand,
         display: "standalone",
         start_url: "/",
-        icons: [{ src: "/anila-logo.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+        icons: [{ src: "/deci-breath-logo.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
       },
       workbox: {
         navigateFallbackDenylist: [/^\/api\//],

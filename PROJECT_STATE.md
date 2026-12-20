@@ -64,12 +64,13 @@ What changed:
 
 Not done in M1 (by design): any change to the model or headline method (M2/M3).
 
-## v2 ("Anila": air + noise for India) — in progress
+## v2 ("Deci-Breath": air + noise for India) — in progress
 
 The owner asked (2026-12-20) for an all-India release that adds air quality under a new umbrella
-name. Working name **Anila** (अनिल, "air"); **Maunam** stays the noise layer. The name lives in one
-config file; an IP India trademark check is still needed before a formal launch. The repository
-and package are not renamed (Vercel and Render integrations depend on them).
+name. Name **Deci-Breath** (decibel + breath); **Maunam** stays the noise layer. The name lives in one
+config file; an IP India trademark check is still needed before a formal launch. Renamed from the
+working name Anila on 2026-12-21 at the owner's request (ADR 0007): the GitHub repository is
+now Deci-Breath; the Python package, API paths and env vars keep `maunam`.
 
 Base: `v2` = `m1-reconcile` + M2 + M3 + M5 (conflicts in `scripts/render_tables.py`, its tests and
 `docs/methodology.md` resolved by hand; render check, ruff, mypy and the locally runnable tests
@@ -79,7 +80,7 @@ pass). CI on `v2` commit 77cde35 is all green: backend 175 passed, coverage 81 %
 |---|---|---|
 | A | `v2-india-noise` | NoiseCapture India export (ODbL, dump of Jul 2025) → place registry with tiers (modelled / measured / sparse), committed artifacts, `/api/v1/places` |
 | B | `v2-air` | All-India modelled air quality (Open-Meteo / CAMS, ~45 km, keyless), optional CPCB measured layer (needs a data.gov.in key), Indian NAQI computed by us, `/api/v1/air/*` |
-| C | `v2-frontend` | Anila brand, air layer, India search, "is it healthy / too loud here?", low-bandwidth mode, hi / ta / kn (machine-assisted), list views, code splitting |
+| C | `v2-frontend` | Deci-Breath brand, air layer, India search, "is it healthy / too loud here?", low-bandwidth mode, hi / ta / kn (machine-assisted), list views, code splitting |
 | D | `v2-ops` | No sklearn on the request path, DB indexes, pool, caching headers, observability, pagination, k6 load test with real p95 |
 | E | `v2-docs` | README v2, data-collection strategy, ADRs, threat model, privacy / governance, brand assets, changelog |
 
@@ -123,7 +124,7 @@ Decisions for the owner:
 3. Merge order: #11 (M1) → main, then #14/#12/#13, then #15 (v2); or review #15 as one.
 4. Production: Dockerfile now ships `data/air` and `data/india`; air needs ~3 min warm-up after
    each cold start unless `AIR_CACHE_DIR` is on a persistent disk.
-5. Native-speaker review of the hi/ta/kn translations; IP India trademark check for "Anila".
+5. Native-speaker review of the hi/ta/kn translations; IP India trademark check for "Deci-Breath".
 
 ## Risks
 

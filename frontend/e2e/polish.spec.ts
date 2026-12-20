@@ -34,7 +34,7 @@ test.describe("navigation and polish (mocked)", () => {
     await expect(more).toBeVisible();
     await more.click();
     await expect(more).toHaveAttribute("aria-expanded", "true");
-    const sheet = page.getByRole("list", { name: "More in Anila" });
+    const sheet = page.getByRole("list", { name: "More in Deci-Breath" });
     await expect(sheet.getByRole("link", { name: "Data" })).toBeVisible();
     await expect(sheet.getByRole("link", { name: "Quiet routes" })).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -77,16 +77,16 @@ test.describe("navigation and polish (mocked)", () => {
   test("skip link moves focus to the main content; each page has its own title", async ({ page }) => {
     await mockAll(page);
     await page.goto("/sources");
-    await expect(page).toHaveTitle("Data · Anila");
+    await expect(page).toHaveTitle("Data · Deci-Breath");
     await page.keyboard.press("Tab");
     const skip = page.getByRole("link", { name: "Skip to content" });
     await expect(skip).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.locator("main#main")).toBeFocused();
     await page.goto("/no-such-page");
-    await expect(page).toHaveTitle("Nothing here · Anila");
+    await expect(page).toHaveTitle("Nothing here · Deci-Breath");
     await page.goto("/");
-    await expect(page).toHaveTitle("Anila — air & noise for India");
+    await expect(page).toHaveTitle("Deci-Breath — air & noise for India");
   });
 
   test("bad links explain themselves: report params, share slug, verify token, admin signed out", async ({ page }) => {

@@ -68,7 +68,7 @@ test.describe("Data page (mocked /sources and /legal)", () => {
     await page.goto("/sources");
     const verify = page.getByRole("list", { name: "How to check our numbers" });
     await expect(verify.getByRole("link", { name: /^Open: Air at one point/ })).toHaveAttribute("href", "/api/v1/air/at?lat=28.61&lon=77.21");
-    await expect(verify.getByRole("link", { name: /^Download JSON: Air at every point/ })).toHaveAttribute("download", "anila-air-india-grid.json");
+    await expect(verify.getByRole("link", { name: /^Download JSON: Air at every point/ })).toHaveAttribute("download", "deci-breath-air-india-grid.json");
     await expect(verify.getByRole("link", { name: /^Open: Places with measured noise/ })).toHaveAttribute("href", "/api/v1/places?limit=500");
     const naqi = page.getByRole("table", { name: "Air Quality Index (AQI) categories" });
     await expect(naqi.getByRole("row")).toHaveCount(7);

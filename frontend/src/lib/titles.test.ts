@@ -10,8 +10,8 @@ describe("document titles", () => {
     expect(titleKey("/no-such-page")).toBe("app.notFoundTitle");
   });
   it("formats page · app, and drops a trailing ellipsis", () => {
-    expect(documentTitle("Quiet routes", "Anila — home", "Anila")).toBe("Quiet routes · Anila");
-    expect(documentTitle("Confirming your email…", "h", "Anila")).toBe("Confirming your email · Anila");
-    expect(documentTitle("", "Anila — air & noise for India", "Anila")).toBe("Anila — air & noise for India");
+    expect(documentTitle("Quiet routes", "Deci-Breath — home", "Deci-Breath")).toBe("Quiet routes · Deci-Breath");
+    expect(documentTitle("Confirming your email…", "h", "Deci-Breath")).toBe("Confirming your email · Deci-Breath");
+    expect(documentTitle("", "Deci-Breath — air & noise for India", "Deci-Breath")).toBe("Deci-Breath — air & noise for India");
   });
 });

@@ -1,12 +1,12 @@
 # Governance
 
-How Anila decides what to publish, how mistakes get corrected, and what it is not.
+How Deci-Breath decides what to publish, how mistakes get corrected, and what it is not.
 
 ## The golden rule
 
 > **Maunam must never confuse a compelling map with scientific evidence.**
 
-It applies to Anila as a whole. In practice:
+It applies to Deci-Breath as a whole. In practice:
 
 - A number is published only if a committed script produces it from committed or archived data.
   No hand-typed figures in the README or the app ([CONTRIBUTING.md](../CONTRIBUTING.md)).
@@ -21,14 +21,14 @@ It applies to Anila as a whole. In practice:
 
 ## Independence and no endorsement
 
-Anila is an **independent open project — not a Government of India service.** It is not
+Deci-Breath is an **independent open project — not a Government of India service.** It is not
 affiliated with, funded by or endorsed by the Central Pollution Control Board, any State
 Pollution Control Board, any ministry, municipal body or Smart City SPV, NoiseCapture, Open-Meteo
-or Copernicus. Using their published data does not imply their endorsement. Anila does not use
+or Copernicus. Using their published data does not imply their endorsement. Deci-Breath does not use
 government emblems, flags or names that suggest official status. Any future partnership will be
 announced with its terms, and the data it brings will be labelled with its source.
 
-Anila is non-commercial. It does not sell data, accept advertising, or rank businesses for
+Deci-Breath is non-commercial. It does not sell data, accept advertising, or rank businesses for
 payment.
 
 ## Data stewardship
