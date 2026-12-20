@@ -149,27 +149,14 @@ test.describe("record anywhere in India (mocked API)", () => {
   });
 });
 
-test.describe("'Air & noise here' for any place in India (mocked API)", () => {
-  test("type an address instead of using the map", async ({ page }) => {
-    await mockApi(page);
-    await mockV2(page);
-    await page.goto("/here");
-    const box = page.getByRole("searchbox", { name: "Type a place, address or PIN code" });
-    await box.fill("Gomti Nagar");
-    await box.press("Enter");
-    await page.getByRole("list", { name: "Matching places" }).getByRole("button", { name: /Gomti Nagar, Lucknow/ }).click();
-    await expect(page).toHaveURL(/\/here\?lat=26\.85120&lon=81\.00460&name=Gomti/);
-    await expect(page.getByText("Gomti Nagar, Lucknow, Uttar Pradesh").first()).toBeVisible();
-    await expect(page.getByText(/^The air is poor\./)).toBeVisible();
-    await expect(page.getByRole("searchbox", { name: "Check another place" })).toBeVisible();
-    await expect(page.getByText(/over the limit/i)).toHaveCount(0);
-  });
-
+// "/here" is now the address report (/report). Typed addresses, outside-India points and the report body
+// are covered in report-india.spec.ts; these keep the phone-location paths that only this file fakes.
+test.describe("'Air & noise here' (the address report) from the phone's location (mocked API)", () => {
   test("use my location: a plain reason when it fails", async ({ page }) => {
     await mockApi(page);
     await mockV2(page);
     await fakeGeo(page, { code: 3 });
-    await page.goto("/here");
+    await page.goto("/report");
     await page.getByRole("button", { name: "Use my location" }).click();
     await expect(page.getByRole("alert")).toHaveText("Finding your location took too long. Try again outdoors, or type an address.");
   });
@@ -178,30 +165,31 @@ test.describe("'Air & noise here' for any place in India (mocked API)", () => {
     const calls = await mockApi(page);
     await mockV2(page);
     await fakeGeo(page, { lat: LKO.lat, lon: LKO.lon, accuracy: 40 });
-    await page.goto("/here");
+    await page.goto("/report");
     await page.getByRole("button", { name: "Use my location" }).click();
-    await expect(page).toHaveURL(/\/here\?lat=26\.84712&lon=80\.94617$/);
-    await expect(page.getByText("Hazratganj, Lucknow, Uttar Pradesh")).toBeVisible();
+    await expect(page).toHaveURL(/\/report\?lat=26\.84712&lon=80\.94617&label=Hazratganj/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Hazratganj, Lucknow");
+    await expect(page.getByText(/^The air is poor\./)).toBeVisible();
+    expect(calls.reverse).toHaveLength(1);
+  });
+
+  // The name lookup goes to an outside service, so it gets the spot rounded to ~100 m, not the exact fix.
+  test("use my location sends only a rounded position to the reverse geocoder", async ({ page }) => {
+    const calls = await mockApi(page);
+    await mockV2(page);
+    await fakeGeo(page, { lat: LKO.lat, lon: LKO.lon, accuracy: 40 });
+    await page.goto("/report");
+    await page.getByRole("button", { name: "Use my location" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Hazratganj, Lucknow");
     expect(calls.reverse).toEqual([expect.stringMatching(/^\?lat=26\.84700&lon=80\.94600(&lang=\w+)?$/)]);
   });
 
-  test("a coarse location is used for air but flagged for noise, with a hint to type the address", async ({ page }) => {
+  test("a rough phone fix is flagged", async ({ page }) => {
     await mockApi(page);
     await mockV2(page);
-    await fakeGeo(page, { lat: LKO.lat, lon: LKO.lon, accuracy: 1800 });
-    await page.goto("/here");
-    await expect(page.getByText("Your phone's location is used only to look up this spot.", { exact: false })).toBeVisible();
+    await fakeGeo(page, { lat: LKO.lat, lon: LKO.lon, accuracy: 400 });
+    await page.goto("/report");
     await page.getByRole("button", { name: "Use my location" }).click();
-    await expect(page).toHaveURL(/\/here\?lat=26\.84712&lon=80\.94617$/);
-    await expect(page.getByText("only accurate to about 1800 m", { exact: false })).toBeVisible();
-    await expect(page.getByText(/^The air is poor\./)).toBeVisible();
-  });
-
-  test("a point outside India gets a clear message, not an error", async ({ page }) => {
-    await mockApi(page);
-    await mockV2(page);
-    await page.goto("/here?lat=51.5&lon=-0.12");
-    await expect(page.getByRole("alert")).toHaveText("That point is outside India. Anila covers places in India only.");
-    await expect(page.getByRole("heading", { name: "Air right now" })).toHaveCount(0);
+    await expect(page.getByText(/only accurate to about 400 m/).first()).toBeVisible();
   });
 });

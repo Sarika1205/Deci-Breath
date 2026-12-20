@@ -1,8 +1,7 @@
 /** Per-route document titles: the i18n key naming the page at a path (null = the app's home title). */
 const KEYS: [RegExp, string][] = [
   [/^\/$/, ""],
-  [/^\/here\/?$/, "nav.here"],
-  [/^\/(report|r\/[^/]+)\/?$/, "nav.report"],
+  [/^\/(here|report|r\/[^/]+)\/?$/, "nav.here"],
   [/^\/record\/?$/, "nav.record"],
   [/^\/routes\/?$/, "nav.routes"],
   [/^\/complain\/?$/, "nav.complain"],

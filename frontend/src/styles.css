@@ -348,3 +348,23 @@ table.data caption { text-align: left; padding-bottom: 6px; }
   .panel.controls .row-between { flex-wrap: wrap; }
   .panel.controls .map-title { font-size: 1.05rem; flex: 1 1 12ch; }
 }
+
+/* Map: controls (top) and legend (bottom) share one left column, so they cannot overlap each other,
+   and the zoom buttons and attribution keep the bottom-right corner to themselves. */
+.map-side { position: absolute; z-index: 5; top: var(--s3); left: var(--s3); bottom: var(--s3); width: min(360px, calc(100% - 24px));
+  display: flex; flex-direction: column; justify-content: space-between; gap: var(--s2); pointer-events: none; }
+.map-side > .panel { position: static; pointer-events: auto; min-height: 0; }
+/* Rows keep their own height; when space runs out the panel scrolls instead of squashing them. */
+.map-side > .panel.controls { width: auto; flex: 0 1 auto; grid-auto-rows: max-content; align-content: start; }
+.map-side > .panel.legend { flex: none; align-self: flex-start; max-width: calc(100% - 48px); }
+@media (max-width: 760px) {
+  /* Phones: a short colour key (names only, three across); ranges and notes are in the list view and on desktop. */
+  .panel.legend .naqi-legend { grid-template-columns: repeat(3, auto); column-gap: 10px; row-gap: 2px; font-size: 0.72rem; }
+  .panel.legend .naqi-legend .db { display: none; }
+  .panel.legend .swatch { width: 10px; height: 10px; }
+  /* A detail sheet opened from the bottom covers the key; hide it rather than show it half-hidden. */
+  .mapview:has(> .panel.detail) .map-side > .panel.legend { display: none; }
+}
+/* The title and the city picker share a row only when both fit, on every screen size. */
+.panel.controls .row-between { flex-wrap: wrap; }
+.panel.controls .map-title { flex: 1 1 14ch; }

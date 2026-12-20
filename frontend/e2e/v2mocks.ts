@@ -61,6 +61,46 @@ export const AIR_AT = () => {
   };
 };
 
+/** Legal noise limits by zone, as /report lists them for reference outside the modelled cities. */
+export const LIMITS = [
+  { zone: "industrial", day: 75, night: 70 }, { zone: "commercial", day: 65, night: 55 },
+  { zone: "residential", day: 55, night: 45 }, { zone: "silence", day: 50, night: 40 },
+];
+
+/** The "air" part of /report, built from AIR_AT (overrides replace fields, e.g. forecast or stale). */
+export function airSection(over: Partial<ReturnType<typeof AIR_AT>> & { stale?: boolean } = {}) {
+  const a = { ...AIR_AT(), ...over };
+  return {
+    status: "ok", modelled: a.modelled,
+    forecast: a.forecast,
+    forecast_summary: {
+      hours: a.forecast.length, from: a.forecast[0].hour, to: a.forecast[a.forecast.length - 1].hour,
+      lowest: a.forecast.reduce((m, f) => (f.naqi < m.naqi ? f : m)), highest: a.forecast.reduce((m, f) => (f.naqi > m.naqi ? f : m)),
+      best: [...a.forecast].sort((x, y) => x.naqi - y.naqi).slice(0, 3),
+    },
+    measured: null, advice: a.advice, generated_at: a.generated_at, stale: over.stale ?? false, service_status: "ok",
+    attribution: a.attribution,
+  };
+}
+
+/** /report for a point in India outside the modelled cities (Lucknow): measured noise, modelled air, unknowns. */
+export const INDIA_REPORT = () => {
+  const lucknow = PLACES.items[1];
+  return {
+    kind: "india", city: null, city_note: null, point: LUCKNOW,
+    zone: { class: "unknown", known: false, limits_reference: LIMITS },
+    measured_noise: {
+      status: "ok", radius_m: 300, provenance: "crowd", basis: "measured",
+      cells: [{ lat: 26.85, lon: 80.95, distance_m: 120, laeq_day: 64, laeq_night: 57.5, recordings: 7 }],
+      nearest_m: 120, day: { min: 64, max: 64 }, night: { min: 57.5, max: 57.5 },
+      place: { id: lucknow.id, name: lucknow.name, name_local: lucknow.name_local, state: lucknow.state, tier: "measured", tracks: 42, cells: 3, date_range: ["2021-03-01", "2024-06-30"] },
+      attribution: "NoiseCapture (ODbL)",
+    },
+    air: airSection(),
+    unknowns: ["zone_unknown", "no_noise_model", "air_modelled", "no_air_station", "phones_uncalibrated"],
+  };
+};
+
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
@@ -82,5 +122,17 @@ export async function mockV2(page: Page, { air = "ok", places = "ok" }: MockOpti
     if (path.endsWith("/places/at")) return json(route, PLACE_AT);
     if (path.endsWith("/cells")) return json(route, CELLS);
     return json(route, { detail: "Not Found" }, 404);
+  });
+  // The address report ("Air & noise here"): the same states as the air and places endpoints above.
+  await page.route(/\/api\/v1\/report\?/, (route) => {
+    const r = INDIA_REPORT();
+    const sp = new URL(route.request().url()).searchParams;
+    const report = {
+      ...r,
+      point: { lat: Number(sp.get("lat")), lon: Number(sp.get("lon")) },
+      air: air === "warming" ? { status: "warming_up" } : air === "missing" ? { status: "unavailable" } : r.air,
+      measured_noise: places === "missing" ? { status: "unavailable", radius_m: 300, cells: [], nearest_m: null, place: null } : r.measured_noise,
+    };
+    return json(route, report);
   });
 }

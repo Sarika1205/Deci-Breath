@@ -5,7 +5,7 @@
  */
 import type { Page, Route } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { AIR_AT, LUCKNOW, mockV2 } from "./v2mocks";
+import { airSection, INDIA_REPORT, LUCKNOW, mockV2 } from "./v2mocks";
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -22,25 +22,27 @@ async function mockAll(page: Page): Promise<string[]> {
 }
 
 test.describe("navigation and polish (mocked)", () => {
-  test("on a 360 px phone, More opens Quiet routes and Data; Escape closes it", async ({ page }) => {
+  test("on a 360 px phone, Quiet routes is in the bottom bar and More opens Data; Escape closes it", async ({ page }) => {
     await mockAll(page);
     await page.setViewportSize({ width: 360, height: 780 });
-    await page.goto("/here");
+    await page.goto("/report");
     const nav = page.getByRole("navigation", { name: "Main" });
+    // One entry for "air and noise here" (the address report); no separate "Address report" item.
+    await expect(nav.getByRole("link", { name: "Air & noise here" })).toHaveAttribute("href", "/report");
+    await expect(nav.getByRole("link", { name: "Address report" })).toHaveCount(0);
     const more = nav.getByRole("button", { name: "More" });
     await expect(more).toBeVisible();
     await more.click();
     await expect(more).toHaveAttribute("aria-expanded", "true");
     const sheet = page.getByRole("list", { name: "More in Anila" });
     await expect(sheet.getByRole("link", { name: "Data" })).toBeVisible();
+    await expect(sheet.getByRole("link", { name: "Quiet routes" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
     await expect(more).toBeFocused();
-    await more.click();
-    await sheet.getByRole("link", { name: "Quiet routes" }).click();
+    await nav.getByRole("link", { name: "Quiet routes" }).click();
     await expect(page).toHaveURL(/\/routes$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Walk the quieter way");
-    await expect(sheet).toHaveCount(0);
     // The bottom bar fits: nothing scrolls sideways, and every slot is on screen.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     for (const box of await nav.locator(":scope > a, :scope .more > button").evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent).map((e) => e.getBoundingClientRect().right))) {
@@ -48,12 +50,23 @@ test.describe("navigation and polish (mocked)", () => {
     }
   });
 
+  test("old /here links land on the address report, keeping the place", async ({ page }) => {
+    await mockAll(page);
+    await page.goto(`/here?lat=${LUCKNOW.lat}&lon=${LUCKNOW.lon}&name=Foo`);
+    await expect(page).toHaveURL(new RegExp(`/report\\?lat=${LUCKNOW.lat}&lon=${LUCKNOW.lon}&label=Foo$`));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Foo");
+    await expect(page.getByText(/^The air is poor\./)).toBeVisible();
+    await page.goto("/here");
+    await expect(page).toHaveURL(/\/report$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("What is it like here?");
+  });
+
   test("signed-out visitors make no /auth/me or /auth/refresh calls", async ({ page }) => {
     const auth = await mockAll(page);
     const errors: string[] = [];
     page.on("console", (m) => { if (m.type() === "error" && /401/.test(m.text())) errors.push(m.text()); });
     await page.goto("/");
-    await page.goto(`/here?lat=${LUCKNOW.lat}&lon=${LUCKNOW.lon}`);
+    await page.goto(`/report?lat=${LUCKNOW.lat}&lon=${LUCKNOW.lon}`);
     await expect(page.getByText(/^The air is poor\./)).toBeVisible();
     await page.goto("/account");
     await expect(page).toHaveURL(/\/signin\?next=\/account$/);
@@ -91,24 +104,27 @@ test.describe("navigation and polish (mocked)", () => {
     await expect(page).toHaveURL(/\/signin\?next=\/admin$/);
   });
 
-  test("/here outside India says so; best hours only from fresh data, and say when none are good", async ({ page }) => {
+  test("air & noise here: outside India says so; best hours only from fresh data, and say when none are good", async ({ page }) => {
     await mockAll(page);
-    await page.goto("/here?lat=48.85&lon=2.35");
-    await expect(page.getByRole("alert")).toHaveText("That point is outside India. Anila covers places in India only.");
+    await page.goto("/report?lat=48.85&lon=2.35&label=Paris");
+    await expect(page.getByRole("alert")).toHaveText("That point is outside India. Reports cover places in India only.");
+    await expect(page.getByRole("heading", { name: "Air right now" })).toHaveCount(0);
 
     // Every upcoming hour is Poor: the list says none is good instead of presenting them as "best".
     const now = Date.now();
-    const poor = { ...AIR_AT(), forecast: Array.from({ length: 26 }, (_, h) => ({ hour: new Date(now + h * 3_600_000).toISOString(), naqi: 220 + h, category: "poor" })) };
-    await page.route(/\/api\/v1\/air\/at\?/, (route) => json(route, poor));
-    await page.goto(`/here?lat=${LUCKNOW.lat}&lon=${LUCKNOW.lon}`);
-    await expect(page.getByRole("heading", { name: /^Forecast for the next 25 h \(until / })).toBeVisible();
-    await expect(page.getByText(/^None of the next 25 hours is forecast to be Good or Satisfactory/)).toBeVisible();
-    await expect(page.getByText("Main pollutant: PM2.5")).toBeVisible();
+    const poor = Array.from({ length: 26 }, (_, h) => ({ hour: new Date(now + h * 3_600_000).toISOString(), naqi: 220 + h, category: "poor" }));
+    await page.route(/\/api\/v1\/report\?/, (route) => json(route, { ...INDIA_REPORT(), air: airSection({ forecast: poor }) }));
+    await page.goto(`/report?lat=${LUCKNOW.lat}&lon=${LUCKNOW.lon}&label=Lucknow`);
+    const air = page.getByRole("region", { name: "Air right now" });
+    await expect(air.getByRole("heading", { name: /^Forecast for the next 25 h \(until / })).toBeVisible();
+    await expect(air.getByText(/^None of the next 25 hours is forecast to be Good or Satisfactory/)).toBeVisible();
+    await expect(air).toContainText("Main pollutant: PM2.5");
+    await expect(air.getByText("Modelled (CAMS, ~45 km), not a measurement")).toBeVisible();
 
-    await page.route(/\/api\/v1\/air\/at\?/, (route) => json(route, { ...AIR_AT(), stale: true }));
+    await page.route(/\/api\/v1\/report\?/, (route) => json(route, { ...INDIA_REPORT(), air: airSection({ stale: true }) }));
     await page.reload();
-    await expect(page.getByText("Best hours are not shown: this forecast is out of date.", { exact: false })).toBeVisible();
-    await expect(page.getByRole("list", { name: "Best hours to be outdoors" })).toHaveCount(0);
+    await expect(air.getByText("Best hours are not shown: this forecast is out of date.", { exact: false })).toBeVisible();
+    await expect(air.getByRole("list", { name: "Best hours to be outdoors" })).toHaveCount(0);
   });
 
   test("the map opens on air India-wide, and remembers the last layer", async ({ page }) => {
@@ -131,7 +147,7 @@ test.describe("navigation and polish (mocked)", () => {
     await page.setViewportSize({ width: 360, height: 780 });
     const maplibre: string[] = [];
     page.on("request", (r) => { if (/maplibre/.test(r.url())) maplibre.push(r.url()); });
-    for (const path of ["/", "/report", `/report?lat=${LUCKNOW.lat}&lon=${LUCKNOW.lon}`, "/routes", "/here", "/sources"]) {
+    for (const path of ["/", "/report", `/report?lat=${LUCKNOW.lat}&lon=${LUCKNOW.lon}`, "/routes", "/sources"]) {
       await page.goto(path);
       await expect(page.getByRole("heading").first()).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

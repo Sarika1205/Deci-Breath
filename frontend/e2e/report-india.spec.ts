@@ -5,45 +5,10 @@
 import type { Page, Route } from "@playwright/test";
 import hi from "../src/locales/hi";
 import { expect, test } from "./fixtures";
-import { AIR_AT, LUCKNOW, PLACES } from "./v2mocks";
+import { INDIA_REPORT, LUCKNOW } from "./v2mocks";
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
-
-const LIMITS = [
-  { zone: "industrial", day: 75, night: 70 }, { zone: "commercial", day: 65, night: 55 },
-  { zone: "residential", day: 55, night: 45 }, { zone: "silence", day: 50, night: 40 },
-];
-
-function airSection() {
-  const a = AIR_AT();
-  return {
-    status: "ok", modelled: a.modelled,
-    forecast: a.forecast,
-    forecast_summary: {
-      hours: 48, from: a.forecast[0].hour, to: a.forecast[47].hour,
-      lowest: a.forecast[31], highest: a.forecast.reduce((m, f) => (f.naqi > m.naqi ? f : m)),
-      best: [a.forecast[30], a.forecast[31], a.forecast[32]],
-    },
-    measured: null, advice: a.advice, generated_at: a.generated_at, stale: false, service_status: "ok",
-    attribution: a.attribution,
-  };
-}
-
-const lucknow = PLACES.items[1];
-const INDIA_REPORT = () => ({
-  kind: "india", city: null, city_note: null, point: LUCKNOW,
-  zone: { class: "unknown", known: false, limits_reference: LIMITS },
-  measured_noise: {
-    status: "ok", radius_m: 300, provenance: "crowd", basis: "measured",
-    cells: [{ lat: 26.85, lon: 80.95, distance_m: 120, laeq_day: 64, laeq_night: 57.5, recordings: 7 }],
-    nearest_m: 120, day: { min: 64, max: 64 }, night: { min: 57.5, max: 57.5 },
-    place: { id: lucknow.id, name: lucknow.name, name_local: lucknow.name_local, state: lucknow.state, tier: "measured", tracks: 42, cells: 3, date_range: ["2021-03-01", "2024-06-30"] },
-    attribution: "NoiseCapture (ODbL)",
-  },
-  air: airSection(),
-  unknowns: ["zone_unknown", "no_noise_model", "air_modelled", "no_air_station", "phones_uncalibrated"],
-});
 
 /** A village with no recordings at all: still a useful answer (air + how to help). */
 const EMPTY_REPORT = () => ({

@@ -111,7 +111,7 @@ export default function ComplainPage() {
               <p>{t("complain.outsideBody")}</p>
               <p className="small">{t("complain.outsideHelp")}</p>
               <p style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: 0 }}>
-                <Link className="btn secondary" to={`/here?lat=${place.lat.toFixed(5)}&lon=${place.lon.toFixed(5)}`}><Icon name="locate" />{t("complain.checkHere")}</Link>
+                <Link className="btn secondary" to={`/report?lat=${place.lat.toFixed(5)}&lon=${place.lon.toFixed(5)}`}><Icon name="locate" />{t("complain.checkHere")}</Link>
                 <Link className="btn secondary" to="/record"><Icon name="mic" />{t("complain.recordIt")}</Link>
               </p>
             </section>

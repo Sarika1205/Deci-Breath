@@ -250,8 +250,11 @@ export default function MapPage() {
         air={layer === "air" ? airPoints : undefined} focus={focus} still={low.on}
         pins={pins} geolocate={false} onFail={() => setMapFailed(true)}
         onBandMissing={setMissing} onFeature={onFeature} onPick={onPick} />
-      {controls}
-      {legend}
+      {/* One column down the left edge: the controls shrink and scroll so they never cover the legend. */}
+      <div className="map-side">
+        {controls}
+        {legend}
+      </div>
       {listOpen && <section className="panel listpanel" aria-label={layer === "air" ? t("air.listTitle") : t("place.list")}>
         <button className="btn ghost close" onClick={() => setListOpen(false)} aria-label={t("common.close")}><Icon name="close" /></button>
         {list}

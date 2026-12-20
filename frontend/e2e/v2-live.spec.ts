@@ -42,10 +42,12 @@ test.describe("v2 against the real API", () => {
     await expect(detail).toContainText(/90 recordings · 229 measured squares/);
   });
 
-  test("air & noise here page degrades gracefully while air is warming up", async ({ page }) => {
-    await page.goto("/here?lat=18.52&lon=73.85");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Is it healthy here?");
-    await expect(page.getByText("No noise measurements near here yet. You can add the first one with your phone.")).toBeVisible();
+  test("air & noise here (the address report) degrades gracefully while air is warming up", async ({ page }) => {
+    await page.goto("/here?lat=18.52&lon=73.85&name=Pune");
+    await expect(page).toHaveURL(/\/report\?lat=18\.52&lon=73\.85&label=Pune$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pune");
+    await expect(page.getByRole("region", { name: "Air right now" })).toContainText("Air quality data is warming up. Try again in a few minutes.");
+    await expect(page.getByRole("region", { name: "Noise measured nearby" })).toBeVisible();
     await expect(page.locator("body")).not.toContainText(/over the limit/i);
   });
 });

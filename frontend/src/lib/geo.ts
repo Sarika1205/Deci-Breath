@@ -179,11 +179,15 @@ export async function myPosition(timeoutMs = 15000): Promise<GeolocationCoordina
   }
 }
 
+/** Rounds a coordinate to 3 decimals (~100 m). */
+export const round3 = (v: number) => Math.round(v * 1000) / 1000;
+
 /** Device location plus a short readable name. Rejects with LocateFailed("outside") outside India. */
 export async function locateMe(): Promise<GeoPlace> {
   const c = await myPosition();
   if (!inIndia(c.latitude, c.longitude)) throw new LocateFailed("outside");
-  const label = await reverseName(c.latitude, c.longitude);
+  // The name lookup goes to an outside service: send it the spot rounded to ~100 m, not the exact fix.
+  const label = await reverseName(round3(c.latitude), round3(c.longitude));
   return { lat: c.latitude, lon: c.longitude, label, accuracy_m: Number.isFinite(c.accuracy) ? Math.round(c.accuracy) : undefined };
 }
 

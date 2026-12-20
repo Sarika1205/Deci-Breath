@@ -10,9 +10,10 @@ import { Freshness, ModelledLabel, NaqiChip } from "../components/IndiaPanels";
 import { Badge, Db, ErrorState, Meter, Skeleton, useToast } from "../components/ui";
 import { api, ApiError, post } from "../lib/api";
 import { ThemeCtx } from "../lib/city";
-import { inIndia, reverseName, type GeoPlace } from "../lib/geo";
+import { inIndia, reverseName, round3, type GeoPlace } from "../lib/geo";
 import { useLowData } from "../lib/lowData";
 import { anyGoodHour, bestHours, forecastHorizon, NAQI_COLORS, resolveCategory, upcomingHours } from "../lib/naqi";
+import { adviceText } from "../lib/airText";
 import { INDIA_BBOX, joinAttribution, modelledCityAt, type Tier } from "../lib/places";
 import { coordsLabel, placeFromParams, pollutantLabel } from "../lib/report";
 import { NoiseMap } from "../map/NoiseMap";
@@ -84,7 +85,7 @@ export default function ReportPage() {
     if (!p && (params.has("lat") || params.has("lon"))) setProblem("badParams");
     // A map tap has no name yet: look one up, and keep the coordinates if that fails.
     if (p && !params.get("label")?.trim()) {
-      void reverseName(p.lat, p.lon).then((label) => {
+      void reverseName(round3(p.lat), round3(p.lon)).then((label) => {
         if (live) setPlace((cur) => (cur && cur.lat === p.lat && cur.lon === p.lon ? { ...cur, label } : cur));
       });
     }
@@ -108,7 +109,7 @@ export default function ReportPage() {
 
   const go = (p: GeoPlace | null) => {
     if (!p) { nav("/report"); return; }
-    nav(`/report?lat=${p.lat.toFixed(5)}&lon=${p.lon.toFixed(5)}&label=${encodeURIComponent(p.label)}`);
+    nav(`/report?lat=${p.lat.toFixed(5)}&lon=${p.lon.toFixed(5)}&label=${encodeURIComponent(p.label)}${p.accuracy_m ? `&acc=${p.accuracy_m}` : ""}`);
   };
   const pick = (pLon: number, pLat: number) => nav(`/report?lat=${pLat.toFixed(5)}&lon=${pLon.toFixed(5)}`);
 
@@ -117,24 +118,29 @@ export default function ReportPage() {
     ? (city ? city.bbox : [place.lon - 0.05, place.lat - 0.04, place.lon + 0.05, place.lat + 0.04])
     : INDIA_BBOX;
   const showMap = !low.on || mapWanted;
+  // A rough phone fix (from "Use my location") is flagged: nearby noise may be for another street.
+  const acc = Number(params.get("acc"));
+  const coarse = !slug && place && Number.isFinite(acc) && acc > 100 ? Math.round(acc) : null;
 
   return (
     <div className="page">
       <div className="split">
         <div>
-          <span className="eyebrow">{t("nav.report")}</span>
+          <span className="eyebrow">{t("nav.here")}</span>
           <h1>{place ? place.label : t("report.title")}</h1>
           {!place && <p>{t("report.lead")}</p>}
           <AddressInput label={t("report.where")} value={place} onChange={go} autoFocus={!place && !slug} />
           {showMap ? <p className="small muted">{t("report.mapHint")}</p>
             : <p><button type="button" className="btn ghost" onClick={() => setMapWanted(true)}><Icon name="map" />{t("report.showMap")}</button></p>}
 
+          {coarse !== null && <p className="small notice warn" role="status">{t("here.coarse", { n: coarse })}</p>}
           {problem === "outside" && <p className="notice warn" role="alert">{t("report.outsideIndia")}</p>}
           {problem === "shareMissing" && <p className="notice warn" role="alert">{t("report.shareMissing")}</p>}
           {problem === "badParams" && <p className="notice warn" role="alert">{t("report.badParams")}</p>}
           {problem === "loadFailed" && <ErrorState message={t("report.loadFailed")} onRetry={() => { setProblem(null); setTick((n) => n + 1); }} />}
           {place && loading && <Skeleton lines={6} height={20} />}
           {report && place && !loading && <ReportBody r={report} place={place} />}
+          <p className="small muted rule-top">{t("app.disclaimer")}</p>
         </div>
         {showMap && <div className="here-map">
           <NoiseMap city={city?.id ?? ""} bbox={bbox} band="night" dark={dark} still={low.on}
@@ -295,10 +301,13 @@ function AirBlock({ a }: { a: AirPart }) {
   }
   const m = a.modelled;
   const cat = resolveCategory(m?.category, m?.naqi);
+  // CPCB's health statement and our suggestion are fixed per category, so they come from our translations.
+  const adv = adviceText(null, cat, t);
   return (
     <section className="rule-top" aria-labelledby="air-h">
       <h2 id="air-h">{t("here.airHeading")}</h2>
       <p className="answer">{t(`here.answer_${cat ?? "unknown"}`)}</p>
+      {adv && <p className="small">{adv.health} {adv.suggestion} <span className="muted">({adv.source}; {adv.disclaimer})</span></p>}
       <p><span className="small">{t("air.aqi")}: </span><NaqiChip naqi={m?.naqi} category={m?.category} />
         {m?.prominent && <span className="small"> · {t("air.prominent")}: <strong>{pollutantLabel(m.prominent)}</strong></span>}</p>
       <ModelledLabel model="CAMS" resolutionDeg={null} />

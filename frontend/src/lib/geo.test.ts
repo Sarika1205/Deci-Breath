@@ -80,7 +80,7 @@ describe("reverseName and locateMe", () => {
     const fetch = vi.fn(async () => jsonResponse({ lat: 12.97, lon: 77.59, label: "MG Road, Bengaluru" }));
     vi.stubGlobal("fetch", fetch);
     expect(await locateMe()).toEqual({ lat: 12.9716, lon: 77.5946, label: "MG Road, Bengaluru", accuracy_m: 9 });
-    expect(String((fetch.mock.calls[0] as unknown[])[0])).toBe("/api/v1/geocode/reverse?lat=12.97160&lon=77.59460&lang=en");
+    expect(String((fetch.mock.calls[0] as unknown[])[0])).toBe("/api/v1/geocode/reverse?lat=12.97200&lon=77.59500&lang=en");
   });
   it("refuses a fix outside India", async () => {
     fakeGeo([{ lat: 51.5, lon: -0.12 }]);
