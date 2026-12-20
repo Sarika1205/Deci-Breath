@@ -249,6 +249,11 @@ def format_ranges(ranges: Sequence[tuple[int, int]]) -> list[str]:
     return [f"{a}" if a == b else f"{a}-{b}" for a, b in ranges]
 
 
+MIRROR_POLL = timedelta(
+    minutes=10
+)  # how often to look for a newer published copy while ours is old
+
+
 def _http_mirror(url: str) -> Callable[[], bytes | None]:
     def fetch() -> bytes | None:
         from maunam.ingest.http import client  # lazy: keeps import-time light for tests
@@ -365,6 +370,7 @@ class AirService:
         self._thread: threading.Thread | None = None
         # Fetches the published snapshot (GitHub mirror); None = no mirror. Returns raw bytes.
         self.mirror_fetch: Callable[[], bytes | None] | None = None
+        self.last_mirror_check: datetime | None = None
         self.load_cache()
 
     @classmethod
@@ -484,9 +490,36 @@ class AirService:
         """What the background refresher runs: the due grid points (if any) and CPCB if due."""
 
         def run() -> bool:
-            return self._refresh(self.grid_plan(), cpcb_now=self._cpcb_due(self.clock()))
+            now = self.clock()
+            plan = self.grid_plan()
+            adopted = False
+            # Between scheduled attempts (including a long retry back-off), poll the published copy
+            # while our data is old: it is cheap and does not touch the shared IP's quota.
+            if plan is None and self._mirror_poll_due(now):
+                adopted = self._adopt_mirror(now, [])
+                if adopted:
+                    self.save_cache()
+            replaced = self._refresh(plan, cpcb_now=self._cpcb_due(now))
+            if adopted:
+                self.save_state()
+            return adopted or replaced
 
         return self._single_flight(run)
+
+    def _data_old(self, now: datetime) -> bool:
+        snap = self.snapshot
+        oldest = snap.oldest_fetch() if snap is not None else None
+        return (
+            oldest is None
+            or bool(self.failed.any())
+            or now - oldest > timedelta(hours=self.settings.fetch_hours)
+        )
+
+    def _mirror_poll_due(self, now: datetime) -> bool:
+        if self.mirror_fetch is None or not self._data_old(now):
+            return False
+        last = self.last_mirror_check
+        return last is None or now - last >= MIRROR_POLL
 
     def _single_flight(self, fn: Callable[[], bool]) -> bool:
         if not self._lock.acquire(blocking=False):
@@ -532,6 +565,7 @@ class AirService:
         """Use the published snapshot if it is fresh and newer than ours. True when adopted."""
         if self.mirror_fetch is None:
             return False
+        self.last_mirror_check = now
         try:
             blob = self.mirror_fetch()
             if not blob:
@@ -630,6 +664,8 @@ class AirService:
         nxt = self.next_grid_attempt_at()
         if nxt is not None and self.failures:
             wait = min(wait, max(60.0, (nxt - self.clock()).total_seconds() + 1))
+        if self.mirror_fetch is not None and self._data_old(self.clock()):
+            wait = min(wait, MIRROR_POLL.total_seconds())
         return wait
 
     def start(self) -> None:
