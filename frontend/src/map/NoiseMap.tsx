@@ -12,7 +12,8 @@ let maplibreOnce: Promise<typeof import("maplibre-gl")> | null = null;
 function loadMaplibre() {
   maplibreOnce ??= Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")])
     // The UMD bundle arrives as a default export under Vite; the types only declare named ones.
-    .then(([m]) => (m as unknown as { default?: typeof m }).default ?? m);
+    .then(([m]) => (m as unknown as { default?: typeof m }).default ?? m)
+    .catch((e) => { maplibreOnce = null; throw e; }); // a failed download may be retried
   return maplibreOnce;
 }
 
@@ -44,6 +45,10 @@ interface Props {
   focus?: { key: string; bbox: [number, number, number, number] } | null;
   /** Low-bandwidth: no animated transitions. */
   still?: boolean;
+  /** The map cannot be shown here (no WebGL, or the map code failed to download). */
+  onFail?: () => void;
+  /** MapLibre's own locate button (default on). Off where the page has its own "use my location". */
+  geolocate?: boolean;
 }
 
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -64,13 +69,13 @@ const point = (lon: number, lat: number, properties: Record<string, unknown>) =>
   ({ type: "Feature" as const, properties, geometry: { type: "Point" as const, coordinates: [lon, lat] } });
 
 export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins = [], routes, onPick, onFeature, onBandMissing, label = "Noise map",
-  places, cells, cellPeriod = "night", air, focus, still = false }: Props) {
+  places, cells, cellPeriod = "night", air, focus, still = false, onFail, geolocate = true }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const [loaded, setLoaded] = useState(false);
   const gridRef = useRef<{ grid: Float64Array; raster: Raster } | null>(null);
-  const handlers = useRef({ onPick, onFeature, onBandMissing });
-  handlers.current = { onPick, onFeature, onBandMissing };
+  const handlers = useRef({ onPick, onFeature, onBandMissing, onFail });
+  handlers.current = { onPick, onFeature, onBandMissing, onFail };
   const stillRef = useRef(still);
   stillRef.current = still;
 
@@ -81,14 +86,20 @@ export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins =
     let created: MLMap | null = null;
     void loadMaplibre().then((maplibregl) => {
     if (cancelled || !el.current) return;
-    const map = new maplibregl.Map({
-      container: el.current, style: paperStyle(dark), bounds: bbox, fitBoundsOptions: { padding: 20 },
-      attributionControl: { compact: true }, maxPitch: 0, dragRotate: false,
-      // MapLibre labels its focusable canvas as the map region; give it our name so there is exactly one.
-      locale: { "Map.Title": label },
-    });
+    let map: MLMap;
+    try {
+      map = new maplibregl.Map({
+        container: el.current, style: paperStyle(dark), bounds: bbox, fitBoundsOptions: { padding: 20 },
+        attributionControl: { compact: true }, maxPitch: 0, dragRotate: false,
+        // MapLibre labels its focusable canvas as the map region; give it our name so there is exactly one.
+        locale: { "Map.Title": label },
+      });
+    } catch {
+      handlers.current.onFail?.(); // typically "Failed to initialize WebGL"
+      return;
+    }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
-    map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "bottom-right");
+    if (geolocate) map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "bottom-right");
     map.touchZoomRotate.disableRotation();
     map.on("load", () => {
       const ramp = dark ? ISO_COLORS_DARK : ISO_COLORS;
@@ -154,7 +165,7 @@ export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins =
     }
     mapRef.current = map;
     created = map;
-    });
+    }).catch(() => { if (!cancelled) handlers.current.onFail?.(); });
     return () => { cancelled = true; created?.remove(); mapRef.current = null; setLoaded(false); };
     // bbox is stable per city; theme recreates the map
     // eslint-disable-next-line react-hooks/exhaustive-deps
