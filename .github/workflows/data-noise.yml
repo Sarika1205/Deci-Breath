@@ -55,7 +55,7 @@ jobs:
             echo "India.zip still has Last-Modified \`$LM\` and $BYTES bytes, as in data/india/SOURCE.json."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         if: steps.head.outputs.changed == 'true'
         with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/pyproject.toml }
 
