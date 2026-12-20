@@ -45,6 +45,11 @@ def _float(name: str, default: float) -> float:
     return float(raw) if raw else default
 
 
+# The snapshot GitHub Actions publishes every 3 h (.github/workflows/air-mirror.yml). Free APIs limit
+# by IP and Render shares its outbound IP with other tenants, so the server reads this copy first.
+DEFAULT_MIRROR_URL = "https://raw.githubusercontent.com/Sarika1205/Maunam/air-data/air_snapshot.npz"
+
+
 @dataclass(frozen=True)
 class AirSettings:
     refresh_enabled: bool = False
@@ -61,6 +66,7 @@ class AirSettings:
     cache_dir: Path | None = None
     cache_db: bool = False
     datagov_api_key: str | None = None
+    mirror_url: str | None = None
 
 
 def load_settings() -> AirSettings:
@@ -70,6 +76,9 @@ def load_settings() -> AirSettings:
     cache_db = db_flag != "0" if db_flag else os.environ.get("ENV", "dev") != "test"
     cache = os.environ.get("AIR_CACHE_DIR", "").strip()
     key = os.environ.get("DATAGOV_API_KEY", "").strip()
+    mirror = os.environ.get("AIR_MIRROR_URL")
+    if mirror is None:
+        mirror = "" if os.environ.get("ENV", "dev") == "test" else DEFAULT_MIRROR_URL
     return AirSettings(
         refresh_enabled=enabled,
         refresh_minutes=_int("AIR_REFRESH_MINUTES", 60),
@@ -85,4 +94,5 @@ def load_settings() -> AirSettings:
         cache_dir=Path(cache) if cache else None,
         cache_db=cache_db,
         datagov_api_key=key or None,
+        mirror_url=mirror.strip() or None,
     )
