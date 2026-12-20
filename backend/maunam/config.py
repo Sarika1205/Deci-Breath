@@ -48,9 +48,7 @@ class Settings(BaseSettings):
     # External services (all public, all cached, all identified politely)
     # Identifies the app to OpenStreetMap services as their usage policies ask: application name
     # and project URL (no personal contact details). Library default agents get blocked.
-    http_user_agent: str = (
-        "Anila/0.2 (open air and noise data for India; +https://github.com/Sarika1205/Maunam)"
-    )
+    http_user_agent: str = "Deci-Breath/0.2 (open air and noise data for India; +https://github.com/Sarika1205/Deci-Breath)"
     datagov_api_key: SecretStr | None = None
     overpass_url: str = "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
     nominatim_url: str = "https://nominatim.openstreetmap.org"

@@ -1,6 +1,6 @@
 # Privacy
 
-This page describes what Anila (including the Maunam noise layer) stores and why, for v2. It is
+This page describes what Deci-Breath (including the Maunam noise layer) stores and why, for v2. It is
 written with India's Digital Personal Data Protection Act, 2023 (DPDP Act) in mind; it is a
 maintainer's review, not legal advice, and has not been reviewed by a lawyer.
 
@@ -35,7 +35,7 @@ ID, role, language, and sign-in records in the audit log (IP address, time, acti
 **Readings you contribute:** your phone sends its position; the server snaps it to the centre
 of a 100 m grid square before anything is written. The exact coordinate is never stored. Only
 levels (LAeq, Lmax, duration, calibration offset), the time and the GPS accuracy are sent; no
-audio is recorded or transmitted. Map cells built only from Anila contributors are published
+audio is recorded or transmitted. Map cells built only from Deci-Breath contributors are published
 only once at least three different people have contributed there.
 
 **Complaints:** stored with location, time, category and your description. Photos are decoded,
@@ -74,11 +74,11 @@ Under the DPDP Act you can access, correct and erase your personal data, and wit
   their case as anonymous reports so a case is not erased by one person withdrawing.
 - Correct your name or language in Account. For anything else, or to raise a grievance, contact
   the maintainer through the GitHub repository (use a private security advisory for anything
-  sensitive). Anila is a volunteer project and has no appointed Data Protection Officer.
+  sensitive). Deci-Breath is a volunteer project and has no appointed Data Protection Officer.
 - **Consent:** contributing readings and filing complaints are opt-in actions, explained where
   the data is collected. Withdrawing consent means deleting the data above.
 - **Children:** accounts are intended for adults (18+). The DPDP Act requires verifiable
-  parental consent before processing children's data, which Anila does not implement; school
+  parental consent before processing children's data, which Deci-Breath does not implement; school
   projects should record through a teacher's account.
 
 ## Retention

@@ -1,4 +1,4 @@
-/* Anila — air & noise for India. Brand: ink #14172E, indigo #3A3F8F, periwinkle #9DB4FF,
+/* Deci-Breath — air & noise for India. Brand: ink #14172E, indigo #3A3F8F, periwinkle #9DB4FF,
    lavender #B8A1FF, sand #F4EFE6, slate #5B6178. AQI colours are CPCB's and never brand colours.
    On the noise layer (Maunam) one signal colour (vermilion) means one thing: over the legal limit. */
 
@@ -368,3 +368,13 @@ table.data caption { text-align: left; padding-bottom: 6px; }
 /* The title and the city picker share a row only when both fit, on every screen size. */
 .panel.controls .row-between { flex-wrap: wrap; }
 .panel.controls .map-title { flex: 1 1 14ch; }
+/* Small phones: the longer name still fits beside the language, theme and sign-in buttons. */
+@media (max-width: 400px) {
+  .topbar { padding-left: var(--s3); padding-right: var(--s3); gap: var(--s2); }
+  .brand { font-size: 1.05rem; gap: 6px; letter-spacing: -0.01em; }
+  .brand svg, .brand img { width: 24px; height: 24px; }
+  .topbar .tools { gap: 4px; }
+  .brand { white-space: nowrap; flex: none; }
+  .topbar .tools .nav-extra { max-width: 7ch; }
+  .topbar .tools .btn { padding-left: 8px; padding-right: 8px; }
+}

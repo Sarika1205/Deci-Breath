@@ -1,4 +1,4 @@
-"""Air quality for all of India (the "Anila" layer).
+"""Air quality for all of India (the "Deci-Breath" layer).
 
 Two sources, never mixed:
 

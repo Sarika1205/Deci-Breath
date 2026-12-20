@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [2.0.0] — Unreleased
 
+**Renamed (2026-12-21):** the product is now **Deci-Breath** (decibel + breath), replacing the
+working name Anila, and the GitHub repository is renamed to match ([ADR 0007](docs/adr/0007-rename-to-deci-breath.md)).
+Entries below that say "Anila" describe the same product before the rename.
+
 v2 renames the product to **Anila — air & noise for India**; **Maunam** stays the name of the
 noise layer, the repository and the Python package ([ADR 0001](docs/adr/0001-umbrella-brand-anila.md)).
 

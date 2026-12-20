@@ -18,7 +18,7 @@ dataset is out of date somewhere.
 - India's external outline shown on maps: **Datameet's composite India boundary** (CC BY 4.0),
   which follows the official claims, rather than an outline from a global dataset.
 - All boundaries are labelled **indicative** ("Boundaries are indicative and not authoritative")
-  in the map attribution and API metadata. Anila does not publish its own boundary claims.
+  in the map attribution and API metadata. Deci-Breath does not publish its own boundary claims.
 - The basemap (OpenFreeMap/OSM) is checked for how it renders disputed areas at India zoom
   levels; if it conflicts with the official outline, the outline layer is drawn on top.
 

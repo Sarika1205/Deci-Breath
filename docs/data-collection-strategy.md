@@ -1,4 +1,4 @@
-# Data collection strategy: how Anila gets data and stays up to date
+# Data collection strategy: how Deci-Breath gets data and stays up to date
 
 The question this page answers: *how do we collect data and keep the site updated — weather,
 satellite, traffic signals, mobile signals from each place?* For each source it gives an honest
@@ -15,7 +15,7 @@ a partnership exists: none does today.
 
 ## Summary
 
-| Source | What it gives | Verdict | Status in Anila |
+| Source | What it gives | Verdict | Status in Deci-Breath |
 |---|---|---|---|
 | Open-Meteo air quality (CAMS) | Modelled PM2.5, PM10, NO₂, SO₂, O₃, CO, ~0.4° grid | **Now** (non-commercial) | v2 (in review) |
 | CPCB CAAQMS via data.gov.in | Measured hourly station readings | **Free key** | v2 (in review), optional |
@@ -42,7 +42,7 @@ a partnership exists: none does today.
 
 - Keyless HTTP API serving Copernicus Atmosphere Monitoring Service model output; ~0.4° grid
   (tens of kilometres), hourly, with forecasts. Licence CC BY 4.0; attribute Open-Meteo and CAMS.
-- The free tier is for **non-commercial use, under 10,000 calls per day**. Anila must cache by
+- The free tier is for **non-commercial use, under 10,000 calls per day**. Deci-Breath must cache by
   grid cell and hour and stay non-commercial, or move to a paid plan or a self-hosted Open-Meteo.
 - It is a model, not a measurement. It cannot see a single road, construction site or local
   fire. See [ADR 0003](adr/0003-modelled-air-open-meteo.md).
@@ -54,7 +54,7 @@ a partnership exists: none does today.
   locations"): <https://www.data.gov.in/resource/real-time-air-quality-index-various-locations>.
 - Needs a free data.gov.in API key. Licence: Government Open Data License – India (GODL).
 - It is an **hourly rolling snapshot with no history**: if we do not fetch it, that hour is gone
-  for us. Anila must archive each snapshot itself (hashed, append-only) to build a time series.
+  for us. Deci-Breath must archive each snapshot itself (hashed, append-only) to build a time series.
 - Measured, but station siting, gaps and instrument status are outside our control; values are
   shown as station readings with their timestamp.
 
@@ -105,7 +105,7 @@ a partnership exists: none does today.
   its usage policy is for light use. v1 used it only for one-off snapshots.
 - **Boundaries:** geoBoundaries ADM2 (ODbL, 736 districts in the release checked) for
   aggregation; India's external outline must follow the official claims (Survey of India;
-  legal sensitivity under the Criminal Law Amendment Act, 1961), so Anila uses Datameet's
+  legal sensitivity under the Criminal Law Amendment Act, 1961), so Deci-Breath uses Datameet's
   composite India boundary (CC BY 4.0) and labels all boundaries indicative. See
   [ADR 0006](adr/0006-map-boundary-policy.md).
 
@@ -134,7 +134,7 @@ What we do instead:
 - **Raw carrier location or signal data is not available** to third parties. Telecom licence
   conditions and the Telecommunications Act, 2023 restrict disclosure of subscriber and network
   data, and the Digital Personal Data Protection Act, 2023 requires consent for processing
-  personal data. Location traces are personal data. Anila will not seek, buy or accept such data.
+  personal data. Location traces are personal data. Deci-Breath will not seek, buy or accept such data.
 - **OpenCelliD** (<https://opencellid.org/>) publishes crowd-sourced cell-tower locations under
   CC BY-SA 4.0. Tower density is at best a rough proxy for built-up density and is not used in
   any published number; the share-alike licence would also apply to derived data.
@@ -153,9 +153,9 @@ What we do instead:
 
 ### NoiseCapture — now; partnership would help
 
-- The NoiseCapture India export (Université Gustave Eiffel / CNRS, ODbL) is Anila's main noise
+- The NoiseCapture India export (Université Gustave Eiffel / CNRS, ODbL) is Deci-Breath's main noise
   source. A partnership could mean pointing Indian volunteers to NoiseCapture campaigns and
-  sharing calibration results, so that data collected for Anila is also open there. Not yet
+  sharing calibration results, so that data collected for Deci-Breath is also open there. Not yet
   approached.
 
 ### Low-cost PM sensor kits — partnership
@@ -177,7 +177,7 @@ What we do instead:
 ### CPCB NANMN real-time noise — partnership or RTI
 
 - CPCB runs 70 real-time noise stations in 7 cities, but there is **no public API**. The
-  data.gov.in noise tables Anila uses stop at 2020.
+  data.gov.in noise tables Deci-Breath uses stop at 2020.
 - Route: a data-sharing MoU with CPCB, or an RTI request for station coordinates and hourly or
   daily Leq series, published back as open data with CPCB credited.
 

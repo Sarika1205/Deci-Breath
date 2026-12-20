@@ -106,8 +106,8 @@ def test_user_agent_names_the_app_and_project_not_a_person(live: _Upstream) -> N
     live.nominatim["/search"] = (200, [{"lat": "1", "lon": "2", "display_name": "x"}])
     geocode.search("anything")
     ua = live.calls[0].headers["user-agent"]
-    assert ua.startswith("Anila/")
-    assert "https://github.com/Sarika1205/Maunam" in ua
+    assert ua.startswith("Deci-Breath/")
+    assert "https://github.com/Sarika1205/Deci-Breath" in ua
     assert "@" not in ua and "python-httpx" not in ua
 
 

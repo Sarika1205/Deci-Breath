@@ -19,14 +19,14 @@ const BADGE: Record<string, "official" | "crowd" | "simulated" | "modelled"> = {
 const DELHI = "lat=28.61&lon=77.21";
 /** Public, read-only endpoints anyone can open to check a number: [i18n key, URL, download file name]. */
 const VERIFY: [string, string, string][] = [
-  ["airAt", `/api/v1/air/at?${DELHI}`, "anila-air-new-delhi.json"],
-  ["airGrid", "/api/v1/air/grid", "anila-air-india-grid.json"],
-  ["airStations", "/api/v1/air/stations", "anila-air-cpcb-stations.json"],
-  ["places", "/api/v1/places?limit=500", "anila-noise-places.json"],
-  ["placeAt", `/api/v1/places/at?${DELHI}`, "anila-noise-new-delhi.json"],
-  ["noiseStations", "/api/v1/stations", "anila-noise-cpcb-stations.json"],
-  ["sources", "/api/v1/sources", "anila-sources.json"],
-  ["legal", "/api/v1/legal", "anila-limits.json"],
+  ["airAt", `/api/v1/air/at?${DELHI}`, "deci-breath-air-new-delhi.json"],
+  ["airGrid", "/api/v1/air/grid", "deci-breath-air-india-grid.json"],
+  ["airStations", "/api/v1/air/stations", "deci-breath-air-cpcb-stations.json"],
+  ["places", "/api/v1/places?limit=500", "deci-breath-noise-places.json"],
+  ["placeAt", `/api/v1/places/at?${DELHI}`, "deci-breath-noise-new-delhi.json"],
+  ["noiseStations", "/api/v1/stations", "deci-breath-noise-cpcb-stations.json"],
+  ["sources", "/api/v1/sources", "deci-breath-sources.json"],
+  ["legal", "/api/v1/legal", "deci-breath-limits.json"],
 ];
 const SECTIONS: [string, string][] = [["data-air-now", "data.liveTitle"], ["data-datasets", "sources.datasets"], ["data-verify", "data.verifyTitle"], ["data-naqi", "data.naqiTitle"], ["data-limits", "data.limitsTitle"]];
 

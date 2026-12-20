@@ -8,7 +8,7 @@ test.describe("administration", () => {
     if (isMobile) {
       // The phone bottom bar holds the five core tools; Admin is reached from the account page.
       await accountLink(page).click();
-      await page.getByRole("navigation", { name: "More in Anila" }).getByRole("link", { name: "Admin" }).click();
+      await page.getByRole("navigation", { name: "More in Deci-Breath" }).getByRole("link", { name: "Admin" }).click();
     } else {
       await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Admin" }).click();
     }

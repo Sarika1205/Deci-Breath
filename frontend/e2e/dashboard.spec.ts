@@ -42,8 +42,8 @@ test.describe("official dashboard", () => {
     await loginAs(page, "official");
     if (isMobile) {
       await accountLink(page).click();
-      await expect(page.getByRole("navigation", { name: "More in Anila" }).getByRole("link", { name: "Admin" })).toHaveCount(0);
-      await page.getByRole("navigation", { name: "More in Anila" }).getByRole("link", { name: "Dashboard" }).click();
+      await expect(page.getByRole("navigation", { name: "More in Deci-Breath" }).getByRole("link", { name: "Admin" })).toHaveCount(0);
+      await page.getByRole("navigation", { name: "More in Deci-Breath" }).getByRole("link", { name: "Dashboard" }).click();
     } else {
       await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Dashboard" }).click();
     }
