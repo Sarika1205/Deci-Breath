@@ -100,3 +100,28 @@ def test_quiet_route_endpoint(client: Any, seeded_city: str) -> None:
     assert r.status_code == 200, r.text
     routes = r.json()["routes"]
     assert routes and routes[0]["geometry"]["coordinates"][0] == [80.24, 13.05]
+
+
+def test_geocode_route_is_india_wide_and_reverse_never_fails(
+    client: object, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typing import Any
+
+    c: Any = client
+    r = c.get("/api/v1/geocode?q=Pune%20station")  # no city: all of India
+    assert r.status_code == 200
+    assert r.json()[0]["label"]
+    assert c.get("/api/v1/geocode?q=Adyar&city=chennai").status_code == 200
+    assert c.get("/api/v1/geocode?q=Adyar&city=atlantis").status_code == 404
+    rv = c.get("/api/v1/geocode/reverse?lat=18.52&lon=73.85")
+    assert rv.status_code == 200
+    assert rv.json()["label"] == geocode.STUB_REVERSE_LABEL
+
+    def boom(*_: object) -> None:
+        raise RuntimeError("nominatim down")
+
+    monkeypatch.setattr(geocode, "reverse_label", boom)
+    rv = c.get("/api/v1/geocode/reverse?lat=18.52&lon=73.85")
+    assert rv.status_code == 200
+    assert rv.json()["label"] == "18.5200°N, 73.8500°E"
+    assert c.get("/api/v1/geocode/reverse?lat=200&lon=1").status_code == 422

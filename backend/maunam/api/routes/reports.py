@@ -40,17 +40,36 @@ class PlaceOut(BaseModel):
 
 @router.get("/geocode", response_model=list[PlaceOut], dependencies=[ReadLimit])
 def search(
-    q: Annotated[str, Query(min_length=3, max_length=120)], city: str = "chennai"
+    response: Response,
+    q: Annotated[str, Query(min_length=3, max_length=120)],
+    city: str | None = None,
 ) -> list[PlaceOut]:
-    c = city_or_404(city)
+    """Address or place search anywhere in India; ``city`` (optional) keeps results inside it."""
+    viewbox = city_or_404(city).bbox if city else None
     try:
-        places = geocode.search(q, viewbox=c.bbox)
+        places = geocode.search(q, viewbox=viewbox)
     except Exception as exc:  # upstream unavailable: say so plainly
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,
-            "Address search is unavailable right now. Tap the map instead.",
+            "Address search is unavailable right now. Try again in a minute, or tap the map.",
         ) from exc
+    response.headers["Cache-Control"] = "public, max-age=3600"
     return [PlaceOut(lat=p.lat, lon=p.lon, label=p.label) for p in places]
+
+
+@router.get("/geocode/reverse", response_model=PlaceOut, dependencies=[ReadLimit])
+def reverse(
+    response: Response,
+    lat: Annotated[float, Query(ge=-90, le=90)],
+    lon: Annotated[float, Query(ge=-180, le=180)],
+) -> PlaceOut:
+    """A short place name for a point (for "use my location"); falls back to coordinates."""
+    try:
+        label = geocode.reverse_label(lat, lon)
+    except Exception:  # a name is a nicety; never fail the caller for it
+        label = None
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return PlaceOut(lat=lat, lon=lon, label=label or f"{lat:.4f}°N, {lon:.4f}°E")
 
 
 class ShareIn(Strict):

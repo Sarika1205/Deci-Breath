@@ -61,6 +61,7 @@ const en = {
     results: "Places found",
     none: "No place by that name yet.",
   },
+  addr: { placeholder: "Address, area or landmark (anywhere in India)", useMine: "Use my location", locating: "Finding you…", results: "Matching places", noResults: "No place in India matched. Try a nearby landmark, area or PIN code.", tooShort: "Type at least 3 letters.", searchFailed: "Address search failed. Try again.", change: "Change {{what}}", accuracy: "accurate to about {{n}} m", denied: "Location permission is off. Allow it for this site in your browser settings, or type an address.", unavailable: "Your device could not find its location. Type an address instead.", timeout: "Finding your location took too long. Try again outdoors, or type an address.", insecure: "Location works only on the secure (https) site.", unsupported: "This browser cannot share your location. Type an address instead." },
   place: {
     legend: "Coverage (phone recordings)",
     tier_modelled: "Good coverage",
