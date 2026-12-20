@@ -718,7 +718,9 @@ def test_mirror_setting(monkeypatch: pytest.MonkeyPatch) -> None:
     assert load_settings().mirror_url is None
     monkeypatch.setenv("ENV", "prod")
     assert load_settings().mirror_url == DEFAULT_MIRROR_URL
-    monkeypatch.setenv("AIR_MIRROR_URL", "")
+    monkeypatch.setenv("AIR_MIRROR_URL", "")  # an empty line in an uploaded .env: still the default
+    assert load_settings().mirror_url == DEFAULT_MIRROR_URL
+    monkeypatch.setenv("AIR_MIRROR_URL", "off")
     assert load_settings().mirror_url is None
 
 

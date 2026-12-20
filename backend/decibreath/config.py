@@ -9,7 +9,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # An empty variable (e.g. "SMTP_PORT=" from an uploaded .env) means "not set": use the default.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
     env: Literal["dev", "test", "prod"] = "dev"
     database_url: str = "postgresql+psycopg://decibreath:decibreath@localhost:5433/decibreath"

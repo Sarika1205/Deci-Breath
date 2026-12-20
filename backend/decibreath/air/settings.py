@@ -78,8 +78,11 @@ def load_settings() -> AirSettings:
     cache_db = db_flag != "0" if db_flag else os.environ.get("ENV", "dev") != "test"
     cache = os.environ.get("AIR_CACHE_DIR", "").strip()
     key = os.environ.get("DATAGOV_API_KEY", "").strip()
-    mirror = os.environ.get("AIR_MIRROR_URL")
-    if mirror is None:
+    # Unset or empty: the published copy (off in tests). "off" (or "0") turns it off.
+    mirror = os.environ.get("AIR_MIRROR_URL", "").strip()
+    if mirror.lower() in ("off", "0", "none"):
+        mirror = ""
+    elif not mirror:
         mirror = "" if os.environ.get("ENV", "dev") == "test" else DEFAULT_MIRROR_URL
     return AirSettings(
         refresh_enabled=enabled,

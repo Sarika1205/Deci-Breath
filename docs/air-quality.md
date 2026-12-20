@@ -286,6 +286,6 @@ API request limit exceeded" after only 50 of our calls). `.github/workflows/air-
 fetches the full snapshot every 3 hours from a GitHub runner and publishes it as one file on the
 `air-data` branch (force-pushed, single commit). The server reads that file first
 (`AIR_MIRROR_URL`, default `https://raw.githubusercontent.com/Sarika1205/Deci-Breath/air-data/air_snapshot.npz`;
-empty disables it) and uses it if its oldest point is younger than `AIR_FETCH_HOURS` and newer than
+`off` disables it) and uses it if its oldest point is younger than `AIR_FETCH_HOURS` and newer than
 what it already has. Otherwise it falls back to calling Open-Meteo itself, as before. The data and
 its provenance are unchanged: modelled CAMS values via Open-Meteo, CC BY 4.0.
