@@ -283,12 +283,12 @@
     "cells/yamunanagar.json": "d402c51c93ad8710fda019099d124d56a224abd373a95402d395404d46f44552",
     "cells/yavatmal.json": "4e98c0fe5244b93db9239242f296dac74b63c4846a718bf7d6ac4e09cd18ff54",
     "cells/ysr-kadapa.json": "32fbcae7e389804ba8e9c8ba99bf7518db444391e652ffeba0c49fa22abd73ef",
-    "places.json": "c897ed960fc100db2aea8f08919cf01ef3141966430922eeb960bef9b1cef1ce"
+    "places.json": "66450c7edc4d049f3c5ece6d8666435dc1efd3561bf1958e0a7f769ee2955147"
   },
   "attribution": "Contains NoiseCapture data © Université Gustave Eiffel / CNRS (noise-planet.org), ODbL 1.0",
   "bytes": 65241436,
   "citation": "Picaut et al., \"An open-science crowdsourcing approach for producing community noise maps using smartphones\", Building and Environment 148 (2019) 20–33",
-  "code_sha": "3468dbb20f8655b3e4335dff13506248d9acb74f",
+  "code_sha": "38ee6f992da548c86b45219b3bc0860a200225d9",
   "last_modified": "Mon, 14 Jul 2025 11:26:20 GMT",
   "licence": "ODbL-1.0",
   "params": {
