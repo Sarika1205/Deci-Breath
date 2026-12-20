@@ -63,7 +63,7 @@ def model_entry(service: AirService) -> dict[str, Any]:
             f"All of India: {n_total - n_named} grid points every 0.5° plus {n_named} city "
             f"centres; model grid about {RESOLUTION_DEG:g}° (~45 km)"
         ),
-        "updates": f"Fetched every {fetch_h:g} h (CAMS runs twice a day); 48 h forecast",
+        "updates": f"Fetched every {fetch_h:g} h (CAMS runs twice a day); forecast up to 48 h",
         "live": {
             "status": status,
             "service_status": service.status,
