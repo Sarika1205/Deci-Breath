@@ -23,7 +23,16 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 export const MAILPIT_URL = env.MAILPIT_URL ?? "http://localhost:8025";
 
 /** Every test starts past onboarding, so the dialog never covers the page. */
-export const test = base.extend<{ skipOnboarding: void }>({
+export const test = base.extend<{ skipOnboarding: void; offlinePhoton: void }>({
+  // The browser-side address fallback (Photon) must never reach the internet from tests: it answers
+  // "unavailable", so server-mocked outcomes stay what each test expects. Tests can override per page.
+  offlinePhoton: [
+    async ({ page }, use) => {
+      await page.route(/^https:\/\/photon\.komoot\.io\//, (route) => route.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
+      await use();
+    },
+    { auto: true },
+  ],
   skipOnboarding: [
     async ({ page }, use) => {
       // The map opens on the air layer (or the last one used); these journeys start on noise, as a returning user.
