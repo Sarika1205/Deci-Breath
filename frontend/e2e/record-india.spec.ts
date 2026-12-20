@@ -78,7 +78,7 @@ test.describe("record anywhere in India (mocked API)", () => {
     await expect(page.getByText("Hazratganj, Lucknow, Uttar Pradesh")).toBeVisible();
     await expect(page.getByText("from your phone, accurate to about 15 m")).toBeVisible();
     // The name lookup gets a ~100 m position, never the exact fix.
-    expect(calls.reverse).toEqual(["?lat=26.84700&lon=80.94600"]);
+    expect(calls.reverse).toEqual(["?lat=26.84700&lon=80.94600&lang=en"]);
 
     await measure(page);
     await page.getByRole("button", { name: "Submit reading" }).click();
@@ -181,7 +181,7 @@ test.describe("'Air & noise here' for any place in India (mocked API)", () => {
     await page.getByRole("button", { name: "Use my location" }).click();
     await expect(page).toHaveURL(/\/here\?lat=26\.84712&lon=80\.94617$/);
     await expect(page.getByText("Hazratganj, Lucknow, Uttar Pradesh")).toBeVisible();
-    expect(calls.reverse).toEqual(["?lat=26.84700&lon=80.94600"]);
+    expect(calls.reverse).toEqual(["?lat=26.84700&lon=80.94600&lang=en"]);
   });
 
   test("a coarse location is used for air but flagged for noise, with a hint to type the address", async ({ page }) => {
