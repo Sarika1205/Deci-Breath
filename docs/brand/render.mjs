@@ -21,10 +21,10 @@ const MONO = "'IBM Plex Mono', Consolas, monospace";
 
 // The mark (docs/brand/logo.svg, 64x64 units): an ear with a breeze curling into it, the noise
 // you hear and the air you breathe. Drawn on a 100-unit grid and scaled to 64.
-const MARK = `<rect width="64" height="64" rx="14" fill="${C.lav}"/>
-      <g transform="scale(0.64)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M38 80 C44 88 56 84 58 72 C60 62 74 56 74 40 C74 26 64 16 50 16 C36 16 28 26 28 40" stroke="${C.ink}" stroke-width="7"/>
-        <path d="M10 60 H40 C52 60 56 48 50 41 C45 36 38 40 42 47" stroke="${C.indigo}" stroke-width="6"/>
+const MARK = `<rect width="64" height="64" rx="14" fill="${C.ink}"/>
+      <g transform="scale(0.64) translate(4 -2)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M38 80 C44 88 56 84 58 72 C60 62 74 56 74 40 C74 26 64 16 50 16 C36 16 28 26 28 40" stroke="${C.sand}" stroke-width="9"/>
+        <path d="M10 60 H40 C52 60 56 48 50 41 C45 36 38 40 42 47" stroke="${C.peri}" stroke-width="8"/>
       </g>`;
 
 function card(W, H) {
