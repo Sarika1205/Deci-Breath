@@ -33,7 +33,9 @@ async def create(
     if city is None:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "Complaints are accepted for Chennai and Bengaluru for now.",
+            "Complaints are passed to the noise cells of Chennai and Bengaluru only for now. "
+            "Elsewhere in India, noise complaints go to your State Pollution Control Board "
+            "(a Pollution Control Committee in Union Territories).",
         )
     when = occurred_at if occurred_at.tzinfo else occurred_at.replace(tzinfo=UTC)
     now = datetime.now(UTC)

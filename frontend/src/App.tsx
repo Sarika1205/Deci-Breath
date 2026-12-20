@@ -46,7 +46,7 @@ export default function App() {
       <div className="shell">
         <header className="topbar">
           <NavLink to="/" className="brand" aria-label={t("app.home", { name: NAME })}><img src={ASSETS.logo} alt="" width={28} height={28} />{NAME}</NavLink>
-          <nav className="nav" aria-label="Main">
+          <nav className="nav" aria-label={t("nav.main")}>
             {links.map(([to, key, icon, extra]) => (
               <NavLink key={to} to={to} end={to === "/"} className={extra ? "nav-extra" : undefined}><Icon name={icon} />{t(key)}</NavLink>
             ))}

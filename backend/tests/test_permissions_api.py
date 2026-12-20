@@ -68,6 +68,20 @@ def test_complaints_cluster_into_cases_and_dedupe(login: Any, seeded_city: str) 
     assert far["case_ref"] != first["case_ref"]
 
 
+def test_complaint_outside_modelled_cities_is_explained(login: Any, seeded_city: str) -> None:
+    c = login("citizen")
+    lucknow = c.post(
+        "/api/v1/complaints", data={**COMPLAINT, "lat": "26.85", "lon": "80.95"}, headers=csrf(c)
+    )
+    assert lucknow.status_code == 422
+    assert "State Pollution Control Board" in lucknow.json()["detail"]
+
+
+def test_password_account_reports_has_password(login: Any) -> None:
+    c = login("citizen")
+    assert c.get("/api/v1/auth/me").json()["has_password"] is True
+
+
 def test_contribution_location_is_fuzzed(login: Any, seeded_city: str) -> None:
     c = login("contributor")
     r = c.post(
@@ -165,6 +179,8 @@ def test_official_case_workflow_and_evidence(login: Any, seeded_city: str) -> No
         headers=csrf(o),
     )
     assert ok.json()["previous"] == "new"
+    # triaged -> new is allowed, so the dashboard may offer an undo.
+    assert ok.json()["can_undo"] is True and "new" in ok.json()["allowed_next"]
     hs = o.get("/api/v1/dashboard/chennai/hotspots").json()
     assert hs
     pdf = o.get(f"/api/v1/dashboard/hotspots/{hs[0]['id']}/evidence.pdf")

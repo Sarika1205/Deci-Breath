@@ -29,6 +29,8 @@ class UserOut(BaseModel):
     email_verified: bool
     locale: str
     created_at: datetime
+    # False for accounts made with Google sign-in only: deleting them needs no password.
+    has_password: bool = True
 
 
 def user_out(u: object) -> UserOut:
@@ -47,6 +49,7 @@ def user_out(u: object) -> UserOut:
                 )
             },
             "email_verified": getattr(u, "email_verified_at", None) is not None,
+            "has_password": getattr(u, "password_hash", None) is not None,
         }
     )
 

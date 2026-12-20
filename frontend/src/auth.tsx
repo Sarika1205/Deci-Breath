@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, post } from "./lib/api";
 
 export type Role = "citizen" | "contributor" | "official" | "admin";
-export interface User { id: string; email: string; display_name: string; role: Role; organisation: string | null; email_verified: boolean; locale: string }
+export interface User { id: string; email: string; display_name: string; role: Role; organisation: string | null; email_verified: boolean; locale: string; /** false for accounts made with Google sign-in only. */ has_password?: boolean }
 
 interface AuthState { user: User | null; ready: boolean; setUser: (u: User | null) => void; refresh: () => Promise<void>; signOut: () => Promise<void> }
 const Ctx = createContext<AuthState>({ user: null, ready: false, setUser: () => undefined, refresh: async () => undefined, signOut: async () => undefined });

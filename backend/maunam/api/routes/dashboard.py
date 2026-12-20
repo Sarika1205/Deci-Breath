@@ -245,7 +245,15 @@ def update_case(
         to_status=body.status.value,
     )
     db.commit()
-    return {"id": case.id, "ref": case.ref, "status": case.status.value, "previous": previous.value}
+    return {
+        "id": case.id,
+        "ref": case.ref,
+        "status": case.status.value,
+        "previous": previous.value,
+        # Undo is offered only when the workflow allows moving straight back (resolved -> action_taken isn't).
+        "can_undo": previous != case.status and previous in TRANSITIONS[case.status],
+        "allowed_next": sorted(s.value for s in TRANSITIONS[case.status]),
+    }
 
 
 @router.get("/photos/{name}", include_in_schema=False)

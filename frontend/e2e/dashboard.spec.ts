@@ -18,7 +18,7 @@ test.describe("official dashboard", () => {
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { name: "Noise cell dashboard" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Triage queue" })).toBeVisible();
-    const caseButton = page.getByRole("button", { name: /\d+ reports$/ }).first();
+    const caseButton = page.getByRole("button", { name: /\d+ reports?$/ }).first();
     await expect(caseButton).toBeVisible({ timeout: 15_000 });
     await caseButton.click();
     await expect(caseButton).toHaveAttribute("aria-expanded", "true");
