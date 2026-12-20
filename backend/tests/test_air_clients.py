@@ -41,6 +41,8 @@ def _client(handler: Any, **kw: Any) -> openmeteo.OpenMeteoClient:
     c = openmeteo.OpenMeteoClient(
         httpx.Client(transport=httpx.MockTransport(handler)),
         pause_s=kw.pop("pause_s", 0.5),
+        calls_per_minute=kw.pop("calls_per_minute", 0),
+        rand=kw.pop("rand", lambda: 0.0),
         sleep=sleeps.append,
         **kw,
     )
@@ -58,10 +60,12 @@ def test_batches_parse_into_arrays() -> None:
     assert q["latitude"] == ["10.00,10.50"]
     assert q["timezone"] == ["Asia/Kolkata"]
     assert q["past_days"] == ["1"]
-    assert q["forecast_days"] == ["2"]
+    assert q["forecast_days"] == ["3"]  # always ≥ 48 h past the current hour
     assert set(q["hourly"][0].split(",")) == set(openmeteo.VARIABLES)
     assert data.ok.all()
     assert data.calls == 3
+    assert data.locations == 5  # Open-Meteo weights a request by its coordinates
+    assert not data.failed_mask().any()
     assert data.times[0].isoformat() == "2026-12-19T00:00:00+05:30"
     assert data.values["pm25"].shape == (5, 48)
     assert data.values["pm25"][4, 3] == pytest.approx(22.0)
@@ -202,3 +206,135 @@ def test_cpcb_parsing_edge_cases() -> None:
     ]
     assert cpcb.group_records(rows) == []
     assert cpcb.Station("s", "c", "st", 1, 2, None).max_subindex() == (None, None)
+
+
+# ---------------------------------------------------------------- rate limits (HTTP 429)
+
+
+def _fake_time() -> tuple[list[float], Any, Any]:
+    """A monotonic clock that advances by whatever is slept."""
+    now = [0.0]
+    slept: list[float] = []
+
+    def sleep(s: float) -> None:
+        slept.append(s)
+        now[0] += s
+
+    return slept, sleep, lambda: now[0]
+
+
+def _limited(n_ok: int, response: httpx.Response) -> tuple[list[httpx.Request], Any]:
+    """The first ``n_ok`` requests succeed, every later one gets ``response``."""
+    calls: list[httpx.Request] = []
+    ok = _ok_handler([])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return ok(request) if len(calls) <= n_ok else response
+
+    return calls, handler
+
+
+def test_retry_after_header_is_honoured_with_jitter() -> None:
+    state = {"n": 0}
+    ok = _ok_handler([])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        state["n"] += 1
+        if state["n"] == 1:
+            return httpx.Response(429, headers={"Retry-After": "7"})
+        return ok(request)
+
+    c = _client(handler, rand=lambda: 1.0, jitter=0.5)
+    data = c.fetch([(20.0, 77.0)])
+    assert data.ok.all() and not data.rate_limited
+    assert c.sleeps == [pytest.approx(10.5)]  # type: ignore[attr-defined]  # 7 s + 50% jitter
+
+
+def test_minutely_limit_without_header_waits_a_minute() -> None:
+    state = {"n": 0}
+    ok = _ok_handler([])
+    reason = {"error": True, "reason": "Minutely API request limit exceeded. Try again soon."}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        state["n"] += 1
+        return httpx.Response(429, json=reason) if state["n"] == 1 else ok(request)
+
+    c = _client(handler)
+    assert c.fetch([(20.0, 77.0)]).ok.all()
+    assert c.sleeps == [60.0]  # type: ignore[attr-defined]
+
+
+def test_hourly_or_daily_limit_abandons_the_refresh_at_once() -> None:
+    body = {"error": True, "reason": "Hourly API request limit exceeded. Please try again later."}
+    calls, handler = _limited(1, httpx.Response(429, json=body))
+    c = _client(handler, batch_size=2)
+    data = c.fetch([(10.0 + i, 77.0) for i in range(6)], labels=[400, 401, 402, 403, 404, 405])
+    assert len(calls) == 2  # no retry, and the third batch is never sent
+    assert data.rate_limited
+    assert list(data.ok) == [True, True, False, False, False, False]
+    assert list(data.failed_mask()) == [False, False, True, True, True, True]
+    assert data.errors == [
+        "points 402-403: HTTP 429: Hourly API request limit exceeded. Please try again later.; "
+        "points 404-405 not tried"
+    ]
+
+
+def test_persistent_429_stops_after_the_retries_of_one_batch() -> None:
+    calls, handler = _limited(1, httpx.Response(429))
+    c = _client(handler, batch_size=1, retries=2, backoff_s=1.0)
+    data = c.fetch([(10.0, 77.0), (11.0, 77.0), (12.0, 77.0)])
+    assert len(calls) == 4  # batch 1 ok, batch 2 three times, batch 3 never
+    assert c.sleeps == [0.5, 1.0, 2.0]  # type: ignore[attr-defined]  # pace, then backoff
+    assert list(data.failed_mask()) == [False, True, True]
+    assert data.rate_limited
+    assert data.locations == 4
+    assert "not tried" in data.errors[0]
+
+
+def test_retry_after_longer_than_max_wait_gives_up() -> None:
+    calls, handler = _limited(0, httpx.Response(429, headers={"Retry-After": "3600"}))
+    c = _client(handler, max_wait_s=120)
+    data = c.fetch([(10.0, 77.0)])
+    assert len(calls) == 1 and c.sleeps == []  # type: ignore[attr-defined]
+    assert data.rate_limited and "3600" in data.errors[0]
+
+
+def test_time_budget_bounds_the_refresh() -> None:
+    slept, sleep, mono = _fake_time()
+    calls, handler = _limited(0, httpx.Response(503))
+    c = openmeteo.OpenMeteoClient(
+        httpx.Client(transport=httpx.MockTransport(handler)),
+        batch_size=1,
+        retries=5,
+        backoff_s=10.0,
+        pause_s=0,
+        calls_per_minute=0,
+        time_budget_s=35.0,
+        rand=lambda: 0.0,
+        sleep=sleep,
+        monotonic=mono,
+    )
+    data = c.fetch([(10.0, 77.0), (11.0, 77.0)])
+    assert slept == [10.0, 20.0]  # the next wait (40 s) would pass 35 s
+    assert len(calls) == 3
+    assert not data.ok.any() and data.failed_mask().all()
+    assert "time budget" in data.errors[0]
+
+
+def test_pacing_by_weighted_calls() -> None:
+    c = _client(_ok_handler([]), batch_size=50, pause_s=2.0, calls_per_minute=150)
+    c.fetch([(10.0 + i * 0.01, 77.0) for i in range(120)])
+    # 50 locations at 150/min → 20 s; the last batch of 20 → 8 s.
+    assert c.sleeps == [20.0, 8.0]  # type: ignore[attr-defined]
+
+
+def test_retry_after_parsing() -> None:
+    from datetime import UTC, datetime
+
+    now = datetime(2026, 12, 20, 6, 0, 0, tzinfo=UTC)
+    assert openmeteo.retry_after_s("30") == 30.0
+    assert openmeteo.retry_after_s("Sun, 20 Dec 2026 06:01:30 GMT", now) == 90.0
+    assert openmeteo.retry_after_s("Sun, 20 Dec 2026 05:00:00 GMT", now) == 0.0
+    assert openmeteo.retry_after_s(None) is None
+    assert openmeteo.retry_after_s("soon") is None

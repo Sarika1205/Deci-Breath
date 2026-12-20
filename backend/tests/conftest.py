@@ -84,6 +84,7 @@ TABLES = [
     "city",
     "data_source",
     "air_snapshot",
+    "air_refresh_state",
 ]
 
 
@@ -164,6 +165,6 @@ def seeded_city(clean_db: None, monkeypatch: pytest.MonkeyPatch) -> str:
     from maunam.ml import pipeline
     from maunam.seed_e2e import seed_synthetic_city
 
-    monkeypatch.setattr(pipeline, "reverse_label", lambda lat, lon: "Test Road, Test Nagar")
+    monkeypatch.setattr(pipeline, "reverse_label", lambda lat, lon, **_: "Test Road, Test Nagar")
     seed_synthetic_city("chennai")
     return "chennai"

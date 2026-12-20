@@ -1,9 +1,9 @@
 import type { GeoJSONSource, Map as MLMap } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
 import { useEffect, useRef, useState } from "react";
-import { api } from "../lib/api";
+import { api, ApiError } from "../lib/api";
 import { ISOPHONES, isophones, lerpGrid, toGrid, type Raster } from "../lib/contours";
-import { NAQI_CATEGORIES, NAQI_COLORS, resolveCategory } from "../lib/naqi";
+import { NAQI_CATEGORIES, NAQI_COLORS, NAQI_NONE, resolveCategory } from "../lib/naqi";
 import type { AirPoint, Cell, Place } from "../lib/places";
 import { ISO_COLORS, ISO_COLORS_DARK, paperStyle } from "./style";
 
@@ -12,7 +12,8 @@ let maplibreOnce: Promise<typeof import("maplibre-gl")> | null = null;
 function loadMaplibre() {
   maplibreOnce ??= Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")])
     // The UMD bundle arrives as a default export under Vite; the types only declare named ones.
-    .then(([m]) => (m as unknown as { default?: typeof m }).default ?? m);
+    .then(([m]) => (m as unknown as { default?: typeof m }).default ?? m)
+    .catch((e) => { maplibreOnce = null; throw e; }); // a failed download may be retried
   return maplibreOnce;
 }
 
@@ -31,7 +32,9 @@ interface Props {
   routes?: FeatureCollection | null;
   onPick?: (lon: number, lat: number) => void;
   onFeature?: (f: PickedFeature) => void;
-  onBandMissing?: (missing: boolean) => void;
+  /** Why no contours were drawn: false (drawn), "band" (too few measurements at this hour) or
+   *  "model" (the city's model is not built yet: the API answers 503). */
+  onBandMissing?: (missing: false | "band" | "model") => void;
   label?: string;
   /** India-wide noise coverage points, styled by tier. */
   places?: Place[];
@@ -44,14 +47,22 @@ interface Props {
   focus?: { key: string; bbox: [number, number, number, number] } | null;
   /** Low-bandwidth: no animated transitions. */
   still?: boolean;
+  /** The map cannot be shown here (no WebGL, or the map code failed to download). */
+  onFail?: () => void;
+  /** MapLibre's own locate button (default on). Off where the page has its own "use my location". */
+  geolocate?: boolean;
 }
 
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
-const surfaceCache = new Map<string, Promise<Raster | null>>();
+const surfaceCache = new Map<string, Promise<Raster | "model" | null>>();
 
-function getSurface(city: string, band: string): Promise<Raster | null> {
+/** A city's surface for one band; "model" when the city has no model yet (503), null when the band is missing. */
+function getSurface(city: string, band: string): Promise<Raster | "model" | null> {
   const key = `${city}/${band}`;
-  if (!surfaceCache.has(key)) surfaceCache.set(key, api<Raster>(`/cities/${city}/surface/${band}`).catch(() => null));
+  if (!surfaceCache.has(key)) surfaceCache.set(key, api<Raster>(`/cities/${city}/surface/${band}`).catch((e) => {
+    if (e instanceof ApiError && e.status === 503) { surfaceCache.delete(key); return "model" as const; } // may be built later
+    return null;
+  }));
   return surfaceCache.get(key)!;
 }
 
@@ -64,13 +75,13 @@ const point = (lon: number, lat: number, properties: Record<string, unknown>) =>
   ({ type: "Feature" as const, properties, geometry: { type: "Point" as const, coordinates: [lon, lat] } });
 
 export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins = [], routes, onPick, onFeature, onBandMissing, label = "Noise map",
-  places, cells, cellPeriod = "night", air, focus, still = false }: Props) {
+  places, cells, cellPeriod = "night", air, focus, still = false, onFail, geolocate = true }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const [loaded, setLoaded] = useState(false);
   const gridRef = useRef<{ grid: Float64Array; raster: Raster } | null>(null);
-  const handlers = useRef({ onPick, onFeature, onBandMissing });
-  handlers.current = { onPick, onFeature, onBandMissing };
+  const handlers = useRef({ onPick, onFeature, onBandMissing, onFail });
+  handlers.current = { onPick, onFeature, onBandMissing, onFail };
   const stillRef = useRef(still);
   stillRef.current = still;
 
@@ -81,14 +92,20 @@ export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins =
     let created: MLMap | null = null;
     void loadMaplibre().then((maplibregl) => {
     if (cancelled || !el.current) return;
-    const map = new maplibregl.Map({
-      container: el.current, style: paperStyle(dark), bounds: bbox, fitBoundsOptions: { padding: 20 },
-      attributionControl: { compact: true }, maxPitch: 0, dragRotate: false,
-      // MapLibre labels its focusable canvas as the map region; give it our name so there is exactly one.
-      locale: { "Map.Title": label },
-    });
+    let map: MLMap;
+    try {
+      map = new maplibregl.Map({
+        container: el.current, style: paperStyle(dark), bounds: bbox, fitBoundsOptions: { padding: 20 },
+        attributionControl: { compact: true }, maxPitch: 0, dragRotate: false,
+        // MapLibre labels its focusable canvas as the map region; give it our name so there is exactly one.
+        locale: { "Map.Title": label },
+      });
+    } catch {
+      handlers.current.onFail?.(); // typically "Failed to initialize WebGL"
+      return;
+    }
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
-    map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "bottom-right");
+    if (geolocate) map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "bottom-right");
     map.touchZoomRotate.disableRotation();
     map.on("load", () => {
       const ramp = dark ? ISO_COLORS_DARK : ISO_COLORS;
@@ -132,7 +149,7 @@ export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins =
         "circle-stroke-width": ["match", ["get", "tier"], "sparse", 2, 1.5] } });
       map.addLayer({ id: "air-circle", type: "circle", source: "air", paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 4, 6, 9, 9, 16],
-        "circle-color": ["match", ["get", "cat"], NAQI_CATEGORIES[0], NAQI_COLORS.good, ...NAQI_CATEGORIES.slice(1).flatMap((c) => [c, NAQI_COLORS[c]]), "#9a9a9a"],
+        "circle-color": ["match", ["get", "cat"], NAQI_CATEGORIES[0], NAQI_COLORS.good, ...NAQI_CATEGORIES.slice(1).flatMap((c) => [c, NAQI_COLORS[c]]), NAQI_NONE],
         "circle-opacity": 0.85, "circle-stroke-color": ink, "circle-stroke-width": 0.6 } });
       map.addLayer({ id: "pins", type: "circle", source: "pins", paint: {
         "circle-radius": 8, "circle-color": ink, "circle-stroke-color": dark ? "#14172E" : "#F4EFE6", "circle-stroke-width": 3 } });
@@ -154,7 +171,7 @@ export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins =
     }
     mapRef.current = map;
     created = map;
-    });
+    }).catch(() => { if (!cancelled) handlers.current.onFail?.(); });
     return () => { cancelled = true; created?.remove(); mapRef.current = null; setLoaded(false); };
     // bbox is stable per city; theme recreates the map
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -170,10 +187,11 @@ export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins =
       return;
     }
     let raf = 0, cancelled = false;
-    getSurface(city, band).then((r) => {
+    getSurface(city, band).then((got) => {
       if (cancelled) return;
-      handlers.current.onBandMissing?.(r === null);
-      if (!r) return;
+      handlers.current.onBandMissing?.(got === "model" ? "model" : got === null ? "band" : false);
+      if (!got || got === "model") { setData(map, "iso", EMPTY); gridRef.current = null; return; }
+      const r = got;
       const target = toGrid(r);
       const prev = gridRef.current;
       const reduce = stillRef.current || matchMedia("(prefers-reduced-motion: reduce)").matches;

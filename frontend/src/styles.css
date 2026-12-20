@@ -105,12 +105,24 @@ main { min-width: 0; }
   .nav a { flex-direction: column; font-size: 0.7rem; gap: 2px; padding: 6px; }
   .nav a[aria-current="page"] { box-shadow: inset 0 2px 0 var(--ink); }
   .nav .nav-extra { display: none; }
+  /* Six slots (five tools + More) share 360 px: labels may wrap to two short lines instead of scrolling away. */
+  .nav > a, .nav .more > button { flex: 1 1 0; min-width: 0; white-space: normal; text-align: center; line-height: 1.15; }
   .topbar { gap: var(--s2); }
   .topbar .tools { min-width: 0; }
   .topbar .tools .nav-extra { max-width: 10ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   main { padding-bottom: 72px; }
 }
 @media (min-width: 761px) { .mobile-only { display: none !important; } }
+/* Phones: "More" in the bottom bar and the sheet of remaining pages it opens. */
+.more { display: flex; flex: 1 1 0; min-width: 0; }
+.more > button { font: inherit; font-size: 0.7rem; color: var(--ink-2); background: transparent; border: 0; border-radius: var(--r); padding: 6px; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; min-height: 44px; }
+.more > button.active { color: var(--ink); box-shadow: inset 0 2px 0 var(--ink); border-radius: 0; }
+.more > button svg { width: 18px; height: 18px; }
+.more-sheet { position: fixed; right: var(--s2); bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 35; list-style: none; margin: 0; padding: var(--s1); min-width: 200px; max-width: calc(100vw - 16px); background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r); box-shadow: var(--shadow); }
+.more-sheet a { display: flex; flex-direction: row !important; gap: var(--s2); align-items: center; font-size: 0.95rem !important; padding: 10px var(--s3) !important; min-height: 44px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.more-sheet a[aria-current="page"] { font-weight: 600; box-shadow: inset 3px 0 0 var(--ink) !important; }
+.more-sheet a:hover { background: var(--paper-2); }
+main:focus { outline: none; }
 
 .page { max-width: 1120px; margin: 0 auto; padding: var(--s6) var(--s4) var(--s8); width: 100%; }
 .page.narrow { max-width: 560px; }
@@ -152,6 +164,15 @@ input[type="checkbox"] { width: 20px; min-height: 20px; accent-color: var(--ink)
 .badge.official { color: var(--ink); }
 .badge.crowd { color: var(--ink-2); border-style: dashed; }
 .badge.simulated { color: var(--ink-3); border-style: dotted; background: repeating-linear-gradient(135deg, transparent 0 4px, var(--paper-2) 4px 8px); }
+.badge.modelled { color: var(--ink-2); border-style: dotted; }
+/* Data page: dataset facts as a compact two-column list. */
+.source-meta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 6px 0 0; }
+.source-meta dt { color: var(--ink-3); }
+.source-meta dd { margin: 0; overflow-wrap: anywhere; }
+.swatch-label { display: inline-flex; gap: 6px; align-items: center; }
+/* Map list view, air: sort and filter above the city table. */
+.air-list-tools { align-items: center; margin-bottom: 8px; }
+.air-list-tools input { flex: 1 1 160px; min-width: 0; }
 .badge.violation { color: var(--signal); }
 .badge svg { width: 11px; height: 11px; }
 
@@ -302,4 +323,28 @@ table.data caption { text-align: left; padding-bottom: 6px; }
 [data-low-data="on"] *, [data-low-data="on"] *::before, [data-low-data="on"] *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* Quiet routes: form first, then readable route cards (full-width buttons, wrapping text). */
+.routes-ends { display: grid; gap: var(--s2); }
+.routes-ends > .btn.ghost { justify-self: start; }
+.route-list { list-style: none; padding: 0; margin: var(--s3) 0; display: grid; gap: var(--s2); }
+.route-card { display: grid; gap: 4px; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r); padding: var(--s3); cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
+.route-card[aria-pressed="true"] { background: var(--paper-2); border-color: var(--ink); box-shadow: inset 3px 0 0 var(--accent); }
+.route-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.route-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px var(--s2); }
+
+/* Map page polish. */
+.eyebrow.keep-case { text-transform: none; letter-spacing: 0.04em; }
+.map-options { display: grid; gap: var(--s3); min-width: 0; }
+/* Desktop: keep the legend clear of the map attribution in the bottom-right corner. */
+@media (min-width: 761px) { .panel.legend { bottom: 40px; } }
+@media (max-width: 760px) {
+  /* Folded by default on phones: layer switch, search and the list button stay; time and layers open on demand. */
+  .panel.controls.folded .map-options { display: none; }
+  .panel.controls { gap: var(--s2); padding: var(--s2); }
+  .options-toggle { justify-self: start; min-height: 40px; }
+  /* The title and the city picker share a row only when both fit; otherwise the picker drops below. */
+  .panel.controls .row-between { flex-wrap: wrap; }
+  .panel.controls .map-title { font-size: 1.05rem; flex: 1 1 12ch; }
 }

@@ -68,6 +68,20 @@ def test_complaints_cluster_into_cases_and_dedupe(login: Any, seeded_city: str) 
     assert far["case_ref"] != first["case_ref"]
 
 
+def test_complaint_outside_modelled_cities_is_explained(login: Any, seeded_city: str) -> None:
+    c = login("citizen")
+    lucknow = c.post(
+        "/api/v1/complaints", data={**COMPLAINT, "lat": "26.85", "lon": "80.95"}, headers=csrf(c)
+    )
+    assert lucknow.status_code == 422
+    assert "State Pollution Control Board" in lucknow.json()["detail"]
+
+
+def test_password_account_reports_has_password(login: Any) -> None:
+    c = login("citizen")
+    assert c.get("/api/v1/auth/me").json()["has_password"] is True
+
+
 def test_contribution_location_is_fuzzed(login: Any, seeded_city: str) -> None:
     c = login("contributor")
     r = c.post(
@@ -77,6 +91,76 @@ def test_contribution_location_is_fuzzed(login: Any, seeded_city: str) -> None:
     ).json()
     assert (r["stored_lat"], r["stored_lon"]) != (13.050123, 80.240456)
     assert r["confidence"] <= 0.6 and r["provenance"] == "crowd"
+
+
+def test_contribution_outside_modelled_cities_is_stored_without_a_city(
+    login: Any, seeded_city: str
+) -> None:
+    from sqlalchemy import text
+
+    from maunam.db import new_session
+
+    c = login("contributor")
+    r = c.post(
+        "/api/v1/contributions",
+        json={**READING, "lat": 26.850123, "lon": 80.950456},  # Lucknow, not modelled
+        headers=csrf(c),
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["city"] is None and body["location_source"] == "gps"
+    assert (body["stored_lat"], body["stored_lon"]) != (26.850123, 80.950456)
+    with new_session() as db:
+        row = db.execute(
+            text("SELECT city_id, location_source FROM measurement WHERE id = :i"),
+            {"i": body["id"]},
+        ).one()
+    assert (row.city_id, row.location_source) == (None, "gps")
+    mine = c.get("/api/v1/contributions/mine").json()
+    assert mine[0]["id"] == body["id"] and mine[0]["city_id"] is None
+    # City-scoped views do not see it (and do not break on a NULL city).
+    o = login("official", email="o2@example.org")
+    assert o.get("/api/v1/dashboard/chennai/trends").status_code == 200
+
+
+def test_typed_address_contribution_is_coarse_and_marked(login: Any, seeded_city: str) -> None:
+    from sqlalchemy import text
+
+    from maunam.db import new_session
+
+    c = login("contributor")
+    typed = {k: v for k, v in READING.items() if k != "gps_accuracy_m"}
+    r = c.post("/api/v1/contributions", json={**typed, "location_source": "typed"}, headers=csrf(c))
+    assert r.status_code == 201, r.text
+    gps = c.post("/api/v1/contributions", json=READING, headers=csrf(c)).json()
+    assert r.json()["location_source"] == "typed"
+    assert r.json()["confidence"] < gps["confidence"]
+    from maunam.ml.pipeline import load_points
+
+    with new_session() as db:
+        acc = db.scalar(
+            text("SELECT accuracy_m FROM measurement WHERE id = :i"), {"i": r.json()["id"]}
+        )
+        pts = load_points(db, seeded_city)
+    assert acc == 250.0
+    # Only the GPS reading is used to train the model; the typed one has no device fix.
+    assert pts["track"].str.startswith("c:").sum() == 1
+
+
+@pytest.mark.parametrize(
+    ("change", "status"),
+    [
+        ({"lat": 51.5, "lon": -0.12}, 422),  # London: outside India
+        ({"gps_accuracy_m": 450}, 422),  # GPS too coarse: the app offers "type the address"
+        ({"gps_accuracy_m": None}, 422),  # a device fix must say how accurate it is
+    ],
+)
+def test_contribution_rejections(
+    login: Any, seeded_city: str, change: dict[str, Any], status: int
+) -> None:
+    c = login("contributor")
+    r = c.post("/api/v1/contributions", json={**READING, **change}, headers=csrf(c))
+    assert r.status_code == status, r.text
 
 
 def test_official_case_workflow_and_evidence(login: Any, seeded_city: str) -> None:
@@ -95,6 +179,8 @@ def test_official_case_workflow_and_evidence(login: Any, seeded_city: str) -> No
         headers=csrf(o),
     )
     assert ok.json()["previous"] == "new"
+    # triaged -> new is allowed, so the dashboard may offer an undo.
+    assert ok.json()["can_undo"] is True and "new" in ok.json()["allowed_next"]
     hs = o.get("/api/v1/dashboard/chennai/hotspots").json()
     assert hs
     pdf = o.get(f"/api/v1/dashboard/hotspots/{hs[0]['id']}/evidence.pdf")
@@ -133,8 +219,22 @@ def test_address_report(client: Any, seeded_city: str) -> None:
     assert r["zone"]["class"] == "silence"
     assert r["night"]["limit_db"] == 40
     assert r["day"]["level_db"] is not None and r["day"]["exceeds_by_db"] > 0
-    assert client.get("/api/v1/report", params={"lat": 28.6, "lon": 77.2}).status_code == 404
+    assert r["kind"] == "city" and r["zone"]["basis_code"] == "silence"
+    assert {"measured_noise", "air", "unknowns"} <= set(r)
+    # Anywhere else in India: an honest India report, never a legal verdict.
+    india = client.get("/api/v1/report", params={"lat": 28.6, "lon": 77.2})
+    assert india.status_code == 200
+    assert india.json()["kind"] == "india" and india.json()["zone"]["class"] == "unknown"
+    assert client.get("/api/v1/report", params={"lat": 51.5, "lon": -0.1}).status_code == 422
     share = client.post(
         "/api/v1/reports/share", json={"lat": 13.0525, "lon": 80.2402, "label": "Home"}
     ).json()
     assert client.get(f"/api/v1/reports/share/{share['slug']}").json()["label"] == "Home"
+    # Sharing works India-wide, but not outside India.
+    delhi = client.post(
+        "/api/v1/reports/share", json={"lat": 28.6139, "lon": 77.209, "label": "Delhi"}
+    )
+    assert delhi.status_code == 201
+    assert client.get(f"/api/v1/reports/share/{delhi.json()['slug']}").json()["lat"] == 28.6139
+    bad = {"lat": 51.5, "lon": -0.1, "label": "London"}
+    assert client.post("/api/v1/reports/share", json=bad).status_code == 422

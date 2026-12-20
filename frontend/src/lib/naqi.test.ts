@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestHours, categoryOf, minutesSince, normaliseCategory, resolutionKm, resolveCategory } from "./naqi";
+import { bestHours, categoryOf, minutesSince, NAQI_CATEGORIES, NAQI_RANGES, normaliseCategory, resolutionKm, resolveCategory } from "./naqi";
 
 describe("naqi", () => {
   it("maps index to CPCB bands", () => {
@@ -32,5 +32,15 @@ describe("naqi", () => {
     expect(resolutionKm(0.4)).toBe(45);
     expect(resolutionKm(undefined)).toBe(45);
     expect(resolutionKm(0.1)).toBe(10);
+  });
+});
+
+describe("NAQI ranges", () => {
+  it("print the same bands categoryOf uses", () => {
+    for (const c of NAQI_CATEGORIES) {
+      const [lo, hi] = NAQI_RANGES[c].split("–").map(Number);
+      expect(categoryOf(lo)).toBe(c);
+      expect(categoryOf(hi)).toBe(c);
+    }
   });
 });

@@ -45,7 +45,7 @@ test.describe("v2 against the real API", () => {
   test("air & noise here page degrades gracefully while air is warming up", async ({ page }) => {
     await page.goto("/here?lat=18.52&lon=73.85");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Is it healthy here?");
-    await expect(page.getByText("No phone measurements within 300 m. Help measure here.")).toBeVisible();
+    await expect(page.getByText("No noise measurements near here yet. You can add the first one with your phone.")).toBeVisible();
     await expect(page.locator("body")).not.toContainText(/over the limit/i);
   });
 });

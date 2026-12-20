@@ -6,13 +6,37 @@ export interface Place {
   id: string; name: string; name_local?: string | null; state: string; kind: string; tier: Tier;
   bbox: [number, number, number, number]; centroid: [number, number]; aliases?: string[];
   stats: { tracks: number; points: number; cells?: number; publishable_cells?: number; date_range: [string | null, string | null] | null };
+  /** Set by `/places/at`: how far the point is from this place's nearest measurement. */
+  match?: { distance_m: number; rule?: string } | null;
 }
 export interface PlaceList { items: Place[]; total: number }
 export interface Cells {
   place_id: string; columns: string[]; rows: (number | null)[][]; provenance: string; basis: string; attribution?: string;
 }
 export interface Cell { lon: number; lat: number; laeq_day: number | null; laeq_night: number | null; n_tracks_day: number; n_tracks_night: number; distance_m?: number }
-export interface PlaceAt { place: Place | null; nearest_cells: Cell[]; tier: Tier | null; note?: string | null }
+export interface PlaceAt { place: Place | null; nearest_cells: Cell[]; tier: Tier | null; note?: string | null; place_distance_m?: number | null }
+
+/** The published coverage rule (backend/maunam/india/rules.json; a backend test keeps these equal).
+ *  A tier needs BOTH enough separate recordings (phone tracks) and enough measured 150 m squares,
+ *  so many recordings at a few spots still count as thin data. Best tier first. */
+export const TIER_RULES: { tier: Tier; minTracks: number; minCells: number }[] = [
+  { tier: "modelled", minTracks: 100, minCells: 300 },
+  { tier: "measured", minTracks: 5, minCells: 20 },
+  { tier: "sparse", minTracks: 1, minCells: 0 },
+];
+
+/** The next tier up for a place and what it lacks, or null for the top tier. */
+export function nextTier(p: Pick<Place, "tier" | "stats">): { tier: Tier; minTracks: number; minCells: number; tracks: number; cells: number } | null {
+  const i = TIER_RULES.findIndex((r) => r.tier === p.tier);
+  if (i <= 0) return null;
+  return { ...TIER_RULES[i - 1], tracks: p.stats?.tracks ?? 0, cells: cellCount(p) };
+}
+
+/** Distance from a looked-up point to the matched place's nearest measurement, in metres. */
+export function placeDistance(at: Pick<PlaceAt, "place" | "place_distance_m">): number | null {
+  const d = at.place_distance_m ?? at.place?.match?.distance_m;
+  return typeof d === "number" && Number.isFinite(d) ? d : null;
+}
 
 export interface AirPoint {
   lat: number; lon: number; name?: string | null; naqi: number | null; category?: string | null; prominent?: string | null;
@@ -20,7 +44,7 @@ export interface AirPoint {
 }
 export interface AirGrid {
   provenance: string; model?: string; resolution_deg?: number; attribution?: string; generated_at?: string;
-  status?: "ok" | "degraded"; stale?: boolean; hour?: string; points: AirPoint[];
+  status?: "ok" | "degraded"; stale?: boolean; hour?: string; latest_hour?: string | null; units?: Record<string, string>; points: AirPoint[];
 }
 export interface AirAdvice { category?: string; label?: string; health_statement?: string; suggestion?: string; source?: string; disclaimer?: string }
 
@@ -42,14 +66,14 @@ export interface AirAt {
 }
 
 /** Outcome of an optional endpoint: data, "warming" (503 before first fetch) or "unavailable" (404, other errors). */
-export type Optional<T> = { kind: "ok"; data: T } | { kind: "warming" } | { kind: "unavailable" };
+export type Optional<T> = { kind: "ok"; data: T } | { kind: "warming" } | { kind: "unavailable"; status?: number };
 
 export async function optional<T>(path: string): Promise<Optional<T>> {
   try {
     return { kind: "ok", data: await api<T>(path) };
   } catch (e) {
     if (e instanceof ApiError && e.status === 503) return { kind: "warming" };
-    return { kind: "unavailable" };
+    return e instanceof ApiError ? { kind: "unavailable", status: e.status } : { kind: "unavailable" };
   }
 }
 
@@ -137,4 +161,19 @@ export const INDIA_BBOX: [number, number, number, number] = [68.1, 6.5, 97.4, 35
 /** Publishable 150 m cells for a place (the API calls it `publishable_cells`; older fixtures `cells`). */
 export function cellCount(p: Pick<Place, "stats">): number {
   return p.stats?.publishable_cells ?? p.stats?.cells ?? 0;
+}
+
+/** Display names of the pollutant keys the API uses (`pm25` is PM2.5, not "PM25"). */
+export const POLLUTANT_LABELS: Record<string, string> = { pm25: "PM2.5", pm10: "PM10", no2: "NO₂", o3: "O₃", so2: "SO₂", co: "CO", nh3: "NH₃" };
+export const pollutantLabel = (k: string | null | undefined): string => (k ? POLLUTANT_LABELS[k.toLowerCase()] ?? k.toUpperCase() : "");
+
+export type AirSort = "worst" | "name";
+/** The named (city) points of the air grid, filtered by name and sorted; `i` indexes into `points`.
+ *  The grid points between cities have no name, so a list of them would only show coordinates. */
+export function airCityRows(points: AirPoint[], sort: AirSort, q = ""): { p: AirPoint; i: number }[] {
+  const needle = fold(q);
+  const rows = points.map((p, i) => ({ p, i, name: p.name?.trim() ?? "" })).filter((r) => r.name && (!needle || fold(r.name).includes(needle)));
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "en");
+  rows.sort(sort === "name" ? byName : (a, b) => (b.p.naqi ?? -1) - (a.p.naqi ?? -1) || byName(a, b));
+  return rows.map(({ p, i }) => ({ p, i }));
 }

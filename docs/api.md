@@ -26,7 +26,7 @@ limit: `429` with `Retry-After`.
 | GET | `/cities/{id}/hotspots` | GeoJSON hotspots: rank, levels, exceedance, score |
 | GET | `/levels?lat&lon` | Modelled day/night Leq, uncertainty, zone, limit, confidence |
 | GET | `/stations?city=` | GeoJSON CPCB stations with readings by year/period |
-| GET | `/sources` | Every data source, licence and verification status |
+| GET | `/sources` | Every dataset, standard and service we use: licence, link, coverage, update cadence and status. Air rows (`kind: "air"`) carry the live state of the air service in `live` (snapshot time, points with data; CPCB stations say `not-configured` until a data.gov.in key is set) |
 
 Every level carries `provenance` (`official`, `crowd`, `simulated`). Crowd levels come from
 uncalibrated phones: treat them as indicative (±5 dB).

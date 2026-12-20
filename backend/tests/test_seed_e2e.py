@@ -20,7 +20,7 @@ def test_seed_is_idempotent_and_usable(
     from maunam.cli import main
     from maunam.ml import pipeline
 
-    monkeypatch.setattr(pipeline, "reverse_label", lambda lat, lon: "Test Road, Test Nagar")
+    monkeypatch.setattr(pipeline, "reverse_label", lambda lat, lon, **_: "Test Road, Test Nagar")
     assert main(["seed-e2e"]) == 0
     first = json.loads(capsys.readouterr().out)
     assert first["city"]["source"] == "synthetic"

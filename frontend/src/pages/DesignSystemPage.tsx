@@ -2,26 +2,30 @@ import { useState } from "react";
 import { DbNeedle } from "../components/DbNeedle";
 import { Icon, ICON_NAMES, Logo } from "../components/Icon";
 import { Badge, Db, Empty, ErrorState, Field, Meter, Segmented, Skeleton, useToast } from "../components/ui";
+import { NAME } from "../brand";
 import { ISOPHONES } from "../lib/contours";
 
-const TOKENS = ["--paper", "--paper-2", "--ink", "--ink-2", "--rule", "--signal", "--official", "--crowd"];
+const TOKENS = ["--paper", "--paper-2", "--paper-3", "--ink", "--ink-2", "--ink-3", "--rule", "--accent", "--signal", "--ok"];
 
 export default function DesignSystemPage() {
   const toast = useToast();
   const [seg, setSeg] = useState<"day" | "night">("night");
   return (
     <div className="page wide">
-      <span className="eyebrow">Maunam</span>
-      <h1>Design system</h1>
+      <span className="eyebrow">{NAME}</span>
+      <h1>{NAME} design system</h1>
       <p>Paper and ink, like a printed survey map. Vermilion is reserved for one meaning: a legal limit is broken.</p>
       <h2>Colour</h2>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>{TOKENS.map((v) =>
         <figure key={v} style={{ margin: 0 }}><div style={{ width: 96, height: 56, background: `var(${v})`, border: "1px solid var(--rule)" }} /><figcaption className="mono small">{v}</figcaption></figure>)}</div>
       <h3>Isophone ramp</h3>
-      <div style={{ display: "flex" }}>{ISOPHONES.map((d, i) => <div key={d} style={{ flex: 1, height: 32, background: `var(--iso-${i})` }}><span className="mono small" style={{ padding: 4 }}>{d}</span></div>)}</div>
+      {/* Labels sit under the swatches, on the page colour, so they keep full text contrast in both themes. */}
+      <div style={{ display: "flex" }}>{ISOPHONES.map((d, i) => <div key={d} style={{ flex: 1 }}>
+        <div style={{ height: 32, background: `var(--iso-${i + 1})` }} />
+        <span className="mono small">{d}</span></div>)}</div>
       <h2>Type</h2>
-      <p style={{ fontFamily: "var(--font-display)", fontSize: "2.4rem", margin: 0 }}>Fraunces — Night limit: 45 dB.</p>
-      <p style={{ fontFamily: "var(--font-ui)" }}>Schibsted Grotesk — This area averages 61 dB(A) after 10 pm.</p>
+      <p style={{ fontFamily: "var(--serif)", fontSize: "2.4rem", margin: 0 }}>Fraunces — Night limit: 45 dB.</p>
+      <p style={{ fontFamily: "var(--sans)" }}>Schibsted Grotesk — This area averages 61 dB(A) after 10 pm.</p>
       <p className="mono">IBM Plex Mono — 13.0418, 80.2337 · 61.4 dB</p>
       <h2>Logo and icons</h2>
       <Logo size={48} />

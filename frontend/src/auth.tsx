@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, post } from "./lib/api";
+import { api, hasSessionHint, post } from "./lib/api";
 
 export type Role = "citizen" | "contributor" | "official" | "admin";
-export interface User { id: string; email: string; display_name: string; role: Role; organisation: string | null; email_verified: boolean; locale: string }
+export interface User { id: string; email: string; display_name: string; role: Role; organisation: string | null; email_verified: boolean; locale: string; /** false for accounts made with Google sign-in only. */ has_password?: boolean }
 
 interface AuthState { user: User | null; ready: boolean; setUser: (u: User | null) => void; refresh: () => Promise<void>; signOut: () => Promise<void> }
 const Ctx = createContext<AuthState>({ user: null, ready: false, setUser: () => undefined, refresh: async () => undefined, signOut: async () => undefined });
@@ -15,6 +15,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const refresh = useCallback(async () => {
+    if (!hasSessionHint()) { setUser(null); setReady(true); return; }
     try { setUser(await api<User>("/auth/me")); } catch { setUser(null); } finally { setReady(true); }
   }, []);
   useEffect(() => { void refresh(); }, [refresh]);

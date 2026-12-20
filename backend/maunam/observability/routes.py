@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import text
 
+from maunam.cities import CITIES
 from maunam.config import get_settings
 from maunam.db import get_engine
 from maunam.observability import metrics
@@ -34,10 +35,15 @@ def _db_check() -> dict[str, Any]:
     with get_engine().connect() as conn:
         conn.execute(text("SET LOCAL statement_timeout = 1000"))
         conn.execute(text("SELECT 1"))
-        latest = conn.execute(
-            text("SELECT max(started_at) FROM pipeline_run WHERE is_current")
-        ).scalar()
-    return {"latency_ms": round((time.perf_counter() - started) * 1000, 1), "latest_run": latest}
+        rows = conn.execute(
+            text("SELECT city_id, started_at FROM pipeline_run WHERE is_current")
+        ).all()
+    latest = max((r[1] for r in rows), default=None)
+    return {
+        "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+        "latest_run": latest,
+        "built": sorted({str(r[0]) for r in rows}),
+    }
 
 
 @router.get("/api/health/deep")
@@ -58,10 +64,14 @@ def deep_health() -> JSONResponse:
             healthy = False
         else:
             age_h = (datetime.now(UTC) - latest).total_seconds() / 3600
+            # One city built and another not is "partial": the map works, but that city's
+            # surface, hotspots and report answer 503 until its model is built.
+            missing = [c for c in CITIES if c not in db["built"]]
             components["pipeline"] = {
-                "status": "ok",
+                "status": "partial" if missing else "ok",
                 "latest_run_at": latest.isoformat(),
                 "age_hours": round(age_h, 1),
+                "cities_missing": missing,
             }
     except FutureTimeout:
         components["database"] = {"status": "timeout", "timeout_s": DB_TIMEOUT_S}

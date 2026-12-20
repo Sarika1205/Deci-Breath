@@ -4,17 +4,18 @@ import { Icon, type IconName } from "./Icon";
 
 export type Provenance = "official" | "crowd" | "simulated";
 
-export function Badge({ kind }: { kind: Provenance | "violation" }) {
+export function Badge({ kind }: { kind: Provenance | "modelled" | "violation" }) {
   const { t } = useTranslation();
-  const icon: Record<string, IconName> = { official: "station", crowd: "mic", simulated: "warn", violation: "warn" };
+  const icon: Record<string, IconName> = { official: "station", crowd: "mic", simulated: "warn", modelled: "globe", violation: "warn" };
   const label = kind === "violation" ? t("common.over") : t(`common.${kind}`);
   return <span className={`badge ${kind}`}><Icon name={icon[kind]} />{label}</span>;
 }
 
 export function Skeleton({ lines = 3, height }: { lines?: number; height?: number }) {
+  const { t } = useTranslation();
   return (
     <div aria-busy="true" aria-live="polite" style={{ display: "grid", gap: 10 }}>
-      <span className="sr-only">Loading</span>
+      <span className="sr-only">{t("common.loading")}</span>
       {Array.from({ length: lines }, (_, i) => (
         <div key={i} className="skeleton" style={{ height: height ?? 14, width: `${90 - i * 17}%` }} />
       ))}

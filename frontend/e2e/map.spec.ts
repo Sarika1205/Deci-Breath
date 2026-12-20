@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { chooseCity, expect, openMapOptions, test } from "./fixtures";
 
 test.describe("noise map", () => {
   test("map loads with legend and time control", async ({ page }) => {
@@ -7,6 +7,12 @@ test.describe("noise map", () => {
     const map = page.getByRole("region", { name: "Noise map", exact: true });
     await expect(map).toHaveCount(1);
     await expect(map).toBeVisible();
+    // India-wide first: no city is assumed, and city-only controls wait for a choice.
+    await expect(page.getByRole("heading", { name: "Noise across India: phone measurements" })).toBeVisible();
+    await openMapOptions(page);
+    await expect(page.getByRole("status").filter({ hasText: "choose one above" })).toBeVisible();
+    await expect(page.getByText(/Too few measurements at this hour/)).toHaveCount(0);
+    await chooseCity(page);
     await expect(page.getByRole("radiogroup", { name: "Time of day" })).toBeVisible();
     await expect(page.getByRole("radio", { name: "Night" })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByRole("heading", { name: "How loud is it here, at night?" })).toBeVisible();
@@ -20,6 +26,8 @@ test.describe("noise map", () => {
 
   test("time control switches day, night and hour-by-hour with the keyboard", async ({ page }) => {
     await page.goto("/");
+    await chooseCity(page);
+    await openMapOptions(page);
     await page.getByRole("radio", { name: "Day" }).click();
     await expect(page.getByRole("heading", { name: "How loud is it here, at day?" })).toBeVisible();
     await page.getByRole("radio", { name: "By hour" }).click();
@@ -28,7 +36,7 @@ test.describe("noise map", () => {
     await slider.focus();
     await page.keyboard.press("ArrowLeft");
     await expect(slider).toHaveAttribute("aria-valuetext", "18:00 to 21:00");
-    await expect(page.getByRole("heading", { name: "How loud is it here, at 18:00?" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "How loud is it here at 18:00?" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Play through the day" })).toBeVisible();
     const cases = page.getByRole("checkbox", { name: "Complaint cases" });
     await expect(cases).not.toBeChecked();

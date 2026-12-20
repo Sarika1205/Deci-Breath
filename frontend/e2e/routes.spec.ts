@@ -1,46 +1,42 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
-/** Search on the report page and pick the nth result; returns the chosen point from the URL. */
-async function searchPlace(page: Page, query: string, nth: number) {
-  await page.goto("/report");
-  await page.getByLabel("Address or landmark in Chennai").fill(query);
-  await page.getByRole("button", { name: "Search" }).click();
-  const results = page.getByRole("list", { name: "Search results" }).getByRole("button");
-  await expect(results.nth(nth)).toBeVisible();
-  await results.nth(nth).click();
-  await expect(page).toHaveURL(/\/report\?lat=/);
-  const url = new URL(page.url());
-  return { lat: url.searchParams.get("lat")!, lon: url.searchParams.get("lon")! };
+/** Real backend (GEOCODER=stub, ROUTER=stub): type a place into one end and pick it by name. */
+async function choose(page: Page, end: "From" | "To", query: string, result: RegExp) {
+  const group = page.getByRole("group", { name: end, exact: true });
+  await group.getByRole("searchbox", { name: end }).fill(query);
+  await group.getByRole("button", { name: "Search" }).click();
+  await group.getByRole("list", { name: "Matching places" }).getByRole("button", { name: result }).first().click();
+  await expect(group).toContainText(result);
 }
 
 test.describe("quiet routes", () => {
-  test("quiet route between two searched points", async ({ page }) => {
-    const from = await searchPlace(page, "T. Nagar", 0);
-    const to = await searchPlace(page, "Mylapore", 1);
-    expect(to).not.toEqual(from);
+  test("quiet route between two typed places", async ({ page }) => {
+    await page.goto("/routes");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Walk the quieter way");
+    await choose(page, "From", "T. Nagar", /T\. Nagar/);
+    await choose(page, "To", "Adyar", /Adyar/);
+    await expect(page).toHaveURL(/\/routes\?from=80\.\d+,13\.\d+&to=80\.\d+,13\.\d+$/);
+    await expect(page.getByRole("radio", { name: "Day" })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("button", { name: "Find routes" }).click();
 
-    // The report links straight to routes with its place as the destination.
-    const routeLink = page.locator('main a[href^="/routes?to="]');
-    await expect(routeLink).toBeVisible({ timeout: 20_000 });
-    await routeLink.click();
-    await expect(page).toHaveURL(/\/routes\?to=80\.\d+,1[23]\.\d+$/);
-    await expect(page.getByText("Tap the map to set From.")).toBeVisible();
-
-    await page.goto(`/routes?from=${from.lon},${from.lat}&to=${to.lon},${to.lat}`);
-    const panel = page.getByRole("region", { name: "Walk the quieter way" });
-    await expect(panel).toContainText(`From: ${Number(from.lat).toFixed(4)}, ${Number(from.lon).toFixed(4)}`);
-    await expect(panel.getByRole("radio", { name: "Day" })).toHaveAttribute("aria-checked", "true");
-    await panel.getByRole("button", { name: "Find routes" }).click();
-    const routes = panel.getByRole("listbox", { name: "Routes" });
-    await expect(routes).toBeVisible({ timeout: 20_000 });
-    const options = routes.getByRole("option");
-    await expect(options.first()).toHaveAttribute("aria-selected", "true");
-    await expect(options.first()).toContainText("Average exposure");
-    await expect(options.first()).toContainText(/\d+ min · \d+\.\d km/);
-    if ((await options.count()) > 1) {
-      await options.nth(1).click();
-      await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
+    const list = page.getByRole("list", { name: "Routes" });
+    await expect(list).toBeVisible({ timeout: 20_000 });
+    const cards = list.getByRole("button");
+    await expect(cards.first()).toHaveAttribute("aria-pressed", "true");
+    await expect(cards.first()).toContainText(/\d+ min walk · \d+\.\d km/);
+    // Modelled when the Chennai model is built, measured otherwise; never a blank card.
+    await expect(cards.first()).toContainText(/Average noise|No noise/);
+    if ((await cards.count()) > 1) {
+      await cards.nth(1).click();
+      await expect(cards.nth(1)).toHaveAttribute("aria-pressed", "true");
     }
+  });
+
+  test("a link with only a destination asks for the start", async ({ page }) => {
+    await page.goto("/routes?to=80.25650,13.00120");
+    await expect(page.getByRole("group", { name: "To", exact: true })).toContainText(/Stub Road|13\.0012°N/);
+    await expect(page.getByText("Choose both From and To to find routes.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Find routes" })).toBeDisabled();
   });
 });

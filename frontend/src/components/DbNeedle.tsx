@@ -1,5 +1,8 @@
+import { useTranslation } from "react-i18next";
+
 /** Field-instrument needle: 30–100 dB arc, vermilion past the applicable limit. */
 export function DbNeedle({ level, limit = 55 }: { level: number | null; limit?: number }) {
+  const { t } = useTranslation();
   const min = 30, max = 100;
   const angle = (v: number) => -120 + ((Math.max(min, Math.min(max, v)) - min) / (max - min)) * 240;
   const pt = (deg: number, r: number) => {
@@ -13,7 +16,7 @@ export function DbNeedle({ level, limit = 55 }: { level: number | null; limit?: 
   };
   const a = level === null ? -120 : angle(level);
   return (
-    <svg viewBox="0 0 200 150" role="img" aria-label={level === null ? "Meter idle" : `${level.toFixed(0)} decibels`}>
+    <svg viewBox="0 0 200 150" role="img" aria-label={level === null ? t("record.meterIdle") : t("record.meterLevel", { n: level.toFixed(0) })}>
       <path d={arc(min, limit, 80)} stroke="var(--ink)" strokeWidth="2" fill="none" />
       <path d={arc(limit, max, 80)} stroke="var(--signal)" strokeWidth="4" fill="none" />
       {Array.from({ length: 15 }, (_, i) => min + i * 5).map((v) => {

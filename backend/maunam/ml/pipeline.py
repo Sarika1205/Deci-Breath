@@ -33,13 +33,15 @@ def load_points(db: Session, city_id: str) -> pd.DataFrame:
 
     `measurement.laeq_db` is already the corrected level (the app adds the user's calibration
     offset to every frame before it submits); `calibration_offset_db` only records which offset
-    was applied. It must not be added again here."""
+    was applied. It must not be added again here. Readings placed by a typed address
+    (`location_source = 'typed'`) have no device fix and are left out of training."""
     rows = db.execute(
         text(
             "SELECT ST_X(geom) AS lon, ST_Y(geom) AS lat, measured_at AS t, "
             "laeq_db AS laeq, "
             "COALESCE(track_ref, 'c:' || contributor_id::text) AS track "
-            "FROM measurement WHERE city_id = :c AND provenance = 'crowd'"
+            "FROM measurement WHERE city_id = :c AND provenance = 'crowd' "
+            "AND location_source IS DISTINCT FROM 'typed'"
         ),
         {"c": city_id},
     ).all()
@@ -191,7 +193,7 @@ def run_city(city_id: str, params: hotspots.HotspotParams | None = None) -> dict
             n_sensitive = len(s_tree.query(fp_utm, predicate="intersects")) if s_tree else 0
             fp = grid.utm_to_wgs84(fp_utm)
             c = fp.centroid
-            label = reverse_label(c.y, c.x) or f"Area near {c.y:.3f}°N, {c.x:.3f}°E"
+            label = reverse_label(c.y, c.x, max_parts=2) or f"Area near {c.y:.3f}°N, {c.x:.3f}°E"
             hs = Hotspot(
                 run_id=run.id,
                 city_id=city_id,

@@ -21,7 +21,7 @@ test.describe("administration", () => {
     const role = row.getByRole("combobox", { name: "Role for Role Target" });
     await expect(role).toHaveValue("citizen");
     await role.selectOption("contributor");
-    await expect(page.getByRole("status").getByText("Role set to contributor.")).toBeVisible();
+    await expect(page.getByRole("status").getByText("Role set to Contributor.")).toBeVisible();
     await expect(row.getByRole("combobox")).toHaveValue("contributor");
 
     await page.getByRole("radio", { name: "Audit log" }).click();
