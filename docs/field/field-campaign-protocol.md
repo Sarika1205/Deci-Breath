@@ -100,7 +100,7 @@ Do these steps in order, and finish them before the first measuring visit.
    ```
    python -m decibreath.field.campaign predict --sites ../data/field/site_plan.csv \
        --field-sites ../data/field/field_sites.csv \
-       --base-url https://maunam.onrender.com --out ../data/field/predictions.csv
+       --base-url https://deci-breath.onrender.com --out ../data/field/predictions.csv
    ```
 
    This calls the public `GET /api/v1/report?lat=&lon=` for every site and stores day/night

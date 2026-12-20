@@ -13,7 +13,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://maunam.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://deci-breath.onrender.com/api/:path*" },
     { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ]
 }

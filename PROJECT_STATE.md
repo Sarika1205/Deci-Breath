@@ -26,7 +26,7 @@ Verified:
   snapshot files matched `manifest.json`: the 2 CPCB CSVs were hashed with CRLF but committed with
   LF (they matched only in a Windows working tree; fixed in M1 with `.gitattributes`), and the 4
   OSM files had no hash.
-- Live demo responds: https://deci-breath.vercel.app (API on https://maunam.onrender.com). Bengaluru
+- Live demo responds: https://deci-breath.vercel.app (API on https://deci-breath.onrender.com). Bengaluru
   returns 503 (model never built on the host).
 
 Wrong or unproven at baseline:

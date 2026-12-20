@@ -7,7 +7,7 @@
     #    (a) what the app shows (masked where its uncertainty > 4.5 dB)
     python -m decibreath.field.campaign predict --sites data/field/site_plan.csv \
         --field-sites data/field/field_sites.csv \
-        --base-url https://maunam.onrender.com --out data/field/predictions.csv
+        --base-url https://deci-breath.onrender.com --out data/field/predictions.csv
     #    (b) the unmasked Gaussian-process posterior, rebuilt from the snapshots (no database;
     #        needs scikit-learn — CI runs it: .github/workflows/field-predictions.yml)
     python -m decibreath.field.campaign predict-offline --data-dir data \
@@ -1226,7 +1226,7 @@ def main(argv: list[str] | None = None) -> int:
     pr = sub.add_parser("predict", help="freeze the app's (masked) predictions at the sites")
     pr.add_argument("--sites", type=Path, default=Path("data/field/site_plan.csv"))
     pr.add_argument("--field-sites", type=Path, default=None, help="recorded GPS positions")
-    pr.add_argument("--base-url", default="https://maunam.onrender.com")
+    pr.add_argument("--base-url", default="https://deci-breath.onrender.com")
     pr.add_argument("--out", type=Path, default=Path("data/field/predictions.csv"))
     po = sub.add_parser(
         "predict-offline", help="unmasked GP predictions from the snapshots (needs scikit-learn)"
