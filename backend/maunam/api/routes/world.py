@@ -1,12 +1,15 @@
 """Public, read-only map data. No account needed; aggregates only."""
 
 import json
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
+from maunam.air import standards
+from maunam.air.catalogue import air_entries, static_entries
+from maunam.air.service import AirService, get_air_service
 from maunam.api.http_cache import cached_json, public_cache
 from maunam.auth.deps import DB, ReadLimit
 from maunam.cities import CITIES, CPCB_CITIES, CityDef
@@ -16,6 +19,7 @@ from maunam.models import DataSource, PipelineRun
 from maunam.services.runs import city_or_404, current_run, surface
 
 router = APIRouter(tags=["map"], dependencies=[ReadLimit])
+AirSvc = Annotated[AirService, Depends(get_air_service)]
 Band = Literal["day", "night", "00", "03", "06", "09", "12", "15", "18", "21"]
 
 
@@ -270,11 +274,73 @@ def _sensitive(db: Session, city: CityDef, run: PipelineRun) -> dict[str, Any]:
     return fc
 
 
-@router.get("/sources")
-def sources(db: DB, response: Response) -> list[dict[str, Any]]:
-    _cache(response)
-    return [
-        {
+# What each database dataset feeds, for grouping on the Data page (additive fields).
+DB_SOURCE_KIND = {
+    "noisecapture-india": "noise",
+    "cpcb-nanmn-2019-2020": "noise",
+    "cpcb-nanmn-2015": "noise",
+    "cpcb-nanmn-2011-2014": "noise",
+    "maunam-contributions": "noise",
+    "kspcb-stations-2019-2021": "noise",
+    "barcelona-xarxasoroll": "noise",
+    "sonyc": "noise",
+    "nyc-311-noise": "validation",
+    "osm-overpass": "base",
+}
+DB_SOURCE_COVERAGE = {
+    "cpcb-nanmn-2019-2020": "70 stations in 7 cities: Bengaluru, Chennai, Delhi, Hyderabad, "
+    "Kolkata, Lucknow, Mumbai",
+    "cpcb-nanmn-2015": "7 metropolitan cities",
+    "cpcb-nanmn-2011-2014": "7 metropolitan cities",
+    "maunam-contributions": "Wherever people record; only aggregates are published",
+    "osm-overpass": "Chennai and Bengaluru (land use, roads, schools, hospitals, courts)",
+}
+DB_SOURCE_UPDATES = {
+    "cpcb-nanmn-2019-2020": "Annual figures; latest published year 2020",
+    "cpcb-nanmn-2015": "One year (2015)",
+    "cpcb-nanmn-2011-2014": "Annual, 2011–2014",
+    "noisecapture-india": "Export re-read when we rebuild the India data",
+    "maunam-contributions": "Continuous",
+    "osm-overpass": "Read when a city model is rebuilt",
+}
+# Links that do not open anything useful for a reader.
+DB_SOURCE_URL_OVERRIDE: dict[str, str | None] = {"maunam-contributions": None}
+STATUS_ORDER = {
+    "live": 0,
+    "verified": 1,
+    "degraded": 2,
+    "stale": 3,
+    "warming-up": 4,
+    "error": 5,
+    "not-configured": 6,
+    "reference": 7,
+    "in-use": 8,
+    "validation-only": 9,
+    "unavailable": 10,
+}
+
+
+def _india_noise_coverage() -> str | None:
+    """Coverage of the NoiseCapture India layer, from the committed artifacts (no database)."""
+    from maunam.api.routes.places import get_store
+
+    try:
+        places = get_store().places
+    except HTTPException:
+        return None
+    states = {p["state"] for p in places}
+    cells = sum(int(p["stats"].get("publishable_cells") or 0) for p in places)
+    return (
+        f"{len(places)} places in {len(states)} states and union territories; "
+        f"{cells} measured 150 m squares"
+    )
+
+
+def _db_sources(db: Session) -> list[dict[str, Any]]:
+    out = []
+    noise_coverage = _india_noise_coverage()
+    for s in db.scalars(select(DataSource).order_by(DataSource.id)).all():
+        row: dict[str, Any] = {
             k: getattr(s, k)
             for k in (
                 "id",
@@ -290,8 +356,27 @@ def sources(db: DB, response: Response) -> list[dict[str, Any]]:
                 "record_count",
             )
         }
-        for s in db.scalars(select(DataSource).order_by(DataSource.status, DataSource.id)).all()
-    ]
+        if s.id in DB_SOURCE_URL_OVERRIDE:
+            row["url"] = DB_SOURCE_URL_OVERRIDE[s.id]
+        row["kind"] = DB_SOURCE_KIND.get(s.id, "noise")
+        row["coverage"] = (
+            noise_coverage if s.id == "noisecapture-india" else DB_SOURCE_COVERAGE.get(s.id)
+        )
+        row["updates"] = DB_SOURCE_UPDATES.get(s.id)
+        out.append(row)
+    return out
+
+
+@router.get("/sources")
+def sources(db: DB, air: AirSvc, response: Response) -> list[dict[str, Any]]:
+    """Every dataset, standard and service the app uses, with licence, link and status.
+
+    Database datasets (noise) come first in the contract's original shape; air entries carry
+    their live state from the air service. Added fields: kind, coverage, updates, live."""
+    public_cache(response, max_age=300, swr=600)
+    rows = _db_sources(db) + air_entries(air) + static_entries()
+    rows.sort(key=lambda r: (STATUS_ORDER.get(str(r["status"]), 99), str(r["id"])))
+    return rows
 
 
 @router.get("/legal")
@@ -306,4 +391,6 @@ def legal(response: Response) -> dict[str, Any]:
         "silence_zone": "Not less than 100 m around hospitals, educational institutions and courts "
         "(and religious places / areas declared by the competent authority).",
         "cpcb_cities": list(CPCB_CITIES),
+        # Additive: air standards and the AQI table, next to the noise limits.
+        "air": {"naaqs": standards.naaqs(), "naqi": standards.naqi_table()},
     }
