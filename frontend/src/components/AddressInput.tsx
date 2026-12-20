@@ -54,6 +54,19 @@ export function AddressInput({ label, value, onChange, allowMyLocation = true, c
     else setMsg(t(r.msg ?? "addr.unavailable"));
   };
 
+  return <AddressView id={id} label={label} value={value} q={q} hits={hits} busy={busy} msg={msg} allowMyLocation={allowMyLocation} autoFocus={autoFocus}
+    onQ={setQ} onSearch={search} onMine={mine} onChoose={choose} onClear={() => onChange(null)} />;
+}
+
+/** Everything AddressInput shows, as a pure function of its state (so each state can be tested). */
+export interface AddressViewProps {
+  id: string; label: string; value: GeoPlace | null; q: string; hits: GeoPlace[] | null; busy: "search" | "locate" | null; msg: string | null;
+  allowMyLocation: boolean; autoFocus?: boolean;
+  onQ: (q: string) => void; onSearch: (e?: React.FormEvent) => void; onMine: () => void; onChoose: (p: GeoPlace) => void; onClear: () => void;
+}
+
+export function AddressView({ id, label, value, q, hits, busy, msg, allowMyLocation, autoFocus, onQ, onSearch, onMine, onChoose, onClear }: AddressViewProps) {
+  const { t } = useTranslation();
   const rough = value?.accuracy_m !== undefined && value.accuracy_m > ROUGH_FIX_M;
   const changeText = t("addr.change", { what: "" }).trim();
 
@@ -65,18 +78,18 @@ export function AddressInput({ label, value, onChange, allowMyLocation = true, c
           <p className="addr-chosen" style={{ display: "flex", gap: 8, alignItems: "center", margin: "4px 0" }}>
             <Icon name="pin" /><span style={{ flex: 1 }}>{value.label}
               {value.accuracy_m ? <span className="small muted"> · {t("addr.accuracy", { n: value.accuracy_m })}</span> : null}</span>
-            <button type="button" className="btn ghost" onClick={() => onChange(null)} aria-label={t("addr.change", { what: label })}>{changeText}</button>
+            <button type="button" className="btn ghost" onClick={onClear} aria-label={t("addr.change", { what: label })}>{changeText}</button>
           </p>
           {rough && <p className="small notice warn" role="status" style={{ margin: 0 }}>{t("addr.rough")}</p>}
         </>
       ) : (
-        <form role="search" onSubmit={search} style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "4px 0" }}>
+        <form role="search" onSubmit={onSearch} style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "4px 0" }}>
           <label htmlFor={`${id}-q`} className="sr-only">{label}</label>
-          <input id={`${id}-q`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("addr.placeholder")}
+          <input id={`${id}-q`} type="search" value={q} onChange={(e) => onQ(e.target.value)} placeholder={t("addr.placeholder")}
             autoComplete="street-address" enterKeyHint="search" autoFocus={autoFocus} maxLength={120} style={{ flex: "1 1 12rem", minWidth: 0 }} />
           <button className="btn" disabled={busy !== null} aria-label={t("common.search")}><Icon name="search" /></button>
           {allowMyLocation && (
-            <button type="button" className="btn ghost" onClick={mine} disabled={busy !== null}>
+            <button type="button" className="btn ghost" onClick={onMine} disabled={busy !== null}>
               <Icon name="locate" />{busy === "locate" ? t("addr.locating") : t("addr.useMine")}
             </button>
           )}
@@ -88,7 +101,7 @@ export function AddressInput({ label, value, onChange, allowMyLocation = true, c
         <ul className="list" aria-label={t("addr.results")} style={{ margin: "4px 0" }}>
           {hits.map((h, i) => (
             <li key={`${h.lat},${h.lon},${i}`}>
-              <button type="button" className="linklike" onClick={() => choose(h)} style={{ textAlign: "left", width: "100%" }}>{shortLabel(h.label, 4) || h.label}</button>
+              <button type="button" className="linklike" onClick={() => onChoose(h)} style={{ textAlign: "left", width: "100%" }}>{shortLabel(h.label, 4) || h.label}</button>
             </li>
           ))}
         </ul>
