@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Deci-Breath">
   <title>Deci-Breath</title>
-  <rect width="100" height="100" rx="22" fill="#B8A1FF"/>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M38 80 C44 88 56 84 58 72 C60 62 74 56 74 40 C74 26 64 16 50 16 C36 16 28 26 28 40" stroke="#14172E" stroke-width="10"/>
-    <path d="M10 60 H40 C52 60 56 48 50 41 C45 36 38 40 42 47" stroke="#3A3F8F" stroke-width="9"/>
+  <rect width="100" height="100" rx="22" fill="#14172E"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(4 -2)">
+    <path d="M38 80 C44 88 56 84 58 72 C60 62 74 56 74 40 C74 26 64 16 50 16 C36 16 28 26 28 40" stroke="#F4EFE6" stroke-width="10"/>
+    <path d="M10 60 H40 C52 60 56 48 50 41 C45 36 38 40 42 47" stroke="#9DB4FF" stroke-width="9"/>
   </g>
 </svg>
