@@ -3,8 +3,9 @@ import { DISCLAIMER, NAME, NOISE_LAYER, TAGLINE_EN, TAGLINE_HI } from "../brand"
 import { Icon } from "../components/Icon";
 import { Freshness } from "../components/IndiaPanels";
 import { Badge, ErrorState, Skeleton } from "../components/ui";
-import { NAQI_CATEGORIES, NAQI_COLORS, normaliseCategory } from "../lib/naqi";
+import { NAQI_CATEGORIES, NAQI_COLORS, NAQI_RANGES, normaliseCategory } from "../lib/naqi";
 import { formatWhen, splitSources, STATUS_KEYS, WARN_STATUSES, type Legal, type NaaqsRow, type Source } from "../lib/sources";
+import { POLLUTANT_LABELS } from "../lib/places";
 import { useFetch } from "../lib/useFetch";
 
 /** Plain-language "what we use it for", translated, for the datasets we know. Others show only the server's notes. */
@@ -27,8 +28,6 @@ const VERIFY: [string, string, string][] = [
   ["sources", "/api/v1/sources", "anila-sources.json"],
   ["legal", "/api/v1/legal", "anila-limits.json"],
 ];
-const SUB: Record<string, string> = { pm25: "PM2.5", pm10: "PM10", no2: "NO₂", so2: "SO₂", o3: "O₃", co: "CO", nh3: "NH₃" };
-const AQI_RANGES = ["0–50", "51–100", "101–200", "201–300", "301–400", "401–500"];
 const SECTIONS: [string, string][] = [["data-air-now", "data.liveTitle"], ["data-datasets", "sources.datasets"], ["data-verify", "data.verifyTitle"], ["data-naqi", "data.naqiTitle"], ["data-limits", "data.limitsTitle"]];
 
 export default function SourcesPage() {
@@ -194,7 +193,7 @@ function NaqiTable({ legal }: { legal: Legal | null }) {
           const band = bands?.find((b) => normaliseCategory(b.key) === c);
           return <tr key={c}>
             <td><span className="swatch-label"><span className="swatch" style={{ background: NAQI_COLORS[c] }} aria-hidden="true" />{t(`naqi.${c}`)}</span></td>
-            <td className="db">{band ? `${band.lower}–${band.upper}` : AQI_RANGES[i]}</td>
+            <td className="db">{band ? `${band.lower}–${band.upper}` : NAQI_RANGES[c]}</td>
             <td className="db">{bp?.pm25?.ranges?.[i] ?? "—"}</td>
             <td className="db">{bp?.pm10?.ranges?.[i] ?? "—"}</td>
             <td className="small">{t(`data.health.${c}`)}</td>
@@ -210,14 +209,14 @@ function AirLimits({ rows, instrument, url }: { rows: NaaqsRow[]; instrument: st
   const { t } = useTranslation();
   const cell = (v: number | null | undefined) => (v === null || v === undefined ? "—" : String(v));
   const sensitive = rows.filter((r) => r.annual_sensitive_area !== null && r.annual_sensitive_area !== undefined)
-    .map((r) => `${SUB[r.pollutant] ?? r.label} ${r.annual_sensitive_area} ${r.unit}`);
+    .map((r) => `${POLLUTANT_LABELS[r.pollutant] ?? r.label} ${r.annual_sensitive_area} ${r.unit}`);
   return <>
     <p className="small">{t("data.airLimitsLead")}</p>
     <div className="table-wrap">
       <table className="data" aria-label={t("data.airLimits")}>
         <thead><tr><th scope="col">{t("data.colPollutant")}</th><th scope="col">{t("data.colAnnual")}</th><th scope="col">{t("data.col24")}</th><th scope="col">{t("data.col8")}</th><th scope="col">{t("data.col1")}</th><th scope="col">{t("data.colUnit")}</th></tr></thead>
         <tbody>{rows.map((r) => <tr key={r.pollutant}>
-          <td>{SUB[r.pollutant] ?? r.label}{r.modelled_here ? " *" : ""}</td>
+          <td>{POLLUTANT_LABELS[r.pollutant] ?? r.label}{r.modelled_here ? " *" : ""}</td>
           <td className="db">{cell(r.annual)}</td><td className="db">{cell(r.day24)}</td><td className="db">{cell(r.hour8)}</td><td className="db">{cell(r.hour1)}</td><td className="small">{r.unit}</td>
         </tr>)}</tbody>
         <caption className="small muted" style={{ captionSide: "bottom", textAlign: "left" }}>

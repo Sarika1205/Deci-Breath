@@ -20,7 +20,6 @@ type Focus = { key: string; bbox: [number, number, number, number] };
 type CellState = { status: "idle" | "loading" | "unavailable" } | { status: "ok"; cells: Cell[] };
 type Detail = { kind: "feature"; f: PickedFeature } | { kind: "place"; place: Place } | { kind: "air"; index: number } | null;
 
-const center = (b: [number, number, number, number]): [number, number] => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
 
 export default function MapPage() {
   const { t } = useTranslation();
@@ -61,8 +60,6 @@ export default function MapPage() {
 
   const placeItems = useMemo(() => (places?.kind === "ok" ? places.data.items : []), [places]);
   const airPoints = useMemo(() => (air?.kind === "ok" && Array.isArray(air.data.points) ? air.data.points : []), [air]);
-  const refBox = focus?.bbox ?? (layer === "air" ? INDIA_BBOX : city.bbox);
-  const ref = useMemo(() => center(refBox), [refBox]);
 
   const loadCells = (p: Place) => {
     setCells({ status: "loading" });
@@ -99,7 +96,7 @@ export default function MapPage() {
   const selectedPlace = detail?.kind === "place" ? detail.place : null;
 
   const list = layer === "air"
-    ? <AirList grid={air} points={airPoints} from={ref} onSelect={(i) => { setDetail({ kind: "air", index: i }); if (showMap) setFocus({ key: `air:${i}`, bbox: around(airPoints[i].lon, airPoints[i].lat) }); }} />
+    ? <AirList grid={air} points={airPoints} onSelect={(i) => { setDetail({ kind: "air", index: i }); if (showMap) setFocus({ key: `air:${i}`, bbox: around(airPoints[i].lon, airPoints[i].lat) }); }} />
     : <PlaceList places={places} onSelect={selectPlace} />;
 
   const controls = (

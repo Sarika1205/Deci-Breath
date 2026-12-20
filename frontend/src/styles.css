@@ -158,6 +158,9 @@ input[type="checkbox"] { width: 20px; min-height: 20px; accent-color: var(--ink)
 .source-meta dt { color: var(--ink-3); }
 .source-meta dd { margin: 0; overflow-wrap: anywhere; }
 .swatch-label { display: inline-flex; gap: 6px; align-items: center; }
+/* Map list view, air: sort and filter above the city table. */
+.air-list-tools { align-items: center; margin-bottom: 8px; }
+.air-list-tools input { flex: 1 1 160px; min-width: 0; }
 .badge.violation { color: var(--signal); }
 .badge svg { width: 11px; height: 11px; }
 

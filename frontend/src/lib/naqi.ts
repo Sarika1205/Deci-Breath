@@ -11,6 +11,12 @@ export const NAQI_TEXT: Record<NaqiCategory, string> = {
 };
 /** Upper bound of each band (CPCB): 0–50, 51–100, 101–200, 201–300, 301–400, 401–500. */
 const BOUNDS: [number, NaqiCategory][] = [[50, "good"], [100, "satisfactory"], [200, "moderate"], [300, "poor"], [400, "very_poor"]];
+/** The AQI range of each category, as CPCB prints it. */
+export const NAQI_RANGES: Record<NaqiCategory, string> = {
+  good: "0–50", satisfactory: "51–100", moderate: "101–200", poor: "201–300", very_poor: "301–400", severe: "401–500",
+};
+/** Map colour of a point with no AQI (grey, also used in the legend). */
+export const NAQI_NONE = "#9A9A9A";
 
 export function normaliseCategory(c: string | null | undefined): NaqiCategory | null {
   if (!c) return null;

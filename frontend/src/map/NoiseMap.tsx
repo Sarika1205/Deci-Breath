@@ -3,7 +3,7 @@ import type { FeatureCollection } from "geojson";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import { ISOPHONES, isophones, lerpGrid, toGrid, type Raster } from "../lib/contours";
-import { NAQI_CATEGORIES, NAQI_COLORS, resolveCategory } from "../lib/naqi";
+import { NAQI_CATEGORIES, NAQI_COLORS, NAQI_NONE, resolveCategory } from "../lib/naqi";
 import type { AirPoint, Cell, Place } from "../lib/places";
 import { ISO_COLORS, ISO_COLORS_DARK, paperStyle } from "./style";
 
@@ -132,7 +132,7 @@ export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins =
         "circle-stroke-width": ["match", ["get", "tier"], "sparse", 2, 1.5] } });
       map.addLayer({ id: "air-circle", type: "circle", source: "air", paint: {
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 4, 6, 9, 9, 16],
-        "circle-color": ["match", ["get", "cat"], NAQI_CATEGORIES[0], NAQI_COLORS.good, ...NAQI_CATEGORIES.slice(1).flatMap((c) => [c, NAQI_COLORS[c]]), "#9a9a9a"],
+        "circle-color": ["match", ["get", "cat"], NAQI_CATEGORIES[0], NAQI_COLORS.good, ...NAQI_CATEGORIES.slice(1).flatMap((c) => [c, NAQI_COLORS[c]]), NAQI_NONE],
         "circle-opacity": 0.85, "circle-stroke-color": ink, "circle-stroke-width": 0.6 } });
       map.addLayer({ id: "pins", type: "circle", source: "pins", paint: {
         "circle-radius": 8, "circle-color": ink, "circle-stroke-color": dark ? "#14172E" : "#F4EFE6", "circle-stroke-width": 3 } });

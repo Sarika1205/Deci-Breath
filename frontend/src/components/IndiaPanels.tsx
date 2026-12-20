@@ -2,8 +2,9 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { minutesSince, NAQI_CATEGORIES, NAQI_COLORS, NAQI_TEXT, resolutionKm, resolveCategory } from "../lib/naqi";
-import { cellCount, haversineKm, MODELLED_CITIES, searchPlaces, type AirGrid, type AirPoint, type Cell, type Optional, type Place, type PlaceList as PlaceListT } from "../lib/places";
+import { minutesSince, NAQI_CATEGORIES, NAQI_COLORS, NAQI_NONE, NAQI_RANGES, NAQI_TEXT, resolutionKm, resolveCategory } from "../lib/naqi";
+import { airCityRows, cellCount, MODELLED_CITIES, pollutantLabel, searchPlaces, type AirGrid, type AirPoint, type AirSort, type Cell, type Optional, type Place, type PlaceList as PlaceListT } from "../lib/places";
+import { formatWhen } from "../lib/sources";
 import { Icon } from "./Icon";
 import { Skeleton } from "./ui";
 
@@ -11,10 +12,11 @@ import { Skeleton } from "./ui";
 export function NaqiChip({ naqi, category }: { naqi: number | null | undefined; category?: string | null }) {
   const { t } = useTranslation();
   const cat = resolveCategory(category, naqi);
-  const label = t(`naqi.${cat ?? "unknown"}`);
+  const none = naqi === null || naqi === undefined;
+  const label = cat ? t(`naqi.${cat}`) : none ? t("air.noData") : t("naqi.unknown");
   return (
     <span className="naqi-chip" style={cat ? { background: NAQI_COLORS[cat], color: NAQI_TEXT[cat] } : undefined}>
-      <span className="db">{naqi === null || naqi === undefined ? "—" : Math.round(naqi)}</span> {label}
+      <span className="db">{none ? "—" : Math.round(naqi)}</span> {label}
     </span>
   );
 }
@@ -33,13 +35,15 @@ export function ModelledLabel({ model, resolutionDeg }: { model?: string | null;
 }
 
 export function AirStatus({ grid }: { grid: Optional<AirGrid> | null }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   if (!grid) return <Skeleton lines={2} />;
   if (grid.kind === "warming") return <p className="small notice" role="status">{t("air.warming")}</p>;
   if (grid.kind === "unavailable") return <p className="small notice" role="status">{t("common.notAvailable")}. {t("air.unavailable")}</p>;
   const g = grid.data;
+  const when = formatWhen(g.hour, i18n.language);
   return <>
     <ModelledLabel model={g.model} resolutionDeg={g.resolution_deg} />
+    {when && <p className="small" style={{ margin: 0 }}>{t("air.forHour", { when })}</p>}
     <Freshness iso={g.generated_at} />
     {g.stale && <p className="small notice warn" role="status">{t("air.stale")}</p>}
     {g.status === "degraded" && <p className="small notice warn" role="status">{t("air.degraded")}</p>}
@@ -52,8 +56,10 @@ export function AirLegend() {
     <aside className="panel legend" aria-label={t("map.airLegend")}>
       <span className="eyebrow">{t("map.airLegend")}</span>
       <ul className="naqi-legend">
-        {NAQI_CATEGORIES.map((c) => <li key={c}><span className="swatch" style={{ background: NAQI_COLORS[c] }} aria-hidden="true" />{t(`naqi.${c}`)}</li>)}
+        {NAQI_CATEGORIES.map((c) => <li key={c}><span className="swatch" style={{ background: NAQI_COLORS[c] }} aria-hidden="true" />{t(`naqi.${c}`)} <span className="small muted db">{NAQI_RANGES[c]}</span></li>)}
+        <li><span className="swatch" style={{ background: NAQI_NONE }} aria-hidden="true" />{t("air.noData")}</li>
       </ul>
+      <p className="small muted" style={{ margin: "6px 0 0", maxWidth: 220 }}>{t("air.legendNote")}</p>
     </aside>
   );
 }
@@ -115,50 +121,72 @@ export function PlaceDetail({ place, cells, period, onClose, onLoadCells, onOpen
   );
 }
 
-const POLLUTANTS: [keyof AirPoint, string][] = [["pm25", "PM2.5"], ["pm10", "PM10"], ["no2", "NO₂"], ["o3", "O₃"], ["so2", "SO₂"], ["co", "CO"]];
+const POLLUTANTS: (keyof AirPoint & string)[] = ["pm25", "pm10", "no2", "o3", "so2", "co"];
+const DEFAULT_UNITS: Record<string, string> = { pm25: "µg/m³", pm10: "µg/m³", no2: "µg/m³", o3: "µg/m³", so2: "µg/m³", co: "mg/m³" };
 
 export function AirDetail({ grid, point, onClose }: { grid: AirGrid; point: AirPoint; onClose: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const name = point.name || t("here.at", { lat: point.lat.toFixed(2), lon: point.lon.toFixed(2) });
+  const when = formatWhen(grid.hour, i18n.language);
+  const units = { ...DEFAULT_UNITS, ...(grid.units ?? {}) };
+  const values = POLLUTANTS.filter((k) => typeof point[k] === "number" && Number.isFinite(point[k] as number));
   return (
     <aside className="panel detail" aria-live="polite" aria-labelledby="air-title">
       <button className="btn ghost close" onClick={onClose} aria-label={t("common.close")}><Icon name="close" /></button>
-      <span className="eyebrow">{t("air.point")} · {t("common.modelled")}</span>
+      <span className="eyebrow">{point.name ? t("air.cityPoint") : t("air.point")} · {t("common.modelled")}</span>
       <h2 id="air-title">{name}</h2>
       <p><span className="small">{t("air.aqi")}: </span><NaqiChip naqi={point.naqi} category={point.category} /></p>
       <ModelledLabel model={grid.model} resolutionDeg={grid.resolution_deg} />
       <Freshness iso={grid.generated_at} />
-      {point.prominent && <p className="small">{t("air.prominent")}: <strong>{point.prominent.toUpperCase()}</strong></p>}
-      <table className="data compact"><caption className="small muted">{t("air.pollutants")}</caption><tbody>
-        {POLLUTANTS.filter(([k]) => typeof point[k] === "number").map(([k, label]) =>
-          <tr key={k}><th scope="row">{label}</th><td className="db">{(point[k] as number).toFixed(k === "co" ? 2 : 0)}</td></tr>)}
-      </tbody></table>
+      {point.prominent && <p className="small">{t("air.prominent")}: <strong>{pollutantLabel(point.prominent)}</strong></p>}
+      {values.length > 0 && <>
+        <table className="data compact"><caption className="small muted">{when ? t("air.forHour", { when }) : t("air.pollutants")}</caption><tbody>
+          {values.map((k) => <tr key={k}><th scope="row">{pollutantLabel(k)}</th>
+            <td className="db">{(point[k] as number).toFixed(k === "co" ? 2 : 1)} <span className="small muted">{units[k]}</span></td></tr>)}
+        </tbody></table>
+        <p className="small muted">{t("air.hourlyNote")}</p>
+      </>}
       {grid.attribution && <p className="small muted">{grid.attribution}</p>}
       <p><Link to={`/here?lat=${point.lat.toFixed(4)}&lon=${point.lon.toFixed(4)}`}>{t("place.checkHere")} →</Link></p>
     </aside>
   );
 }
 
-export function AirList({ grid, points, from, onSelect }: { grid: Optional<AirGrid> | null; points: AirPoint[]; from: [number, number]; onSelect: (i: number) => void }) {
+/** The named city points of the air grid, worst first or by name, with a filter. The unnamed grid
+ *  points between cities are on the map; for any other spot the list points to "Air & noise here". */
+export function AirList({ grid, points, onSelect }: { grid: Optional<AirGrid> | null; points: AirPoint[]; onSelect: (i: number) => void }) {
   const { t } = useTranslation();
-  const rows = useMemo(() => points.map((p, i) => ({ p, i, d: haversineKm(from, [p.lon, p.lat]) })).sort((a, b) => a.d - b.d).slice(0, 50), [points, from]);
+  const [sort, setSort] = useState<AirSort>("worst");
+  const [q, setQ] = useState("");
+  const all = useMemo(() => airCityRows(points, sort), [points, sort]);
+  const rows = useMemo(() => (q.trim() ? airCityRows(points, sort, q) : all), [points, sort, q, all]);
   if (!grid || grid.kind !== "ok") return <AirStatus grid={grid} />;
-  return (
-    <div className="table-wrap">
-      <table className="data">
-        <caption className="small">{t("air.listTitle")} · {t("air.nearYou")} {t("common.modelled")}.</caption>
-        <thead><tr><th scope="col">{t("air.name")}</th><th scope="col">{t("air.aqi")} · {t("air.category")}</th><th scope="col">{t("air.distance")}</th></tr></thead>
-        <tbody>{rows.map(({ p, i, d }) => {
-          const name = p.name || `${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}`;
-          return <tr key={i}>
-            <td><button className="linklike" onClick={() => onSelect(i)} aria-label={t("air.show", { name })}>{name}</button></td>
-            <td><NaqiChip naqi={p.naqi} category={p.category} /></td>
-            <td className="db">{t("common.km", { n: Math.round(d) })}</td>
-          </tr>;
-        })}</tbody>
-      </table>
+  const between = points.length - all.length;
+  return <>
+    <div className="row-wrap air-list-tools">
+      <label className="small">{t("air.sortLabel")}{" "}
+        <select className="compact-select" value={sort} onChange={(e) => setSort(e.target.value as AirSort)}>
+          <option value="worst">{t("air.sortWorst")}</option><option value="name">{t("air.sortName")}</option>
+        </select>
+      </label>
+      <label htmlFor="air-filter" className="sr-only">{t("air.filter")}</label>
+      <input id="air-filter" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("air.filter")} autoComplete="off" />
     </div>
-  );
+    {rows.length === 0 ? <p className="small muted" role="status">{t("air.noMatch")}</p> : (
+      <div className="table-wrap">
+        <table className="data">
+          <caption className="small">{t("air.listTitle")} · {t("air.cities", { n: rows.length })} · {t("common.modelled")}</caption>
+          <thead><tr><th scope="col">{t("air.name")}</th><th scope="col">{t("air.aqi")} · {t("air.category")}</th><th scope="col">{t("air.prominent")}</th></tr></thead>
+          <tbody>{rows.map(({ p, i }) => <tr key={i}>
+            <td><button className="linklike" onClick={() => onSelect(i)} aria-label={t("air.show", { name: p.name })}>{p.name}</button></td>
+            <td><NaqiChip naqi={p.naqi} category={p.category} /></td>
+            <td className="small">{pollutantLabel(p.prominent) || "—"}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    )}
+    <p className="small">{between > 0 ? t("air.listNote", { n: between }) : null} <Link to="/here">{t("nav.here")} →</Link></p>
+  </>;
 }
 
 export function PlaceList({ places, onSelect }: { places: Optional<PlaceListT> | null; onSelect: (p: Place) => void }) {
