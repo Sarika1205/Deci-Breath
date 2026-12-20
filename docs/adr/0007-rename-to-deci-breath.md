@@ -13,10 +13,12 @@ wanted one invented name that carries both and is not already used by a brand or
 - The GitHub repository is renamed to `Deci-Breath`. At the owner's request the code follows: the
   Python package and CLI are `decibreath`, environment variables start with `DECIBREATH_`, and
   the separate "Maunam" noise-layer name is dropped. API paths do not change.
-- Kept on purpose: the backend address `maunam.onrender.com` and its database (Render cannot
-  rename an address; a new service would lose accounts and recordings), the `render.yaml`
-  service and database names that point at them, and the sign-in cookie names, so nobody is
-  signed out.
+- The backend moved to a new Render web service, `deci-breath` (`deci-breath.onrender.com`), that
+  uses the same database and login secret, so accounts and recordings carry over. The old
+  `maunam` service is suspended as a fallback.
+- Kept on purpose: the database name (`maunam-db`) and the original `render.yaml` Blueprint
+  names, so a Blueprint sync never creates a second database; and the sign-in cookie names, so
+  nobody is signed out.
 - Browser storage keys keep their old `anila.` prefix so people keep their language and
   low-bandwidth settings.
 

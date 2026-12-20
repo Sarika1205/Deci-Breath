@@ -4,8 +4,9 @@
 # Free Postgres expires after 30 days; for a longer-lived free database use Neon
 # (set DATABASE_URL by hand) and Upstash Redis (set REDIS_URL). See docs/architecture.md and
 # docs/operations.md.
-# Service and database names stay "maunam" on purpose: they name the live service
-# (maunam.onrender.com) and its database, which Render cannot rename (ADR 0007).
+# The live API is the "deci-breath" web service (deci-breath.onrender.com), created by hand on
+# 2026-12-21 and sharing the "maunam-db" database. The names below are the original Blueprint
+# ones and are kept so a Blueprint sync never creates a second database (ADR 0007).
 services:
   - type: web
     name: maunam
@@ -30,7 +31,7 @@ services:
         sync: false
       - key: PUBLIC_API_URL
         sync: false
-      - key: CORS_ORIGINS          # JSON list, e.g. ["https://maunam.onrender.com"]
+      - key: CORS_ORIGINS          # JSON list, e.g. ["https://deci-breath.vercel.app"]
         sync: false
       - key: SMTP_HOST
         sync: false

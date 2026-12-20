@@ -69,7 +69,7 @@ account or key.
 `TRUSTED_PROXIES=N` (N ≥ 1) makes the app take the N-th entry **from the right**. Proxies append
 to the header, so entries a client forged end up further left and are ignored.
 
-- Traffic straight to `maunam.onrender.com`: Render appends the real client address, so `N=1`.
+- Traffic straight to `deci-breath.onrender.com`: Render appends the real client address, so `N=1`.
 - Traffic through Vercel's `/api` rewrite: the entry Render appends is Vercel's address. The user's
   address is the one Vercel forwards, if Vercel forwards one, at `N=2`. Check what actually
   arrives before you rely on it (log `X-Forwarded-For` from a test deployment).

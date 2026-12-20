@@ -1,7 +1,7 @@
 # Deci-Breath — air & noise for India
 
 [![Live demo](https://img.shields.io/badge/demo-deci-breath.vercel.app-3A3F8F)](https://deci-breath.vercel.app)
-[![API status](https://img.shields.io/website?url=https%3A%2F%2Fmaunam.onrender.com%2Fapi%2Fhealth&label=api&up_message=up&down_message=down)](https://maunam.onrender.com/api/health)
+[![API status](https://img.shields.io/website?url=https%3A%2F%2Fdeci-breath.onrender.com%2Fapi%2Fhealth&label=api&up_message=up&down_message=down)](https://deci-breath.onrender.com/api/health)
 
 **Clean air. Quiet streets. Open data for every Indian city.**
 साफ़ हवा, शांत शहर — हर भारतीय के लिए खुला डेटा।
@@ -17,7 +17,7 @@ with the uncertainty shown next to every number.
 
 **Status (December 2026).** The live demo at <https://deci-breath.vercel.app> serves the v1 noise
 layer for Chennai. Bengaluru returns HTTP 503 on the demo because its model has not been built
-on that instance yet. The API runs on Render's free tier (<https://maunam.onrender.com>) and
+on that instance yet. The API runs on Render's free tier (<https://deci-breath.onrender.com>) and
 sleeps when idle, so the first request can take a minute. Everything marked **v2 (in review)**
 below is being built on the `v2` branch and is not live yet.
 
