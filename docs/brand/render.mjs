@@ -19,15 +19,12 @@ const SERIF = "Fraunces, Georgia, 'Times New Roman', serif";
 const SANS = "'Schibsted Grotesk', 'Segoe UI', Arial, sans-serif";
 const MONO = "'IBM Plex Mono', Consolas, monospace";
 
-// The mark (docs/brand/logo.svg, 64x64 units): a breath curl whose stream flows into a
-// decibel waveform. `inner` is everything but the root <svg>, so it can be placed in a card.
-const MARK = `<rect width="64" height="64" rx="14" fill="${C.ink}"/>
-      <path d="M21.5 26a6.5 6.5 0 1 0-6.5 6H26" fill="none" stroke="url(#mark-g)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <g fill="url(#mark-g)">
-        <rect x="29" y="25" width="5" height="14" rx="2.5"/>
-        <rect x="36" y="16" width="5" height="32" rx="2.5"/>
-        <rect x="43" y="21" width="5" height="22" rx="2.5"/>
-        <rect x="50" y="26" width="5" height="12" rx="2.5"/>
+// The mark (docs/brand/logo.svg, 64x64 units): an ear with a breeze curling into it, the noise
+// you hear and the air you breathe. Drawn on a 100-unit grid and scaled to 64.
+const MARK = `<rect width="64" height="64" rx="14" fill="${C.lav}"/>
+      <g transform="scale(0.64)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M38 80 C44 88 56 84 58 72 C60 62 74 56 74 40 C74 26 64 16 50 16 C36 16 28 26 28 40" stroke="${C.ink}" stroke-width="7"/>
+        <path d="M10 60 H40 C52 60 56 48 50 41 C45 36 38 40 42 47" stroke="${C.indigo}" stroke-width="6"/>
       </g>`;
 
 function card(W, H) {
