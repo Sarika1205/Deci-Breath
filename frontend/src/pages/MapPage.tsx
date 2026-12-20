@@ -19,6 +19,11 @@ const NIGHT_LIMIT: Record<string, number> = { residential: 45, commercial: 55, i
 const DAY_LIMIT: Record<string, number> = { residential: 55, commercial: 65, industrial: 75, silence: 50 };
 type Focus = { key: string; bbox: [number, number, number, number] };
 type CellState = { status: "idle" | "loading" | "unavailable" } | { status: "ok"; cells: Cell[] };
+/** The layer the map opens on: the last one used, else air (it covers all of India; noise is one tap away). */
+const LAYER_KEY = "anila.mapLayer";
+function storedLayer(): MapLayer {
+  try { return localStorage.getItem(LAYER_KEY) === "noise" ? "noise" : "air"; } catch { return "air"; }
+}
 type Detail = { kind: "feature"; f: PickedFeature } | { kind: "place"; place: Place } | { kind: "air"; index: number } | { kind: "spot" } | null;
 
 
@@ -27,7 +32,7 @@ export default function MapPage() {
   const dark = useContext(ThemeCtx);
   const low = useLowData();
   const { city, cities, setCity, chosen } = useCity();
-  const [layer, setLayer] = useState<MapLayer>("noise");
+  const [layer, setLayer] = useState<MapLayer>(storedLayer);
   const [mode, setMode] = useState<Mode>("night");
   const [hour, setHour] = useState(7); // 21:00
   const [playing, setPlaying] = useState(false);
@@ -36,6 +41,8 @@ export default function MapPage() {
   const [detail, setDetail] = useState<Detail>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [listOpen, setListOpen] = useState(false);
+  /** Phones: the time and layer options fold away so the panel leaves most of the map visible. */
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [mapWanted, setMapWanted] = useState(false);
   const [places, setPlaces] = useState<Optional<PlaceListT> | null>(null);
   const [air, setAir] = useState<Optional<AirGrid> | null>(null);
@@ -54,6 +61,7 @@ export default function MapPage() {
   }, [playing, low.on]);
 
   useEffect(() => { void loadPlaces().then(setPlaces); }, []);
+  useEffect(() => { try { localStorage.setItem(LAYER_KEY, layer); } catch { /* private mode: not remembered */ } }, [layer]);
   useEffect(() => {
     if (layer !== "air" || (air && air.kind === "ok")) return;
     let live = true;
@@ -119,7 +127,7 @@ export default function MapPage() {
     : <PlaceList places={places} onSelect={selectPlace} />;
 
   const controls = (
-    <section className="panel controls" aria-label={t("map.layers")}>
+    <section className={`panel controls${showMap && !optionsOpen ? " folded" : ""}`} aria-label={t("map.layers")}>
       <Segmented label={t("layer.label")} value={layer} onChange={switchLayer} options={[
         { value: "noise", label: t("layer.noise"), icon: "contour" }, { value: "air", label: t("layer.air"), icon: "globe" },
       ]} />
@@ -127,15 +135,18 @@ export default function MapPage() {
       {tapNote && <p className="small notice" role="status" style={{ margin: 0 }}>{t("loc.tapOutside")}</p>}
       {layer === "noise" ? <>
         <div className="row-between">
-          <h2 className="map-title">{t("map.title", { when: mode === "hour" ? `${HOURS[hour]}:00` : t(`common.${mode}`).toLowerCase() })}</h2>
+          <h2 className="map-title">{mode === "hour" ? t("map.titleHour", { time: `${HOURS[hour]}:00` }) : t("map.title", { when: t(`common.${mode}`).toLowerCase() })}</h2>
           {cities.length > 1 && (
             <select aria-label={t("map.city")} value={chosen ? city.id : ""} onChange={(e) => { if (e.target.value) { setCity(e.target.value); setFocus(null); setDetail(null); } }} className="compact-select">
               {/* India-wide until a city is picked: no city is pre-selected (the contours exist only for the modelled cities). */}
               {!chosen && <option value="" disabled>{t("loc.pickCity")}</option>}
-              {cities.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {cities.map((c) => <option key={c.id} value={c.id}>{t(`report.city_${c.id}`, { defaultValue: c.name })}</option>)}
             </select>
           )}
         </div>
+        {showMap && <button type="button" className="btn ghost mobile-only options-toggle" aria-expanded={optionsOpen} aria-controls="map-options" onClick={() => setOptionsOpen(!optionsOpen)}>
+          <Icon name="clock" />{t("map.options")}</button>}
+        <div className="map-options" id="map-options">
         <Segmented label={t("map.time")} value={mode} onChange={(m) => { setMode(m); setPlaying(false); }} options={[
           { value: "day", label: t("common.day"), icon: "sun" }, { value: "night", label: t("common.night"), icon: "moon" }, { value: "hour", label: t("common.byHour"), icon: "clock" },
         ]} />
@@ -161,9 +172,11 @@ export default function MapPage() {
             </label>
           ))}
         </fieldset>
-        {chosen && city.model && <p className="small muted" style={{ margin: 0 }}>
-          {t("map.tracks", { n: city.model.n_tracks })} · {city.model.date_range?.join(" → ")} · <Badge kind="crowd" />
+        {chosen && city.model && <p className="small muted row-wrap" style={{ margin: 0 }}>
+          <span>{[t("map.tracks", { n: city.model.n_tracks }), city.model.date_range?.filter(Boolean).join(" → ")].filter(Boolean).join(" · ")}</span>
+          <Badge kind="crowd" />
         </p>}
+        </div>
       </> : <>
         <h2 className="map-title">{t("map.airTitle")}</h2>
         <AirStatus grid={air} />
@@ -177,7 +190,8 @@ export default function MapPage() {
 
   const legend = layer === "air" ? <AirLegend /> : (
     <aside className="panel legend" aria-label={t("map.legend")}>
-      <span className="eyebrow">{t("map.legend")}</span>
+      {/* Not upper-cased: "DB(A)" would misspell the unit. */}
+      <span className="eyebrow keep-case">{t("map.legend")}</span>
       <div className="ramp">{ramp.map((c) => <span key={c} style={{ background: c }} />)}</div>
       <div className="ticks">{ISOPHONES.map((v) => <span key={v}>{v}</span>)}</div>
       {layers.places && placeItems.length > 0 && <>

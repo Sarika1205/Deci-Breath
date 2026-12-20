@@ -19,6 +19,13 @@ async function raw(path: string, init: RequestInit = {}): Promise<Response> {
   return fetch(`/api/v1${path}`, { ...init, headers, credentials: "same-origin" });
 }
 
+/** Sign-in sets the readable CSRF cookie next to the http-only session cookies, with the refresh
+ * token's lifetime, and sign-out clears it. Without it there is no session to ask about or renew,
+ * so signed-out visitors make no /auth/me or /auth/refresh calls (and see no 401s in the console). */
+export function hasSessionHint(): boolean {
+  return csrfToken() !== "";
+}
+
 let refreshing: Promise<boolean> | null = null;
 
 async function refresh(): Promise<boolean> {
@@ -28,7 +35,7 @@ async function refresh(): Promise<boolean> {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   let res = await raw(path, init);
-  if (res.status === 401 && !/^\/auth\/(refresh|login|register|logout)/.test(path)) {
+  if (res.status === 401 && hasSessionHint() && !/^\/auth\/(refresh|login|register|logout)/.test(path)) {
     if (await refresh()) res = await raw(path, init);
   }
   if (!res.ok) {

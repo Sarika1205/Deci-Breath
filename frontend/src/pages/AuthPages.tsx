@@ -38,7 +38,9 @@ export default function AuthPages({ mode }: { mode: Mode }) {
     if (!token) { setError(t("auth.missingToken")); return; }
     if (verifying.current === token) return;
     verifying.current = token;
-    post<User>("/auth/verify", { token }).then((u) => { setUser(u); setDone(t("auth.verified")); }).catch((e: unknown) => setError(errorText(e, t)));
+    post<User>("/auth/verify", { token }).then((u) => { setUser(u); setDone(t("auth.verified")); })
+      // A mangled or truncated token fails validation (422) before it is looked up: say what that means.
+      .catch((e: unknown) => setError(e instanceof ApiError && e.status === 422 ? t("auth.verifyBadLink") : errorText(e, t)));
   }, [mode, token, setUser, t]);
 
   const validate = () => {
@@ -68,7 +70,7 @@ export default function AuthPages({ mode }: { mode: Mode }) {
     } finally { setBusy(false); }
   };
 
-  const title = { signin: t("auth.signinTitle"), register: t("auth.registerTitle"), verify: t("auth.verifyTitle"), forgot: t("auth.forgotTitle"), reset: t("auth.resetTitle") }[mode];
+  const title = { signin: t("auth.signinTitle"), register: t("auth.registerTitle"), verify: error ? t("auth.verifyFailedTitle") : done ? t("auth.verifiedTitle") : t("auth.verifyTitle"), forgot: t("auth.forgotTitle"), reset: t("auth.resetTitle") }[mode];
   const noToken = mode === "reset" && !token;
   return (
     <div className="page narrow" style={{ maxWidth: 440 }}>
@@ -80,13 +82,14 @@ export default function AuthPages({ mode }: { mode: Mode }) {
         {mode === "verify" ? <Link to="/complain">{t("nav.complain")}</Link> : mode !== "register" && <Link to="/signin">{t("auth.signin")}</Link>}</p>}
       {mode === "register" && done && <p><Link to="/">{t("app.backToMap")}</Link></p>}
       {mode !== "verify" && !done && !noToken && (
+        // required/minLength describe the fields to assistive tech; noValidate keeps our own translated messages.
         <form onSubmit={submit} noValidate style={{ display: "grid", gap: 16 }}>
           {mode === "register" && <Field id="name" label={t("auth.name")} error={errs.name ?? errs.display_name}>
-            <input id="name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} autoComplete="name" aria-invalid={!!(errs.name ?? errs.display_name)} /></Field>}
+            <input id="name" value={name} required maxLength={80} onChange={(e) => setName(e.target.value)} autoComplete="name" aria-invalid={!!(errs.name ?? errs.display_name)} /></Field>}
           {mode !== "reset" && <Field id="email" label={t("auth.email")} error={errs.email}>
-            <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" autoCapitalize="none" aria-invalid={!!errs.email} /></Field>}
+            <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" autoCapitalize="none" aria-invalid={!!errs.email} /></Field>}
           {mode !== "forgot" && <Field id="password" label={t("auth.password")} hint={mode === "signin" ? undefined : t("auth.pwRule")} error={errs.password}>
-            <input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+            <input id="password" type="password" required minLength={mode === "signin" ? undefined : 10} value={password} onChange={(e) => setPassword(e.target.value)}
               autoComplete={mode === "signin" ? "current-password" : "new-password"} aria-invalid={!!errs.password}
               aria-describedby={mode === "signin" ? undefined : "password-hint"} /></Field>}
           <button className="btn" disabled={busy}>{mode === "signin" ? t("auth.signin") : mode === "register" ? t("auth.register") : mode === "forgot" ? t("auth.sendLink") : t("auth.resetTitle")}</button>

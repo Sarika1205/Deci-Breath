@@ -66,14 +66,14 @@ export interface AirAt {
 }
 
 /** Outcome of an optional endpoint: data, "warming" (503 before first fetch) or "unavailable" (404, other errors). */
-export type Optional<T> = { kind: "ok"; data: T } | { kind: "warming" } | { kind: "unavailable" };
+export type Optional<T> = { kind: "ok"; data: T } | { kind: "warming" } | { kind: "unavailable"; status?: number };
 
 export async function optional<T>(path: string): Promise<Optional<T>> {
   try {
     return { kind: "ok", data: await api<T>(path) };
   } catch (e) {
     if (e instanceof ApiError && e.status === 503) return { kind: "warming" };
-    return { kind: "unavailable" };
+    return e instanceof ApiError ? { kind: "unavailable", status: e.status } : { kind: "unavailable" };
   }
 }
 

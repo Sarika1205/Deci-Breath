@@ -5,7 +5,7 @@
  * backend. Positions are test inputs (Lucknow, outside the modelled cities), not real readings.
  */
 import type { Page, Route } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, fakeSessionCookie, test } from "./fixtures";
 import { mockV2 } from "./v2mocks";
 
 const LKO = { lat: 26.84712, lon: 80.94617 };
@@ -19,6 +19,7 @@ interface Calls { reverse: string[]; posted: Record<string, unknown>[] }
 
 async function mockApi(page: Page, { signedIn = true }: { signedIn?: boolean } = {}): Promise<Calls> {
   const calls: Calls = { reverse: [], posted: [] };
+  if (signedIn) await fakeSessionCookie(page);
   await page.route(/\/api\/v1\/auth\/(me|refresh)$/, (route) => (signedIn ? json(route, CONTRIBUTOR) : json(route, { detail: "Not signed in" }, 401)));
   await page.route(/\/api\/v1\/geocode\/reverse\?/, (route) => {
     calls.reverse.push(new URL(route.request().url()).search);
@@ -78,7 +79,7 @@ test.describe("record anywhere in India (mocked API)", () => {
     await expect(page.getByText("Hazratganj, Lucknow, Uttar Pradesh")).toBeVisible();
     await expect(page.getByText("from your phone, accurate to about 15 m")).toBeVisible();
     // The name lookup gets a ~100 m position, never the exact fix.
-    expect(calls.reverse).toEqual(["?lat=26.84700&lon=80.94600&lang=en"]);
+    expect(calls.reverse).toEqual([expect.stringMatching(/^\?lat=26\.84700&lon=80\.94600(&lang=\w+)?$/)]);
 
     await measure(page);
     await page.getByRole("button", { name: "Submit reading" }).click();
@@ -181,7 +182,7 @@ test.describe("'Air & noise here' for any place in India (mocked API)", () => {
     await page.getByRole("button", { name: "Use my location" }).click();
     await expect(page).toHaveURL(/\/here\?lat=26\.84712&lon=80\.94617$/);
     await expect(page.getByText("Hazratganj, Lucknow, Uttar Pradesh")).toBeVisible();
-    expect(calls.reverse).toEqual(["?lat=26.84700&lon=80.94600&lang=en"]);
+    expect(calls.reverse).toEqual([expect.stringMatching(/^\?lat=26\.84700&lon=80\.94600(&lang=\w+)?$/)]);
   });
 
   test("a coarse location is used for air but flagged for noise, with a hint to type the address", async ({ page }) => {

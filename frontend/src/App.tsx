@@ -1,14 +1,15 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { NavLink, Route, Routes } from "react-router-dom";
+import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { atLeast, useAuth } from "./auth";
-import { NAME, ASSETS, TITLE } from "./brand";
+import { NAME, ASSETS } from "./brand";
 import { Icon, type IconName } from "./components/Icon";
 import { Onboarding } from "./components/Onboarding";
 import { Settings } from "./components/Settings";
 import { Skeleton } from "./components/ui";
 import { ThemeCtx } from "./lib/city";
 import { useTheme } from "./lib/theme";
+import { documentTitle, titleKey } from "./lib/titles";
 
 const MapPage = lazy(() => import("./pages/MapPage"));
 const HerePage = lazy(() => import("./pages/HerePage"));
@@ -27,8 +28,13 @@ export default function App() {
   const { t } = useTranslation();
   const [dark, toggleTheme] = useTheme();
   const { user } = useAuth();
-  useEffect(() => { document.title = TITLE; }, []);
-  // On phones the bottom bar fits five tools; Quiet routes moves to Account → "More in".
+  const { pathname } = useLocation();
+  // Each page names itself in the tab and in history; the home page keeps the app's own title.
+  useEffect(() => {
+    const key = titleKey(pathname);
+    document.title = documentTitle(key ? t(key) : "", t("app.title", { name: NAME }), NAME);
+  }, [pathname, t]);
+  // On phones the bottom bar holds five tools plus "More", which opens the rest (nav-extra links).
   const links: [string, string, IconName, boolean?][] = [
     ["/", "nav.map", "contour"],
     ["/here", "nav.here", "locate"],
@@ -42,7 +48,8 @@ export default function App() {
   if (atLeast(user, "admin")) links.push(["/admin", "nav.admin", "shield", true]);
   return (
     <ThemeCtx.Provider value={dark}>
-      <a className="skip" href="#main">{t("app.skip")}</a>
+      {/* Move focus itself, not only the scroll position, so the next Tab starts inside the page. */}
+      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>{t("app.skip")}</a>
       <div className="shell">
         <header className="topbar">
           <NavLink to="/" className="brand" aria-label={t("app.home", { name: NAME })}><img src={ASSETS.logo} alt="" width={28} height={28} />{NAME}</NavLink>
@@ -50,6 +57,7 @@ export default function App() {
             {links.map(([to, key, icon, extra]) => (
               <NavLink key={to} to={to} end={to === "/"} className={extra ? "nav-extra" : undefined}><Icon name={icon} />{t(key)}</NavLink>
             ))}
+            <MoreMenu links={links.filter((l) => l[3])} />
           </nav>
           <div className="tools">
             <Settings />
@@ -57,7 +65,7 @@ export default function App() {
             <NavLink to={user ? "/account" : "/signin"} className="btn secondary"><Icon name="user" /><span className="nav-extra">{user ? user.display_name : t("nav.signin")}</span></NavLink>
           </div>
         </header>
-        <main id="main">
+        <main id="main" tabIndex={-1}>
           <Suspense fallback={<div className="page"><Skeleton lines={5} /></div>}>
             <Routes>
               <Route path="/" element={<MapPage />} />
@@ -76,7 +84,8 @@ export default function App() {
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/sources" element={<SourcesPage />} />
-              <Route path="/design-system" element={<DesignSystemPage />} />
+              {/* A working page for designers, not part of the public site. */}
+              {import.meta.env.DEV && <Route path="/design-system" element={<DesignSystemPage />} />}
               <Route path="*" element={<div className="page"><h1>{t("app.notFoundTitle")}</h1><p>{t("app.notFoundBody")} <NavLink to="/">{t("app.backToMap")}</NavLink>.</p></div>} />
             </Routes>
           </Suspense>
@@ -84,5 +93,38 @@ export default function App() {
       </div>
       <Onboarding />
     </ThemeCtx.Provider>
+  );
+}
+
+/** Phones only: the bottom bar's last slot opens the pages that do not fit (Quiet routes, Data, staff pages). */
+function MoreMenu({ links }: { links: [string, string, IconName, boolean?][] }) {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const here = links.some(([to]) => pathname === to || pathname.startsWith(`${to}/`));
+
+  useEffect(() => { setOpen(false); }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); button.current?.focus(); } };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    box.current?.querySelector<HTMLElement>(".more-sheet a")?.focus();
+    return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+
+  return (
+    <div className="more mobile-only" ref={box}>
+      <button ref={button} type="button" className={here ? "active" : undefined} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <Icon name="more" />{t("nav.moreShort")}
+      </button>
+      {open && <ul className="more-sheet" id={id} aria-label={t("nav.more", { name: NAME })}>
+        {links.map(([to, key, icon]) => <li key={to}><NavLink to={to}><Icon name={icon} />{t(key)}</NavLink></li>)}
+      </ul>}
+    </div>
   );
 }
