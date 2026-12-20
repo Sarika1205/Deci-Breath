@@ -55,6 +55,7 @@ class Store:
     etag: str
     _cells: dict[str, tuple[dict[str, Any], str]] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
+    _all: list[list[Any]] | None = None
 
     def cells(self, place_id: str) -> tuple[dict[str, Any], str]:
         """Cell document of one place and its weak ETag, loaded on first use."""
@@ -65,6 +66,15 @@ class Store:
                 hit = (json.loads(raw), _weak(self.etag.encode() + raw))
                 self._cells[place_id] = hit
             return hit
+
+    def all_rows(self) -> list[list[Any]]:
+        """Every measured cell in India (rows as in the cell files), loaded once."""
+        if self._all is None:
+            rows: list[list[Any]] = []
+            for p in self.places:
+                rows.extend(self.cells(p["id"])[0]["rows"])
+            self._all = rows
+        return self._all
 
 
 _lock = threading.Lock()
