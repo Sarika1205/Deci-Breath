@@ -31,7 +31,7 @@ jobs:
         # check out the PR head itself (not the merge commit), so the code that runs is the
         # commit recorded as DECIBREATH_GIT_SHA
         with: { ref: "${{ github.event.pull_request.head.sha || github.sha }}" }
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/pyproject.toml }
       - run: pip install -e backend
       - name: Run the evaluation (prints the results.json headline reproduction check)
