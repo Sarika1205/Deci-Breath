@@ -59,6 +59,7 @@ def test_measured_noise_summarises_cells_without_a_verdict() -> None:
         "tracks": 3,
         "cells": 4,
         "date_range": ["2020-01-01", "2021-01-01"],
+        "distance_m": None,
     }
     flat = repr(n)
     assert "limit" not in flat and "exceeds" not in flat

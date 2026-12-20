@@ -53,7 +53,23 @@ def test_deep_health_without_a_model_is_503(client: Any) -> None:
 def test_deep_health_with_a_model_is_200(client: Any, seeded_city: str) -> None:
     r = client.get("/api/health/deep")
     assert r.status_code == 200, r.text
-    assert r.json()["components"]["pipeline"]["age_hours"] < 1
+    pipeline = r.json()["components"]["pipeline"]
+    assert pipeline["age_hours"] < 1
+    # Only Chennai is built here: the other modelled cities are named, not hidden behind "ok".
+    from maunam.cities import CITIES
+
+    missing = [c for c in CITIES if c != seeded_city]
+    assert pipeline["cities_missing"] == missing
+    assert pipeline["status"] == ("partial" if missing else "ok")
+
+
+def test_cities_without_model(seeded_city: str) -> None:
+    from maunam.cities import CITIES
+    from maunam.db import new_session
+    from maunam.ingest.load import cities_without_model
+
+    with new_session() as db:
+        assert cities_without_model(db) == [c for c in CITIES if c != seeded_city]
 
 
 def test_bootstrap_is_single_flight(clean_db: None) -> None:

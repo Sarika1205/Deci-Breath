@@ -38,6 +38,8 @@ test.describe("v2: India-wide air and noise (mocked endpoints)", () => {
     await expect(detail).not.toContainText(/modelled/i);
     await expect(page.getByRole("complementary", { name: "Average level, dB(A)" })).toContainText("Thin data — help measure");
     await expect(detail).toContainText("42 recordings");
+    // The tier is explained by both numbers (recordings AND measured squares), not left to look odd.
+    await expect(detail).toContainText("Not rated “Good coverage”: that needs at least 100 recordings and 300 measured squares; this place has 42 and 3.");
     await expect(detail.getByRole("status")).toHaveText("3 measured squares shown, coloured by night level.");
     await expect(detail).toContainText("Zone unknown here, so the legal limit is not assessed.");
     // Day/night follows the time control.
@@ -61,6 +63,8 @@ test.describe("v2: India-wide air and noise (mocked endpoints)", () => {
     await expect(best).toContainText("70 Satisfactory");
     const noise = page.getByRole("list", { name: "Noise nearby" });
     await expect(noise).toContainText("from 7 recordings");
+    // The matched place comes with how far its nearest recording is (no district boundaries in the data).
+    await expect(page.getByText("nearest recording 120 m away")).toBeVisible();
     await expect(page.getByText("Zone unknown here, so the legal limit is not assessed.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "What is measured and what is modelled" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Help measure here" })).toHaveAttribute("href", "/record");
@@ -123,5 +127,20 @@ test.describe("v2: India-wide air and noise (mocked endpoints)", () => {
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, path).toBeLessThanOrEqual(0);
     }
+  });
+});
+
+test.describe("v2: city model not built (mocked surface)", () => {
+  // The app's service worker fetches surfaces itself (runtime cache), which page.route cannot see.
+  test.use({ serviceWorkers: "block" });
+
+  test("a city whose noise model is not built says so, not 'too few measurements'", async ({ page }) => {
+    await mockV2(page);
+    await page.route(/\/api\/v1\/cities\/[a-z]+\/surface\/\w+$/, (route) =>
+      route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "The model for this city is still being built." }) }));
+    await page.goto("/");
+    const controls = page.getByRole("region", { name: "Layers" });
+    await expect(controls.getByRole("status").filter({ hasText: "has not been built yet" })).toBeVisible();
+    await expect(controls.getByText(/Too few measurements at this hour/)).toHaveCount(0);
   });
 });

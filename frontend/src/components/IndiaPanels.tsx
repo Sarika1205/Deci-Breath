@@ -4,10 +4,40 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { minutesSince, NAQI_CATEGORIES, NAQI_COLORS, NAQI_NONE, NAQI_RANGES, NAQI_TEXT, resolutionKm, resolveCategory } from "../lib/naqi";
 import { coordsLabel, findAddress, findMe, ROUGH_FIX_M, shortLabel, type GeoPlace } from "../lib/geo";
-import { airCityRows, cellCount, haversineKm, modelledCityAt, MODELLED_CITIES, optional, pollutantLabel, searchPlaces, type AirAt, type AirGrid, type AirPoint, type AirSort, type Cell, type Optional, type Place, type PlaceAt, type PlaceList as PlaceListT } from "../lib/places";
+import { airCityRows, cellCount, haversineKm, modelledCityAt, MODELLED_CITIES, nextTier, optional, placeDistance, pollutantLabel, searchPlaces, TIER_RULES, type AirAt, type AirGrid, type AirPoint, type AirSort, type Cell, type Optional, type Place, type PlaceAt, type PlaceList as PlaceListT } from "../lib/places";
 import { formatWhen } from "../lib/sources";
 import { Icon } from "./Icon";
 import { Db, Skeleton } from "./ui";
+
+/** "120 m" / "1.6 km" with the locale's unit strings. */
+export function useDistance() {
+  const { t } = useTranslation();
+  return (m: number) => (m >= 1000 ? t("common.km", { n: (m / 1000).toFixed(m >= 10_000 ? 0 : 1) }) : t("common.m", { n: Math.round(m) }));
+}
+
+/** The published coverage rule in words: tiers need enough recordings AND enough measured squares. */
+export function TierRule({ className = "small muted" }: { className?: string }) {
+  const { t } = useTranslation();
+  const [g, s] = TIER_RULES;
+  return <p className={className} style={{ margin: "4px 0 0" }}>{t("place.rule", { gt: g.minTracks, gc: g.minCells, st: s.minTracks, sc: s.minCells })}</p>;
+}
+
+/** Why a place has its tier: what the next tier up needs, or (top tier) that coverage is not a model. */
+export function TierWhy({ place }: { place: Pick<Place, "tier" | "stats"> }) {
+  const { t } = useTranslation();
+  const next = nextTier(place);
+  if (!next) return <p className="small muted">{t("place.topNote")}</p>;
+  return <p className="small muted">{t("place.whyNot", { next: t(`place.tier_${next.tier}`), needTracks: next.minTracks, needCells: next.minCells, tracks: next.tracks, cells: next.cells })}</p>;
+}
+
+/** The place a point was matched to: name, coverage, and how far its nearest recording is.
+ *  The data has no district boundaries, so the distance is always shown rather than implying "you are in X". */
+export function PlaceMatchLine({ name, state, tier, distanceM }: { name: string; state?: string | null; tier?: Place["tier"] | null; distanceM: number | null }) {
+  const { t } = useTranslation();
+  const dist = useDistance();
+  return <p className="small" style={{ margin: "4px 0" }}><strong>{name}</strong>{state ? `, ${state}` : ""}
+    {tier && <> · {t(`place.tier_${tier}`)}</>}{distanceM !== null && <> · {t("place.away", { d: dist(distanceM) })}</>}</p>;
+}
 
 /** AQI value with its CPCB category: colour swatch plus the text label, never colour alone. */
 export function NaqiChip({ naqi, category }: { naqi: number | null | undefined; category?: string | null }) {
@@ -169,6 +199,7 @@ export function SpotDetail({ spot, places, onSelectPlace, onClose }: {
   const city = modelledCityAt(lon, lat);
   const cells = noise?.kind === "ok" && Array.isArray(noise.data.nearest_cells) ? noise.data.nearest_cells : [];
   const inside = noise?.kind === "ok" ? noise.data.place : null;
+  const insideDist = noise?.kind === "ok" ? placeDistance(noise.data) : null;
   const insideHasData = !!inside && cellCount(inside) > 0;
   const nearest = useMemo(() => {
     let best: { p: Place; km: number } | null = null;
@@ -210,14 +241,14 @@ export function SpotDetail({ spot, places, onSelectPlace, onClose }: {
       <h3 className="eyebrow" style={{ marginTop: 12 }}>{t("loc.noiseHere")}</h3>
       {!noise ? <Skeleton lines={1} />
         : noise.kind !== "ok" ? <p className="small notice" role="status">{t("loc.noiseUnavailable")}</p>
-        : cells.length > 0 ? <>
+        : <>{inside && <PlaceMatchLine name={inside.name} state={inside.state} tier={inside.tier} distanceM={insideDist} />}{cells.length > 0 ? <>
           <p className="small" style={{ margin: "4px 0" }}>{t("loc.cellsNear", { n: cells.length, m: Math.round(cells[0].distance_m ?? 0) })}</p>
           <ul className="list" aria-label={t("loc.nearestSquare")}>
             <li><span>{t("common.day")}</span><Db value={cells[0].laeq_day} /></li>
             <li><span>{t("common.night")}</span><Db value={cells[0].laeq_night} /></li>
           </ul>
           <p className="small muted"><span className="badge crowd"><Icon name="mic" />{t("common.crowd")}</span> {t("loc.crowdNote")}</p>
-        </> : <p className="small" style={{ margin: "4px 0" }}>{t("loc.noNoise")}</p>}
+        </> : <p className="small" style={{ margin: "4px 0" }}>{t("loc.noNoise")}</p>}</>}
       {inside && insideHasData && <p><button className="btn secondary" onClick={() => onSelectPlace(places.find((p) => p.id === inside.id) ?? inside)}>
         <Icon name="contour" />{t("loc.showPlace", { name: inside.name })}</button></p>}
       {!insideHasData && cells.length === 0 && nearest && <p><button className="btn secondary" onClick={() => onSelectPlace(nearest.p)}>
@@ -264,6 +295,7 @@ export function PlaceDetail({ place, cells, period, onClose, onLoadCells, onOpen
       <h2 id="place-title">{place.name}{place.name_local ? <span className="muted"> {place.name_local}</span> : null}</h2>
       <p><TierBadge tier={place.tier} /> <span className="badge crowd"><Icon name="mic" />{t("common.crowd")}</span></p>
       <p className="small">{t("place.stats", { tracks: place.stats?.tracks ?? 0, cells: cellCount(place) })}</p>
+      <TierWhy place={place} />
       {dr?.[0] && <p className="small muted">{t("place.dates", { from: dr[0]?.slice(0, 10), to: dr[1]?.slice(0, 10) ?? "…" })}</p>}
       {cells.status === "idle" && <button className="btn secondary" onClick={onLoadCells}><Icon name="download" />{t("place.loadCells")}</button>}
       {cells.status === "loading" && <p className="small" role="status">{t("place.cellsLoading")}</p>}
@@ -359,13 +391,14 @@ export function PlaceList({ places, onSelect }: { places: Optional<PlaceListT> |
     <div className="table-wrap">
       <table className="data">
         <caption className="small">{t("place.list")}</caption>
-        <thead><tr><th scope="col">{t("air.name")}</th><th scope="col">{t("place.tier")}</th><th scope="col">{t("place.tracks")}</th></tr></thead>
+        <thead><tr><th scope="col">{t("air.name")}</th><th scope="col">{t("place.tier")}</th><th scope="col">{t("place.tracksCells")}</th></tr></thead>
         <tbody>{rows.map((p) => <tr key={p.id}>
           <td><button className="linklike" onClick={() => onSelect(p)} aria-label={t("place.show", { name: p.name })}>{p.name}</button> <span className="small muted">{p.state}</span></td>
           <td><TierBadge tier={p.tier} /></td>
-          <td className="db">{p.stats?.tracks ?? 0}</td>
+          <td className="db">{p.stats?.tracks ?? 0} / {cellCount(p)}</td>
         </tr>)}</tbody>
       </table>
+      <TierRule />
     </div>
   );
 }

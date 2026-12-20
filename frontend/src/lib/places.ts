@@ -6,13 +6,37 @@ export interface Place {
   id: string; name: string; name_local?: string | null; state: string; kind: string; tier: Tier;
   bbox: [number, number, number, number]; centroid: [number, number]; aliases?: string[];
   stats: { tracks: number; points: number; cells?: number; publishable_cells?: number; date_range: [string | null, string | null] | null };
+  /** Set by `/places/at`: how far the point is from this place's nearest measurement. */
+  match?: { distance_m: number; rule?: string } | null;
 }
 export interface PlaceList { items: Place[]; total: number }
 export interface Cells {
   place_id: string; columns: string[]; rows: (number | null)[][]; provenance: string; basis: string; attribution?: string;
 }
 export interface Cell { lon: number; lat: number; laeq_day: number | null; laeq_night: number | null; n_tracks_day: number; n_tracks_night: number; distance_m?: number }
-export interface PlaceAt { place: Place | null; nearest_cells: Cell[]; tier: Tier | null; note?: string | null }
+export interface PlaceAt { place: Place | null; nearest_cells: Cell[]; tier: Tier | null; note?: string | null; place_distance_m?: number | null }
+
+/** The published coverage rule (backend/maunam/india/rules.json; a backend test keeps these equal).
+ *  A tier needs BOTH enough separate recordings (phone tracks) and enough measured 150 m squares,
+ *  so many recordings at a few spots still count as thin data. Best tier first. */
+export const TIER_RULES: { tier: Tier; minTracks: number; minCells: number }[] = [
+  { tier: "modelled", minTracks: 100, minCells: 300 },
+  { tier: "measured", minTracks: 5, minCells: 20 },
+  { tier: "sparse", minTracks: 1, minCells: 0 },
+];
+
+/** The next tier up for a place and what it lacks, or null for the top tier. */
+export function nextTier(p: Pick<Place, "tier" | "stats">): { tier: Tier; minTracks: number; minCells: number; tracks: number; cells: number } | null {
+  const i = TIER_RULES.findIndex((r) => r.tier === p.tier);
+  if (i <= 0) return null;
+  return { ...TIER_RULES[i - 1], tracks: p.stats?.tracks ?? 0, cells: cellCount(p) };
+}
+
+/** Distance from a looked-up point to the matched place's nearest measurement, in metres. */
+export function placeDistance(at: Pick<PlaceAt, "place" | "place_distance_m">): number | null {
+  const d = at.place_distance_m ?? at.place?.match?.distance_m;
+  return typeof d === "number" && Number.isFinite(d) ? d : null;
+}
 
 export interface AirPoint {
   lat: number; lon: number; name?: string | null; naqi: number | null; category?: string | null; prominent?: string | null;

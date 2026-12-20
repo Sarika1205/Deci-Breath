@@ -1,7 +1,7 @@
 import type { GeoJSONSource, Map as MLMap } from "maplibre-gl";
 import type { FeatureCollection } from "geojson";
 import { useEffect, useRef, useState } from "react";
-import { api } from "../lib/api";
+import { api, ApiError } from "../lib/api";
 import { ISOPHONES, isophones, lerpGrid, toGrid, type Raster } from "../lib/contours";
 import { NAQI_CATEGORIES, NAQI_COLORS, NAQI_NONE, resolveCategory } from "../lib/naqi";
 import type { AirPoint, Cell, Place } from "../lib/places";
@@ -32,7 +32,9 @@ interface Props {
   routes?: FeatureCollection | null;
   onPick?: (lon: number, lat: number) => void;
   onFeature?: (f: PickedFeature) => void;
-  onBandMissing?: (missing: boolean) => void;
+  /** Why no contours were drawn: false (drawn), "band" (too few measurements at this hour) or
+   *  "model" (the city's model is not built yet: the API answers 503). */
+  onBandMissing?: (missing: false | "band" | "model") => void;
   label?: string;
   /** India-wide noise coverage points, styled by tier. */
   places?: Place[];
@@ -52,11 +54,15 @@ interface Props {
 }
 
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
-const surfaceCache = new Map<string, Promise<Raster | null>>();
+const surfaceCache = new Map<string, Promise<Raster | "model" | null>>();
 
-function getSurface(city: string, band: string): Promise<Raster | null> {
+/** A city's surface for one band; "model" when the city has no model yet (503), null when the band is missing. */
+function getSurface(city: string, band: string): Promise<Raster | "model" | null> {
   const key = `${city}/${band}`;
-  if (!surfaceCache.has(key)) surfaceCache.set(key, api<Raster>(`/cities/${city}/surface/${band}`).catch(() => null));
+  if (!surfaceCache.has(key)) surfaceCache.set(key, api<Raster>(`/cities/${city}/surface/${band}`).catch((e) => {
+    if (e instanceof ApiError && e.status === 503) { surfaceCache.delete(key); return "model" as const; } // may be built later
+    return null;
+  }));
   return surfaceCache.get(key)!;
 }
 
@@ -181,10 +187,11 @@ export function NoiseMap({ city, bbox, band = "night", layers = {}, dark, pins =
       return;
     }
     let raf = 0, cancelled = false;
-    getSurface(city, band).then((r) => {
+    getSurface(city, band).then((got) => {
       if (cancelled) return;
-      handlers.current.onBandMissing?.(r === null);
-      if (!r) return;
+      handlers.current.onBandMissing?.(got === "model" ? "model" : got === null ? "band" : false);
+      if (!got || got === "model") { setData(map, "iso", EMPTY); gridRef.current = null; return; }
+      const r = got;
       const target = toGrid(r);
       const prev = gridRef.current;
       const reduce = stillRef.current || matchMedia("(prefers-reduced-motion: reduce)").matches;

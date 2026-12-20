@@ -37,6 +37,11 @@ INDIA_LAT = (6.0, 38.0)
 INDIA_LON = (68.0, 98.0)
 NEAR_M = 300.0
 MAX_NEAR = 5
+# A point is matched to the place whose nearest measured cell (or centroid) is closest, within
+# this radius. The registry has no district boundaries, only where people recorded, so a box
+# test misses towns at the edge of the data and mislabels points inside a big box.
+PLACE_RADIUS_M = 25_000.0
+MATCH_RULE = "nearest measured cell or centroid within 25 km"
 TIERS = ("modelled", "measured", "sparse")
 ZONE_NOTE = "Zone unknown, legal limit not assessed."
 
@@ -56,6 +61,7 @@ class Store:
     _cells: dict[str, tuple[dict[str, Any], str]] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _all: list[list[Any]] | None = None
+    _index: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
 
     def cells(self, place_id: str) -> tuple[dict[str, Any], str]:
         """Cell document of one place and its weak ETag, loaded on first use."""
@@ -75,6 +81,22 @@ class Store:
                 rows.extend(self.cells(p["id"])[0]["rows"])
             self._all = rows
         return self._all
+
+    def index(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(lat, lon, place index) of every measured cell and every place centroid."""
+        if self._index is None:
+            lat: list[float] = []
+            lon: list[float] = []
+            owner: list[int] = []
+            for k, p in enumerate(self.places):
+                pts = [(r[1], r[0]) for r in self.cells(p["id"])[0]["rows"]]
+                pts.append((p["centroid"][1], p["centroid"][0]))
+                for la, lo in pts:
+                    lat.append(float(la))
+                    lon.append(float(lo))
+                    owner.append(k)
+            self._index = (np.asarray(lat), np.asarray(lon), np.asarray(owner, dtype=np.int64))
+        return self._index
 
 
 _lock = threading.Lock()
@@ -199,15 +221,36 @@ def _distance_m(lat: float, lon: float, lats: np.ndarray, lons: np.ndarray) -> n
     return np.asarray(2 * r * np.arcsin(np.sqrt(a)), dtype=float)
 
 
+def match_place(lat: float, lon: float) -> dict[str, Any] | None:
+    """The place whose measurements are nearest the point, within 25 km, or None.
+
+    Returns a copy of the place with `match` = {distance_m, rule}: the distance from the point
+    to that place's nearest measured cell (or its centroid). It says where the nearest
+    recordings are, not which district the point lies in (the data has no boundaries).
+    """
+    store = get_store()
+    if not store.places:
+        return None
+    lats, lons, owner = store.index()
+    dist = _distance_m(lat, lon, lats, lons)
+    k = int(np.argmin(dist))
+    best = float(dist[k])
+    if best > PLACE_RADIUS_M:
+        return None
+    # Ties (same distance to two places' cells) go to the smaller, more specific place.
+    tied = {int(i) for i in owner[np.flatnonzero(dist <= best + 1e-6)]}
+    place = min((store.places[i] for i in tied), key=lambda p: (_bbox_area(p), p["id"]))
+    return {**place, "match": {"distance_m": round(best), "rule": MATCH_RULE}}
+
+
 def nearby(lat: float, lon: float) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
-    """The place around a point (smallest bounding box wins) and measured cells within 300 m.
+    """The nearest place with measurements (see `match_place`) and measured cells within 300 m.
 
     Shared by `/places/at` and the address report. Raises HTTPException(503) if the India data
     directory is missing on this server.
     """
     store = get_store()
-    inside = [p for p in store.places if _contains(p["bbox"], lat, lon, (0.0, 0.0))]
-    place = min(inside, key=_bbox_area, default=None)
+    place = match_place(lat, lon)
     # Cells can lie just outside a place's p1–p99 box, so search boxes padded by 300 m.
     pad = (NEAR_M / (111_320.0 * max(math.cos(math.radians(lat)), 0.01)), NEAR_M / 111_320.0)
     near: list[tuple[float, str, list[Any]]] = []
@@ -249,7 +292,8 @@ def at_point(
     lat: float = Query(..., ge=-90, le=90),
     lon: float = Query(..., ge=-180, le=180),
 ) -> Response:
-    """The place around a point (smallest bounding box wins) and measured cells within 300 m."""
+    """The nearest place with measurements (within 25 km, with `place_distance_m`) and the
+    measured cells within 300 m. `place` is null when no place has data within 25 km."""
     _check_india(lat, lon)
     store = get_store()
     place, cells = nearby(lat, lon)
@@ -257,6 +301,7 @@ def at_point(
         "place": place,
         "nearest_cells": cells,
         "tier": place["tier"] if place else None,
+        "place_distance_m": place["match"]["distance_m"] if place else None,
         "zone": "unknown",
         "note": _note(place, cells),
         "attribution": store.source.get("attribution"),

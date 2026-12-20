@@ -64,6 +64,16 @@ Tracks and cells are both required, because some districts have many recordings 
 of spots. Dhubri has 268 tracks in 11 cells and Madurai 67 tracks in 7 cells, so both are
 `sparse`.
 
+The UI shows both numbers next to the tier (recordings and measured squares) and explains
+which threshold a place misses, so a place with many recordings in few cells is not a surprise.
+The tier is about how much was measured: a `modelled`-tier place has no noise model yet, and
+Chennai and Bengaluru's own city models are reported separately (`/cities`).
+
+**Delhi.** The export files all of Delhi under one district called "West" (`NCT of Delhi_West`),
+but its points span the whole territory (North, Central, South Delhi and the Gurugram border).
+The place keeps the id `delhi-west` for stable links and is shown as "Delhi"; "Delhi (West)" and
+"West" stay aliases.
+
 `bbox` is the 1st to 99th percentile of the kept points' longitude and latitude, padded by
 1 km, so a few stray points do not stretch a district's box across the state.
 
@@ -180,7 +190,7 @@ stale-while-revalidate=86400`.
 | `GET /api/v1/places?q=&tier=&state=&limit=50&offset=0` | `{items, total}`. `q` matches name, local name, aliases and state, ignoring case and diacritics. |
 | `GET /api/v1/places/{id}` | One place, or 404. |
 | `GET /api/v1/places/{id}/cells` | `{place_id, columns, rows, provenance: "crowd", basis: "measured", zone: "unknown", attribution, snapshot}` |
-| `GET /api/v1/places/at?lat=&lon=` | The place whose box contains the point (smallest box wins), up to 5 measured cells within 300 m with `distance_m`, the tier and a plain-language note. Points outside 6–38 N, 68–98 E get 422. |
+| `GET /api/v1/places/at?lat=&lon=` | The place whose nearest measured cell (or centroid) is closest to the point, within 25 km, with `place_distance_m` (also `place.match`); `null` beyond 25 km. Up to 5 measured cells within 300 m with `distance_m`, the tier and a plain-language note. Points outside 6–38 N, 68–98 E get 422. The registry has no district boundaries, so this names where the nearest recordings are, not the district the point is in. |
 
 With no cells nearby the note says: "No phone measurements within 300 m. Help measure here."
 Every level is given as a level only: "Zone unknown, legal limit not assessed." The legal

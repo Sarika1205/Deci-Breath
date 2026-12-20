@@ -231,12 +231,19 @@ Options:
   free) so it never sleeps. That uses about 730 of the 750 free hours a month for one service.
 - Move to Starter.
 
-After a cold start nothing is rebuilt: the bootstrap sees the existing data and exits.
+After a cold start nothing is rebuilt: the bootstrap sees the existing data and models and exits.
+It checks each city: a city whose build failed or was cut short (the free instance sleeps after 15
+idle minutes even while a background build runs, and is replaced on every deploy) is built again
+at the next start, while cities that already have a model are left alone.
 
 **503s.** Find out which kind:
 - `{"detail": "The model for this city is still being built."}` means there is no current
   pipeline run. Look for `bootstrap done/failed` in the logs and check `/api/health/deep`
-  (`pipeline: missing`).
+  (`pipeline: missing`, or `partial` with `cities_missing` when one city is built and another
+  is not). To build one city by hand without waiting for a restart, run from any machine with the
+  backend installed, against the database's external URL:
+  `DATABASE_URL=postgresql+psycopg://… maunam pipeline --city bengaluru` (free Render plans have
+  no shell). Keep the web instance awake (ping `/api/health`) while a background build runs.
 - A plain-text `Service Unavailable` from uvicorn means `UVICORN_LIMIT_CONCURRENCY` was reached.
   The instance is saturated; see scaling.
 - A 503 from `/api/health/deep` with `database: timeout|error` means the database is down, asleep

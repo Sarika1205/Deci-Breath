@@ -228,10 +228,13 @@ def limits_reference() -> list[dict[str, Any]]:
 
 
 def place_summary(place: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The registry place around a point, trimmed to what the report shows."""
+    """The nearest registry place with measurements, trimmed to what the report shows.
+
+    `distance_m` is how far its nearest measurement is from the point (None if unknown)."""
     if not place:
         return None
     stats = place.get("stats") or {}
+    match = place.get("match") or {}
     return {
         "id": place["id"],
         "name": place["name"],
@@ -241,6 +244,7 @@ def place_summary(place: dict[str, Any] | None) -> dict[str, Any] | None:
         "tracks": int(stats.get("tracks") or 0),
         "cells": int(stats.get("publishable_cells") or stats.get("cells") or 0),
         "date_range": stats.get("date_range"),
+        "distance_m": match.get("distance_m"),
     }
 
 
