@@ -101,7 +101,8 @@ export function AddressView({ id, label, value, q, hits, busy, msg, allowMyLocat
         <ul className="list" aria-label={t("addr.results")} style={{ margin: "4px 0" }}>
           {hits.map((h, i) => (
             <li key={`${h.lat},${h.lon},${i}`}>
-              <button type="button" className="linklike" onClick={() => onChoose(h)} style={{ textAlign: "left", width: "100%" }}>{shortLabel(h.label, 4) || h.label}</button>
+              <button type="button" className="linklike" onClick={() => onChoose(h)} style={{ textAlign: "left", width: "100%" }}>{shortLabel(h.label, 4) || h.label}
+                {h.approximate && <span className="small muted"> · {t("addr.approx")}</span>}</button>
             </li>
           ))}
         </ul>
