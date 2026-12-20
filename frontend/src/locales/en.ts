@@ -141,6 +141,8 @@ const en = {
     checkPlace: "Type a place, address or PIN code",
     checkAnother: "Check another place",
     outsideIndia: "That point is outside India. Anila covers places in India only.",
+    locationNote: "Your phone's location is used only to look up this spot. You can type a place instead.",
+    coarse: "Your phone's location is only accurate to about {{n}} m, so the noise readings below may be for a nearby street. Type the address for a closer answer.",
   },
   about: {
     title: "About {{name}}",

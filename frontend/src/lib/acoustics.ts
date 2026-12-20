@@ -44,7 +44,6 @@ export function toSpl(dbfs: number, calibrationOffset: number): number {
   return dbfs + DEFAULT_FULL_SCALE_SPL + calibrationOffset;
 }
 
-/** Plain-language comparison for a level, used next to numbers. */
 /** Everyday comparison for a level; the text lives in the locales as `record.like_<key>`. */
 export type LevelKey = "library" | "quietStreet" | "conversation" | "busyRoad" | "heavyTraffic" | "horns";
 export function levelKey(db: number): LevelKey {

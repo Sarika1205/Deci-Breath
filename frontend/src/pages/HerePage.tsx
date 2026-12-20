@@ -25,6 +25,8 @@ export default function HerePage() {
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState<LocateError | "outside" | null>(null);
   const [mapWanted, setMapWanted] = useState(false);
+  /** Accuracy of the last GPS fix, for the point it produced (URL key), so a coarse fix is flagged. */
+  const [fix, setFix] = useState<{ key: string; accuracy: number } | null>(null);
   const lat = Number(params.get("lat")), lon = Number(params.get("lon"));
   const valid = params.has("lat") && params.has("lon") && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
   const outside = valid && !inIndia(lat, lon);
@@ -59,21 +61,23 @@ export default function HerePage() {
     return () => { live = false; };
   }, [has, lat, lon]);
 
-  const go = (lo: number, la: number, name?: string) => {
-    if (!inIndia(la, lo)) { setLocError("outside"); return; }
+  const go = (lo: number, la: number, name?: string): boolean => {
+    if (!inIndia(la, lo)) { setLocError("outside"); return false; }
     setLocError(null);
     nav(`/here?lat=${la.toFixed(5)}&lon=${lo.toFixed(5)}${name ? `&name=${encodeURIComponent(name)}` : ""}`);
+    return true;
   };
   const locate = async () => {
     setLocating(true); setLocError(null);
     try {
       const c = await myPosition();
-      go(c.longitude, c.latitude);
+      if (go(c.longitude, c.latitude)) setFix({ key: `${Number(c.latitude.toFixed(5))},${Number(c.longitude.toFixed(5))}`, accuracy: Math.round(c.accuracy) });
     } catch (e) {
       setLocError(e instanceof LocateFailed ? e.reason : "unavailable");
     } finally { setLocating(false); }
   };
   const typed = (p: GeoPlace | null) => { if (p) go(p.lon, p.lat, p.label); };
+  const coarse = has && fix && fix.key === key && fix.accuracy > 100 ? fix.accuracy : null;
   const showMap = !low.on || mapWanted;
 
   return (
@@ -91,6 +95,8 @@ export default function HerePage() {
             <button className="btn" onClick={() => void locate()} disabled={locating}><Icon name="locate" />{locating ? t("here.locating") : t("here.useLocation")}</button>
             {!showMap && <button className="btn secondary" onClick={() => setMapWanted(true)}><Icon name="map" />{t("here.pickOnMap")}</button>}
           </div>
+          <p className="small muted" style={{ marginTop: 0 }}>{t("here.locationNote")}</p>
+          {coarse !== null && <p className="small notice warn" role="status">{t("here.coarse", { n: coarse })}</p>}
           {locError && <p className="small notice" role="alert">{locError === "outside" ? t("here.outsideIndia") : t(`addr.${locError}`)}</p>}
           <div style={{ marginBottom: 16 }}>
             <AddressInput label={has ? t("here.checkAnother") : t("here.checkPlace")} value={null} onChange={typed} allowMyLocation={false} />

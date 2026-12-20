@@ -184,6 +184,18 @@ test.describe("'Air & noise here' for any place in India (mocked API)", () => {
     expect(calls.reverse).toEqual(["?lat=26.84700&lon=80.94600"]);
   });
 
+  test("a coarse location is used for air but flagged for noise, with a hint to type the address", async ({ page }) => {
+    await mockApi(page);
+    await mockV2(page);
+    await fakeGeo(page, { lat: LKO.lat, lon: LKO.lon, accuracy: 1800 });
+    await page.goto("/here");
+    await expect(page.getByText("Your phone's location is used only to look up this spot.", { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: "Use my location" }).click();
+    await expect(page).toHaveURL(/\/here\?lat=26\.84712&lon=80\.94617$/);
+    await expect(page.getByText("only accurate to about 1800 m", { exact: false })).toBeVisible();
+    await expect(page.getByText(/^The air is poor\./)).toBeVisible();
+  });
+
   test("a point outside India gets a clear message, not an error", async ({ page }) => {
     await mockApi(page);
     await mockV2(page);
