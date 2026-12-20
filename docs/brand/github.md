@@ -4,7 +4,7 @@ For the repository owner. The orchestrator or owner sets these; this file only p
 
 ## Description (≤ 350 characters)
 
-> Deci-Breath (v2 of Maunam): open, non-commercial air-quality and noise-pollution data for India. Measured and modelled layers kept separate, with confidence tiers and open methods. For citizens, researchers and pollution control boards. Independent project; not affiliated with CPCB or any government body.
+> Deci-Breath (formerly Maunam): open, non-commercial air-quality and noise-pollution data for India. Measured and modelled layers kept separate, with confidence tiers and open methods. For citizens, researchers and pollution control boards. Independent project; not affiliated with CPCB or any government body.
 
 300 characters. Notes on wording:
 
@@ -15,7 +15,7 @@ For the repository owner. The orchestrator or owner sets these; this file only p
   live product today. The modelled air source has forecasts, but v2 does not publish them as a
   feature.
 
-Website field: `https://maunam.vercel.app`.
+Website field: `https://deci-breath.vercel.app`.
 
 ## Topics (15)
 
@@ -54,7 +54,7 @@ workstream wires it into `index.html` (`og:image`, `twitter:card`).
 ## Brand reference
 
 - Name: **Deci-Breath** (decibel + breath: the noise you hear and the air you breathe) — "Deci-Breath: air & noise for India". The noise
-  layer is **Maunam** (मौनम्, silence).
+  layer is **Deci-Breath** .
 - Taglines: EN "Clean air. Quiet streets. Open data for every Indian city." HI "साफ़ हवा, शांत
   शहर — हर भारतीय के लिए खुला डेटा।"
 - Palette: ink `#14172E`, indigo `#3A3F8F`, periwinkle `#9DB4FF`, lavender `#B8A1FF`, sand
@@ -67,7 +67,7 @@ workstream wires it into `index.html` (`og:image`, `twitter:card`).
 - Avoid the names Vayu, Saans and Pavan (used by existing air-quality apps or government
   platforms).
 - **Trademark:** no search has been done. Run a search on IP India's public search
-  (<https://tmrsearch.ipindia.gov.in/>) for "Deci-Breath" and "Maunam" in at least classes 9
+  (<https://tmrsearch.ipindia.gov.in/>) for "Deci-Breath" in at least classes 9
   (software), 35, 42 (SaaS) and 44 before any formal launch, and consider a professional
   clearance opinion.
 

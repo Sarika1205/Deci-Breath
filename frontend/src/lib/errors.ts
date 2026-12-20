@@ -4,7 +4,7 @@
 import type { TFunction } from "i18next";
 import { ApiError } from "./api";
 
-/** Server explanations (backend/maunam: routes/auth.py, me.py, complaints.py, dashboard.py, admin.py,
+/** Server explanations (backend/decibreath: routes/auth.py, me.py, complaints.py, dashboard.py, admin.py,
  * auth/deps.py, auth/passwords.py, services/complaints.py) mapped to errors.* keys. */
 const KNOWN: [RegExp, string][] = [
   [/^That email and password don't match\.$/, "badLogin"],

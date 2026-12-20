@@ -16,7 +16,7 @@ export interface Cells {
 export interface Cell { lon: number; lat: number; laeq_day: number | null; laeq_night: number | null; n_tracks_day: number; n_tracks_night: number; distance_m?: number }
 export interface PlaceAt { place: Place | null; nearest_cells: Cell[]; tier: Tier | null; note?: string | null; place_distance_m?: number | null }
 
-/** The published coverage rule (backend/maunam/india/rules.json; a backend test keeps these equal).
+/** The published coverage rule (backend/decibreath/india/rules.json; a backend test keeps these equal).
  *  A tier needs BOTH enough separate recordings (phone tracks) and enough measured 150 m squares,
  *  so many recordings at a few spots still count as thin data. Best tier first. */
 export const TIER_RULES: { tier: Tier; minTracks: number; minCells: number }[] = [

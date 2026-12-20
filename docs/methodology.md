@@ -1,11 +1,11 @@
 # Methodology
 
-All code lives in `backend/maunam/ml/`. Constants named here are defined there.
+All code lives in `backend/decibreath/ml/`. Constants named here are defined there.
 
 ## 1. Inputs
 
 - **Crowd:** NoiseCapture 1-second LAeq samples with GPS (`ingest/noisecapture.py`), plus
-  Maunam contributions (stored on a 100 m grid).
+  Deci-Breath contributions (stored on a 100 m grid).
 - **Official:** CPCB NANMN annual day/night Leq per station. Used for display and as an
   independent check, **not** fitted into the surface: station coordinates are approximate and
   the years differ from the crowd data.
@@ -72,7 +72,7 @@ A cluster is a **hotspot** when its energetic mean exceeds the dominant zone's l
 `ml/baseline.py`: flag any cell whose own measured Leq exceeds its limit by ≥ 3 dB, and join
 adjacent flagged cells. No pooling, no noise rejection.
 
-## 8. Validation (`maunam validate`)
+## 8. Validation (`decibreath validate`)
 
 1. **Temporal hold-out:** tracks are split at the median first-seen date. Both methods flag
    areas from the earlier half; the later half (different phones) is the truth. Reports
@@ -103,9 +103,9 @@ fixed order, and every snapshot file must match its sha256 in `data/snapshots/ma
 snapshot hashes). The `results` workflow re-runs the suite on a fresh PostGIS in CI and
 uploads the regenerated file.
 
-## 8a. Selection bias (`python -m maunam.analysis.selection_bias`)
+## 8a. Selection bias (`python -m decibreath.analysis.selection_bias`)
 
-The headline shares describe only sampled cells. `maunam/analysis/selection_bias.py` compares
+The headline shares describe only sampled cells. `decibreath/analysis/selection_bias.py` compares
 sampled cells with every 150 m cell in the city bbox, a lon/lat rectangle rather than the
 municipal area (Chennai minus cells beyond all mapped land in the Bay of Bengal) on distance to the nearest major OSM road and its class, OSM land
 use, legal zone and POI density, then estimates the share of cells over the limit three ways:
@@ -122,7 +122,7 @@ lacks OSM roads and land use, so it is reweighted on POI density and the silence
 Assumptions (missing at random given the covariates), limitations and results:
 [selection-bias.md](selection-bias.md).
 
-## 8b. Model evaluation (`python -m maunam.analysis.evaluation`)
+## 8b. Model evaluation (`python -m decibreath.analysis.evaluation`)
 
 A separate, database-free evaluation (milestone M3) scores models on cells they did not see,
 and writes `data/validation/evaluation.json`:

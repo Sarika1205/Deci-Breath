@@ -34,7 +34,7 @@ class _FakeDb:
 
 
 def test_point_loading_sql_does_not_add_the_offset() -> None:
-    from maunam.ml import pipeline, validation
+    from decibreath.ml import pipeline, validation
 
     for load in (pipeline.load_points, validation.load_snapshot_points):
         db = _FakeDb()
@@ -46,8 +46,8 @@ def test_point_loading_sql_does_not_add_the_offset() -> None:
 def test_contribution_with_offset_is_not_corrected_twice(login: Any, seeded_city: str) -> None:
     from sqlalchemy import text
 
-    from maunam.db import new_session
-    from maunam.ml.pipeline import load_points
+    from decibreath.db import new_session
+    from decibreath.ml.pipeline import load_points
 
     c = login("contributor")
     reading = {

@@ -10,9 +10,13 @@ wanted one invented name that carries both and is not already used by a brand or
 ## Decision
 
 - The product is **Deci-Breath**: decibel + breath, the noise you hear and the air you breathe.
-- The GitHub repository is renamed to `Deci-Breath`. The Python package (`maunam`), CLI, API paths
-  and environment variables keep their names, as ADR 0001 decided, so nothing that deploys or
-  calls the API has to change. **Maunam** stays the name of the noise layer.
+- The GitHub repository is renamed to `Deci-Breath`. At the owner's request the code follows: the
+  Python package and CLI are `decibreath`, environment variables start with `DECIBREATH_`, and
+  the separate "Maunam" noise-layer name is dropped. API paths do not change.
+- Kept on purpose: the backend address `maunam.onrender.com` and its database (Render cannot
+  rename an address; a new service would lose accounts and recordings), the `render.yaml`
+  service and database names that point at them, and the sign-in cookie names, so nobody is
+  signed out.
 - Browser storage keys keep their old `anila.` prefix so people keep their language and
   low-bandwidth settings.
 

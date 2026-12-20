@@ -2,7 +2,7 @@
 # reports healthy once the Chennai model is built (so `docker compose up --wait` really waits).
 #
 #   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait --wait-timeout 900 db redis mail api
-#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml exec -T api maunam seed-e2e
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml exec -T api decibreath seed-e2e
 #
 # Never use this file for anything public: stubs, relaxed rate limits and test-only email rules.
 services:
@@ -26,7 +26,7 @@ services:
     depends_on:
       mail: { condition: service_started }
     # No --reload: a file watcher has nothing to do in CI and can restart mid-test.
-    command: sh -c "alembic upgrade head && maunam bootstrap && uvicorn maunam.main:app --host 0.0.0.0 --port 8000"
+    command: sh -c "alembic upgrade head && decibreath bootstrap && uvicorn decibreath.main:app --host 0.0.0.0 --port 8000"
     healthcheck:
       # Healthy only once the Chennai model exists (bootstrap runs before uvicorn starts).
       test:

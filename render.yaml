@@ -4,6 +4,8 @@
 # Free Postgres expires after 30 days; for a longer-lived free database use Neon
 # (set DATABASE_URL by hand) and Upstash Redis (set REDIS_URL). See docs/architecture.md and
 # docs/operations.md.
+# Service and database names stay "maunam" on purpose: they name the live service
+# (maunam.onrender.com) and its database, which Render cannot rename (ADR 0007).
 services:
   - type: web
     name: maunam

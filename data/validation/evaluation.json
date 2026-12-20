@@ -3,7 +3,7 @@
   "provenance": {
     "code_version": {
       "git_sha": "6dd1639f13ec99c4e5a9f4c8d183c926353a14a0",
-      "source": "MAUNAM_GIT_SHA"
+      "source": "DECIBREATH_GIT_SHA"
     },
     "python": "3.12.16",
     "packages": {
@@ -13,7 +13,7 @@
       "pandas": "3.1.2",
       "shapely": "2.2.0",
       "pyproj": "3.8.0",
-      "maunam": "0.1.0"
+      "decibreath": "0.1.0"
     },
     "snapshots": {
       "noisecapture_bengaluru.csv.gz": "583b94d93fb4e251b11aac2735c239b0921d7a46067735ad9ae69b77093862f1",

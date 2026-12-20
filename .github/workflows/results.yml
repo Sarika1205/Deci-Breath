@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         # check out the PR head itself (not the merge commit), the commit the reproduce job
-        # records as MAUNAM_GIT_SHA
+        # records as DECIBREATH_GIT_SHA
         with: { ref: "${{ github.event.pull_request.head.sha || github.sha }}" }
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
@@ -29,18 +29,18 @@ jobs:
     services:
       db:
         image: postgis/postgis:17-3.5
-        env: { POSTGRES_USER: maunam, POSTGRES_PASSWORD: maunam, POSTGRES_DB: maunam }
+        env: { POSTGRES_USER: decibreath, POSTGRES_PASSWORD: decibreath, POSTGRES_DB: decibreath }
         ports: ["5433:5432"]
         options: >-
-          --health-cmd "pg_isready -U maunam" --health-interval 3s --health-retries 20
+          --health-cmd "pg_isready -U decibreath" --health-interval 3s --health-retries 20
     env:
-      DATABASE_URL: postgresql+psycopg://maunam:maunam@localhost:5433/maunam
+      DATABASE_URL: postgresql+psycopg://decibreath:decibreath@localhost:5433/decibreath
       DATA_DIR: ${{ github.workspace }}/data
-      MAUNAM_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      DECIBREATH_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@v5
         # check out the PR head itself (not the merge commit), so the code that runs is the
-        # commit recorded as MAUNAM_GIT_SHA
+        # commit recorded as DECIBREATH_GIT_SHA
         with: { ref: "${{ github.event.pull_request.head.sha || github.sha }}" }
       - uses: actions/setup-python@v6
         with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/pyproject.toml }
@@ -48,8 +48,8 @@ jobs:
       - name: Keep the committed results for comparison
         run: cp "$DATA_DIR/validation/results.json" "$RUNNER_TEMP/results.committed.json"
       - run: alembic upgrade head
-      - run: maunam load
-      - run: maunam validate > "$RUNNER_TEMP/validate.log"
+      - run: decibreath load
+      - run: decibreath validate > "$RUNNER_TEMP/validate.log"
       - uses: actions/upload-artifact@v5
         with:
           name: results-json

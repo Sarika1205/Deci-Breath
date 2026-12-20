@@ -1,6 +1,6 @@
 # Security
 
-This policy covers Deci-Breath (air and noise for India) and its Maunam noise layer: the web app,
+This policy covers Deci-Breath (air and noise for India): the web app,
 the API and the data pipeline in this repository.
 
 Report vulnerabilities privately through GitHub's **Security → Report a vulnerability** on this

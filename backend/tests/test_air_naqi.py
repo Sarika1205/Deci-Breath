@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from maunam.air import naqi
+from decibreath.air import naqi
 
 # (pollutant, concentration, expected sub-index) at every CPCB band edge.
 EDGES = [

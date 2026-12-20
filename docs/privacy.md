@@ -1,6 +1,6 @@
 # Privacy
 
-This page describes what Deci-Breath (including the Maunam noise layer) stores and why, for v2. It is
+This page describes what Deci-Breath (air and noise) stores and why, for v2. It is
 written with India's Digital Personal Data Protection Act, 2023 (DPDP Act) in mind; it is a
 maintainer's review, not legal advice, and has not been reviewed by a lawyer.
 

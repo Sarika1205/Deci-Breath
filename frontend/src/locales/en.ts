@@ -190,7 +190,7 @@ const en = {
   },
   about: {
     title: "About {{name}}",
-    noiseLayer: "{{noise}} is the noise layer of {{name}}: crowd-sourced phone recordings and noise models for Indian cities.",
+    noiseLayer: "The noise layer of {{name}}: crowd-sourced phone recordings and noise models for Indian cities.",
     airLayer: "Air quality is modelled data, shown with its source and age. Where a monitoring station reports, we show it separately.",
   },
   report: {
@@ -517,7 +517,7 @@ const en = {
     loadFailed: "This list could not be loaded. Check your connection and try again.",
   },
   onboard: {
-    s1t: "Clean air and quiet streets, for every Indian city", s1b: "Deci-Breath shows modelled air quality across India and measured noise wherever people have recorded it. Maunam, the noise layer, compares Chennai and Bengaluru with the legal limits.",
+    s1t: "Clean air and quiet streets, for every Indian city", s1b: "Deci-Breath shows modelled air quality across India and measured noise wherever people have recorded it. Its noise layer compares Chennai and Bengaluru with the legal limits.",
     s2t: "Read the map like a weather chart", s2b: "Switch between Air and Noise. Air colours follow the official AQI categories and always carry a text label. Vermilion on the noise map only ever means over the limit.",
     s3t: "Check your spot, then add your voice", s3b: "Ask whether the air and noise are healthy where you are, record a reading, or file a complaint officials can act on.",
     next: "Next", start: "Show me the map", skip: "Skip",

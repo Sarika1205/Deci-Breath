@@ -10,14 +10,14 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from maunam.api.routes.contributions import (
+from decibreath.api.routes.contributions import (
     FUZZ_GRID_M,
     ReadingIn,
     fuzz,
     reading_confidence,
     utm_epsg_for,
 )
-from maunam.cities import CITIES
+from decibreath.cities import CITIES
 
 BASE: dict[str, Any] = {
     "lat": 26.85,

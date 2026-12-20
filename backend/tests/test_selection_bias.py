@@ -14,12 +14,12 @@ import pandas as pd
 import pytest
 from shapely.geometry import box
 
-from maunam.analysis import selection_bias as sb
-from maunam.cities import CITIES
-from maunam.legal import ZoneClass, period_of
-from maunam.ml import aggregate
-from maunam.ml.grid import MetricGrid
-from maunam.ml.zoning import assign_zones
+from decibreath.analysis import selection_bias as sb
+from decibreath.cities import CITIES
+from decibreath.legal import ZoneClass, period_of
+from decibreath.ml import aggregate
+from decibreath.ml.grid import MetricGrid
+from decibreath.ml.zoning import assign_zones
 
 GRID = MetricGrid(32644)
 
@@ -550,8 +550,8 @@ def test_track_cells_period_samples() -> None:
 
 
 def test_git_sha_prefers_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("MAUNAM_GIT_SHA", "abc123")
-    assert sb.git_sha() == ("abc123", "MAUNAM_GIT_SHA")
+    monkeypatch.setenv("DECIBREATH_GIT_SHA", "abc123")
+    assert sb.git_sha() == ("abc123", "DECIBREATH_GIT_SHA")
 
 
 def test_end_to_end_run_on_committed_snapshots(tmp_path: Path) -> None:

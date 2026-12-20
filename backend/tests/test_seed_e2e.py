@@ -1,12 +1,12 @@
-"""`maunam seed-e2e`: the accounts, model and case the Playwright suite relies on."""
+"""`decibreath seed-e2e`: the accounts, model and case the Playwright suite relies on."""
 
 import json
 from typing import Any
 
 import pytest
 
-from maunam import seed_e2e
-from maunam.auth.passwords import password_problems
+from decibreath import seed_e2e
+from decibreath.auth.passwords import password_problems
 
 
 def test_contract_password_meets_policy() -> None:
@@ -17,18 +17,18 @@ def test_contract_password_meets_policy() -> None:
 def test_seed_is_idempotent_and_usable(
     client: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from maunam.cli import main
-    from maunam.ml import pipeline
+    from decibreath.cli import main
+    from decibreath.ml import pipeline
 
     monkeypatch.setattr(pipeline, "reverse_label", lambda lat, lon, **_: "Test Road, Test Nagar")
     assert main(["seed-e2e"]) == 0
     first = json.loads(capsys.readouterr().out)
     assert first["city"]["source"] == "synthetic"
     assert {u["email"]: u["role"] for u in first["users"]} == {
-        "citizen@maunam.test": "citizen",
-        "contributor@maunam.test": "contributor",
-        "official@maunam.test": "official",
-        "admin@maunam.test": "admin",
+        "citizen@decibreath.test": "citizen",
+        "contributor@decibreath.test": "contributor",
+        "official@decibreath.test": "official",
+        "admin@decibreath.test": "admin",
     }
     assert all(u["created"] for u in first["users"])
     case = first["case"]
@@ -55,7 +55,7 @@ def test_seed_is_idempotent_and_usable(
 
 
 def test_seed_refused_in_production(monkeypatch: pytest.MonkeyPatch) -> None:
-    from maunam.config import Settings
+    from decibreath.config import Settings
 
     prod = Settings(env="prod", geocoder="nominatim", router="osrm")
     monkeypatch.setattr(seed_e2e, "get_settings", lambda: prod)

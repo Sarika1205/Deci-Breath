@@ -1,16 +1,16 @@
-name: maunam
+name: decibreath
 
 services:
   db:
     image: postgis/postgis:17-3.5
     environment:
-      POSTGRES_USER: maunam
-      POSTGRES_PASSWORD: maunam
-      POSTGRES_DB: maunam
+      POSTGRES_USER: decibreath
+      POSTGRES_PASSWORD: decibreath
+      POSTGRES_DB: decibreath
     ports: ["5433:5432"]
     volumes: [dbdata:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U maunam"]
+      test: ["CMD-SHELL", "pg_isready -U decibreath"]
       interval: 3s
       retries: 20
 
@@ -26,7 +26,7 @@ services:
     build: { context: ./backend, target: dev }
     env_file: [.env.example]
     environment:
-      DATABASE_URL: postgresql+psycopg://maunam:maunam@db:5432/maunam
+      DATABASE_URL: postgresql+psycopg://decibreath:decibreath@db:5432/decibreath
       REDIS_URL: redis://redis:6379/0
       SMTP_HOST: mail
       SMTP_PORT: "1025"
@@ -37,7 +37,7 @@ services:
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_started }
-    command: sh -c "alembic upgrade head && maunam bootstrap && uvicorn maunam.main:app --host 0.0.0.0 --port 8000 --reload"
+    command: sh -c "alembic upgrade head && decibreath bootstrap && uvicorn decibreath.main:app --host 0.0.0.0 --port 8000 --reload"
 
   web:
     image: node:22-alpine

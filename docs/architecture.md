@@ -3,7 +3,7 @@
 ```
 frontend/      React + Vite PWA, MapLibre GL, English UI
 backend/
-  maunam/
+  decibreath/
     ingest/    fetch → data/snapshots → load into PostGIS
     ml/        aggregate, zoning, interpolate (GP), hotspots (HDBSCAN), baseline, validation
     auth/      argon2, JWT access + rotating refresh, RBAC dependencies
@@ -31,9 +31,9 @@ the same origin, so cookies stay first-party (`SameSite=Lax`).
 
 ## Data path
 
-`maunam fetch` (network) → `data/snapshots` (reviewable in git) → `maunam load` → PostGIS →
-`maunam pipeline` (per city: cells, surfaces, hotspots; keeps the last 3 runs) → API.
-`maunam bootstrap` does load + pipeline on an empty database at container start.
+`decibreath fetch` (network) → `data/snapshots` (reviewable in git) → `decibreath load` → PostGIS →
+`decibreath pipeline` (per city: cells, surfaces, hotspots; keeps the last 3 runs) → API.
+`decibreath bootstrap` does load + pipeline on an empty database at container start.
 
 ## Deployment
 

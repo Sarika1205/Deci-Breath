@@ -1,6 +1,5 @@
-/** v2 brand. The app is Deci-Breath; Maunam remains the name of its noise layer. */
+/** The app's brand: Deci-Breath (decibel + breath). */
 export const NAME = "Deci-Breath";
-export const NOISE_LAYER = "Maunam";
 export const TAGLINE_EN = "Clean air. Quiet streets. Open data for every Indian city.";
 export const TAGLINE_HI = "साफ़ हवा, शांत शहर — हर भारतीय के लिए खुला डेटा।";
 export const DISCLAIMER = "Independent open project — not a Government of India service; not affiliated with CPCB.";

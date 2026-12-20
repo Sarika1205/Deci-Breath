@@ -1,6 +1,6 @@
 # Air quality (Deci-Breath layer)
 
-Maunam covers noise. The air-quality layer, part of the "Deci-Breath" umbrella, covers all of India.
+Deci-Breath covers noise and air. The air-quality layer covers all of India.
 It has two sources, and they are always kept apart:
 
 | | Modelled | Measured |
@@ -13,7 +13,7 @@ It has two sources, and they are always kept apart:
 | Licence | CC BY 4.0 | Government Open Data License – India |
 | Our NAQI | Computed by us from concentrations | **Not** computed: values are shown as published |
 
-Code: `backend/maunam/air/`, routes in `backend/maunam/api/routes/air.py`. Tests:
+Code: `backend/decibreath/air/`, routes in `backend/decibreath/api/routes/air.py`. Tests:
 `backend/tests/test_air_*.py`.
 
 ## What "modelled" means
@@ -186,7 +186,7 @@ is dated 18 November 2009. Units are µg/m³ unless stated.
   start takes about 8 minutes because of the pacing (the first batches arrive within seconds but
   the snapshot is built when the refresh ends).
 
-Environment variables are documented in `backend/maunam/air/settings.py`. Tests and e2e set
+Environment variables are documented in `backend/decibreath/air/settings.py`. Tests and e2e set
 `AIR_REFRESH=0`; with `ENV=test` the refresher is also off unless `AIR_REFRESH=1`.
 
 ## Owner setup

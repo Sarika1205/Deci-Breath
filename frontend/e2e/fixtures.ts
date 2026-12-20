@@ -1,7 +1,7 @@
 /**
  * Shared e2e setup: seeded accounts, service URLs and login helpers.
  *
- * The stack is expected to be running with `maunam seed-e2e` applied (see docker-compose.e2e.yml):
+ * The stack is expected to be running with `decibreath seed-e2e` applied (see docker-compose.e2e.yml):
  * verified accounts for every role, a complaint case near T. Nagar, stub geocoder and router,
  * and Mailpit catching outgoing mail.
  */
@@ -11,10 +11,10 @@ export type Role = "citizen" | "contributor" | "official" | "admin";
 
 export const PASSWORD = "Quiet-Streets-2026";
 export const USERS: Record<Role, { email: string; password: string }> = {
-  citizen: { email: "citizen@maunam.test", password: PASSWORD },
-  contributor: { email: "contributor@maunam.test", password: PASSWORD },
-  official: { email: "official@maunam.test", password: PASSWORD },
-  admin: { email: "admin@maunam.test", password: PASSWORD },
+  citizen: { email: "citizen@decibreath.test", password: PASSWORD },
+  contributor: { email: "contributor@decibreath.test", password: PASSWORD },
+  official: { email: "official@decibreath.test", password: PASSWORD },
+  admin: { email: "admin@decibreath.test", password: PASSWORD },
 };
 
 /** T. Nagar, Chennai: the stub geocoder's first result and the seeded complaint case. */

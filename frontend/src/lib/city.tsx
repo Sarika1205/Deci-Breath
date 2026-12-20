@@ -20,11 +20,11 @@ export const useCity = () => useContext(Ctx);
 
 export function CityProvider({ children }: { children: ReactNode }) {
   const [cities, setCities] = useState<City[]>(FALLBACK);
-  const [saved, setSaved] = useState<string | null>(() => { try { return localStorage.getItem("maunam.city"); } catch { return null; } });
+  const [saved, setSaved] = useState<string | null>(() => { try { return localStorage.getItem("decibreath.city"); } catch { return null; } });
   const id = saved ?? "chennai";
   useEffect(() => { api<City[]>("/cities").then(setCities).catch(() => undefined); }, []);
   const city = cities.find((c) => c.id === id) ?? cities[0];
-  const setCity = (v: string) => { try { localStorage.setItem("maunam.city", v); } catch { /* private mode */ } setSaved(v); };
+  const setCity = (v: string) => { try { localStorage.setItem("decibreath.city", v); } catch { /* private mode */ } setSaved(v); };
   return <Ctx.Provider value={{ cities, city, setCity, chosen: saved !== null }}>{children}</Ctx.Provider>;
 }
 

@@ -9,11 +9,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from maunam.air import cpcb, points
-from maunam.air.openmeteo import IST, VARIABLES, GridData
-from maunam.air.points import Point
-from maunam.air.service import AirService, advice, haversine_km
-from maunam.air.settings import AirSettings, load_settings
+from decibreath.air import cpcb, points
+from decibreath.air.openmeteo import IST, VARIABLES, GridData
+from decibreath.air.points import Point
+from decibreath.air.service import AirService, advice, haversine_km
+from decibreath.air.settings import AirSettings, load_settings
 
 NOW = datetime(2026, 12, 20, 8, 30, tzinfo=UTC)  # 14:00 IST
 PTS = [Point(28.61, 77.21, "New Delhi"), Point(19.08, 72.88, "Mumbai"), Point(13.0, 80.0)]
@@ -420,7 +420,7 @@ def test_grid_payload_shape() -> None:
 
 
 def test_advice_covers_every_category() -> None:
-    from maunam.air.naqi import CATEGORIES
+    from decibreath.air.naqi import CATEGORIES
 
     assert advice(None) is None
     for c in CATEGORIES:
@@ -436,7 +436,7 @@ def test_missing_points_file(monkeypatch: pytest.MonkeyPatch) -> None:
     def missing() -> tuple[Point, ...]:
         raise FileNotFoundError("data/air/points.json not found")
 
-    monkeypatch.setattr("maunam.air.service.bundled_points", missing)
+    monkeypatch.setattr("decibreath.air.service.bundled_points", missing)
     svc = AirService(AirSettings(), FakeGrid(grid_data(0)), None, clock=Clock())
     assert svc.refresh() is False
     assert svc.status == "warming_up"
@@ -506,7 +506,7 @@ def test_write_and_load_points(tmp_path: Path) -> None:
 
 
 def test_encode_decode_round_trip_and_garbage() -> None:
-    from maunam.air.service import decode_snapshot, encode_snapshot
+    from decibreath.air.service import decode_snapshot, encode_snapshot
 
     svc = make()
     svc.refresh()
@@ -532,7 +532,7 @@ def test_database_cache_survives_a_restart(clean_db: None) -> None:
 
 
 def test_database_cache_keeps_the_newer_snapshot(clean_db: None) -> None:
-    from maunam.air import db_store
+    from decibreath.air import db_store
 
     clock = Clock()
     svc = make(clock=clock, cache_db=True)
@@ -545,7 +545,7 @@ def test_database_cache_keeps_the_newer_snapshot(clean_db: None) -> None:
 
 
 def test_database_cache_failure_is_not_fatal(monkeypatch: pytest.MonkeyPatch) -> None:
-    from maunam.air import db_store
+    from decibreath.air import db_store
 
     def boom(*_: object) -> None:
         raise RuntimeError("db down")
@@ -625,7 +625,7 @@ def test_state_for_another_points_file_is_ignored(tmp_path: Path) -> None:
 
 
 def test_old_snapshot_without_fetch_times_decodes(tmp_path: Path) -> None:
-    from maunam.air.service import decode_snapshot, encode_snapshot
+    from decibreath.air.service import decode_snapshot, encode_snapshot
 
     svc = make()
     svc.refresh()
@@ -652,7 +652,7 @@ def test_database_state_survives_a_restart(clean_db: None) -> None:
 
 
 def _published(clock: Clock) -> bytes:
-    from maunam.air.service import encode_snapshot
+    from decibreath.air.service import encode_snapshot
 
     src = make(clock=clock)
     src.refresh()
@@ -711,7 +711,7 @@ def test_mirror_never_replaces_newer_data() -> None:
 
 
 def test_mirror_setting(monkeypatch: pytest.MonkeyPatch) -> None:
-    from maunam.air.settings import DEFAULT_MIRROR_URL
+    from decibreath.air.settings import DEFAULT_MIRROR_URL
 
     monkeypatch.delenv("AIR_MIRROR_URL", raising=False)
     monkeypatch.setenv("ENV", "test")
@@ -725,8 +725,8 @@ def test_mirror_setting(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_publish_cli_writes_a_loadable_snapshot(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from maunam.air import publish
-    from maunam.air.service import decode_snapshot
+    from decibreath.air import publish
+    from decibreath.air.service import decode_snapshot
 
     monkeypatch.setattr(
         AirService, "from_settings", classmethod(lambda cls, s: make(clock=Clock()))

@@ -123,7 +123,7 @@ test.describe("dashboard, account and sign-in (mocked API)", () => {
     await page.route(/\/api\/v1\/dashboard\/cases\/7$/, (route) => route.request().method() === "PATCH"
       ? json(route, { id: 7, ref: CASE.ref, status: "rejected", previous: "new", can_undo: false, allowed_next: ["triaged"] })
       : json(route, { ...CASE, allowed_next: ["rejected", "triaged"], complaints: [{ id: "a", description: "", occurred_at: "2026-12-18T22:00:00Z" }], events: [] }));
-    await page.addInitScript(() => localStorage.setItem("maunam.city", "bengaluru"));
+    await page.addInitScript(() => localStorage.setItem("decibreath.city", "bengaluru"));
     await page.goto("/dashboard");
     await expect(page.getByRole("heading", { name: "Noise cell dashboard" })).toBeVisible();
     await expect(page.getByLabel("City")).toHaveValue("bengaluru");

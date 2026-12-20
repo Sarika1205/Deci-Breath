@@ -6,9 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from maunam.config import Settings, get_settings
-from maunam.services import geocode, routing
-from maunam.services.cases import haversine_m
+from decibreath.config import Settings, get_settings
+from decibreath.services import geocode, routing
+from decibreath.services.cases import haversine_m
 
 T_NAGAR = (80.2337, 13.0418)  # lon, lat
 ADYAR = (80.2565, 13.0012)
@@ -45,7 +45,7 @@ def test_stub_geocoder_is_deterministic() -> None:
 
 
 def test_geocode_endpoint_uses_stub() -> None:
-    from maunam.main import app
+    from decibreath.main import app
 
     c = TestClient(app, base_url="http://testserver")
     r = c.get("/api/v1/geocode", params={"q": "T. Nagar"})

@@ -55,21 +55,21 @@ jobs:
       - name: Start stack (db, redis, mail, api) and wait for the Chennai model
         run: $COMPOSE up -d --build --wait --wait-timeout 900 db redis mail api
       - name: Seed accounts
-        run: $COMPOSE exec -T api maunam seed-e2e
+        run: $COMPOSE exec -T api decibreath seed-e2e
       - name: Web-process import footprint
         run: |
           rss() { $COMPOSE exec -T api python -c "import resource, sys; $1; print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024, 'MB', sorted(m for m in ('sklearn','pandas','scipy') if m in sys.modules))"; }
           {
             echo "### Import footprint (peak RSS of a fresh interpreter)"
             echo '```'
-            echo "import maunam.main                          -> $(rss 'import maunam.main')"
-            echo "  + ml.interpolate + ml.aggregate (pre-split) -> $(rss 'import maunam.main, maunam.ml.interpolate, maunam.ml.aggregate')"
+            echo "import decibreath.main                          -> $(rss 'import decibreath.main')"
+            echo "  + ml.interpolate + ml.aggregate (pre-split) -> $(rss 'import decibreath.main, decibreath.ml.interpolate, decibreath.ml.aggregate')"
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: k6
         run: |
           mkdir -p perf/out && chmod 777 perf/out
-          docker run --rm --network maunam_default -v "$PWD/perf:/perf" \
+          docker run --rm --network decibreath_default -v "$PWD/perf:/perf" \
             -e BASE_URL=http://api:8000 -e OUT_DIR=/perf/out -e P95_MS="$P95_MS" \
             grafana/k6 run /perf/k6/public.js
       - name: API container after the run

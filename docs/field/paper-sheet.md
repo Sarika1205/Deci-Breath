@@ -1,4 +1,4 @@
-# Maunam field sheet — print one per session (calibration) or per evening block (campaign)
+# Deci-Breath field sheet — print one per session (calibration) or per evening block (campaign)
 
 Write clearly; transfer to the CSV the same day. Times as 24 h local (IST, +05:30).
 Initials only. No faces in photos.

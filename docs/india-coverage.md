@@ -1,6 +1,6 @@
 # India-wide noise coverage
 
-Maunam's Chennai and Bengaluru maps are full models: zoning, surfaces and hotspots. The rest
+Deci-Breath's Chennai and Bengaluru maps are full models: zoning, surfaces and hotspots. The rest
 of India gets a lighter layer: **measured 150 m cells from phone recordings**, for every
 district in the NoiseCapture India export where at least one recording survives cleaning.
 Each place carries a confidence tier, so a district with three phone walks is never presented
@@ -30,29 +30,29 @@ maps using smartphones", Building and Environment 148 (2019) 20–33.
 
 ## Method
 
-The builder is `backend/maunam/india/` and reuses the city pipeline's rules:
+The builder is `backend/decibreath/india/` and reuses the city pipeline's rules:
 
 1. **Read** each district's `*.points.geojson` from the zip without extracting it. Malformed
    rows (missing geometry, out-of-range coordinates, unparseable times) are dropped and
    counted.
-2. **Clean** with `maunam.ingest.noisecapture.clean`, unchanged: GPS accuracy ≤ 25 m, speed
+2. **Clean** with `decibreath.ingest.noisecapture.clean`, unchanged: GPS accuracy ≤ 25 m, speed
    ≤ 7 m/s (not in a vehicle), level 25–115 dB(A), no duplicate (track, time), tracks of at
    least 10 samples.
-3. **Place.** One place per district. Curated merges in `maunam/india/overrides.json` join
+3. **Place.** One place per district. Curated merges in `decibreath/india/overrides.json` join
    districts that form one metro: Hyderabad + Ranga Reddy (Medchal is not in this export), and
    Mumbai City + Mumbai Suburban. The same file gives current names (Bengaluru, Gurugram,
    Prayagraj …), aliases (Bangalore, Madras, Calcutta …), a few local-script names, and
    normalised state names. The export's own district name is always kept as an alias.
-4. **Grid** in the UTM zone of the place's median longitude (`maunam.ml.grid.MetricGrid`,
+4. **Grid** in the UTM zone of the place's median longitude (`decibreath.ml.grid.MetricGrid`,
    150 m cells, the same cell indexing as the city pipeline).
 5. **Aggregate** each cell separately for the legal day (06:00–22:00 IST) and night
    (22:00–06:00): first the energetic Leq of each phone track, then the energetic mean of
    those track Leqs, so one long walk counts once. `n_tracks_day` and `n_tracks_night` count
    tracks per band. A band with no tracks is `null`, never filled in.
 6. **Publish** cells with the city pipeline's rule: drop a cell only if it is built solely
-   from Maunam contributors and has fewer than 3 of them. NoiseCapture tracks are never
+   from Deci-Breath contributors and has fewer than 3 of them. NoiseCapture tracks are never
    contributor tracks, so every NoiseCapture cell passes.
-7. **Tier** each place from its cleaned data, using `maunam/india/rules.json`:
+7. **Tier** each place from its cleaned data, using `decibreath/india/rules.json`:
 
 | Tier | Rule | Meaning |
 |---|---|---|
@@ -78,7 +78,7 @@ The place keeps the id `delhi-west` for stable links and is shown as "Delhi"; "D
 1 km, so a few stray points do not stretch a district's box across the state.
 
 The vectorised aggregation was checked against the city pipeline's
-`maunam.ml.aggregate.aggregate_cells` on both committed city snapshots (raw output):
+`decibreath.ml.aggregate.aggregate_cells` on both committed city snapshots (raw output):
 
 ```
 chennai day max|diff| dB = 2.842170943040401e-14 nan pattern equal: True equal at 0.1 dB: True track counts equal: True
@@ -156,7 +156,7 @@ Artifact size: `data/india` is 434,489 bytes in total (283 cell files, `places.j
 
 `data/validation/results.json` reports 168 measured cells for Chennai and 392 for Bengaluru.
 Those come from the committed snapshots `data/snapshots/noisecapture_{chennai,bengaluru}.csv.gz`,
-which are cut by each city's bounding box from several district files (`maunam/cities.py`).
+which are cut by each city's bounding box from several district files (`decibreath/cities.py`).
 The India places are whole districts, so the numbers differ by design. To separate a code
 difference from a scope difference, the registry's aggregation was run on (a) the committed
 snapshot and (b) this zip, read with the city pipeline's own files and bounding box (raw
@@ -181,7 +181,7 @@ The Chennai and Bengaluru database pipeline and its validated numbers are unchan
 
 ## API
 
-Read-only, no database, served from `data/india` (set `MAUNAM_INDIA_DATA` to move it).
+Read-only, no database, served from `data/india` (set `DECIBREATH_INDIA_DATA` to move it).
 Responses carry a weak `ETag` and `Cache-Control: public, max-age=3600,
 stale-while-revalidate=86400`.
 
@@ -230,9 +230,9 @@ By hand, from `backend/`:
 
 ```sh
 curl -sfSLo /path/to/India.zip https://data.noise-planet.org/dump/India.zip
-python -m maunam.india.build --zip /path/to/India.zip --out ../data/india \
+python -m decibreath.india.build --zip /path/to/India.zip --out ../data/india \
   --last-modified "<Last-Modified header>" --code-sha "$(git rev-parse HEAD)"
-python -m maunam.india.build --check --zip /path/to/India.zip --out ../data/india
+python -m decibreath.india.build --check --zip /path/to/India.zip --out ../data/india
 ```
 
 The same input and arguments give byte-identical output (tested on a synthetic export in

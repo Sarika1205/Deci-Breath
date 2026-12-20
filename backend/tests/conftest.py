@@ -18,15 +18,15 @@ import pytest
 from sqlalchemy import create_engine, text
 
 BASE_URL = os.environ.get(
-    "DATABASE_URL", "postgresql+psycopg://maunam:maunam@localhost:5433/maunam"
+    "DATABASE_URL", "postgresql+psycopg://decibreath:decibreath@localhost:5433/decibreath"
 )
-TEST_URL = re.sub(r"/[^/]+$", "/maunam_test", BASE_URL)
+TEST_URL = re.sub(r"/[^/]+$", "/decibreath_test", BASE_URL)
 os.environ["DATABASE_URL"] = TEST_URL
 os.environ["ENV"] = "test"
 os.environ["REDIS_URL"] = ""
 os.environ["COOKIE_SECURE"] = "false"
 os.environ["SMTP_HOST"] = ""
-os.environ["DATA_DIR"] = os.environ.get("TEST_DATA_DIR", "/tmp/maunam-test-data")  # noqa: S108
+os.environ["DATA_DIR"] = os.environ.get("TEST_DATA_DIR", "/tmp/decibreath-test-data")  # noqa: S108
 os.environ["CORS_ORIGINS"] = '["http://testserver"]'
 os.environ["PUBLIC_WEB_URL"] = "http://testserver"
 os.environ["GEOCODER"] = "stub"
@@ -36,9 +36,11 @@ os.environ["ROUTER"] = "stub"
 def _create_db() -> None:
     admin = create_engine(BASE_URL, isolation_level="AUTOCOMMIT")
     with admin.connect() as c:
-        exists = c.execute(text("SELECT 1 FROM pg_database WHERE datname = 'maunam_test'")).scalar()
+        exists = c.execute(
+            text("SELECT 1 FROM pg_database WHERE datname = 'decibreath_test'")
+        ).scalar()
         if not exists:
-            c.execute(text("CREATE DATABASE maunam_test"))
+            c.execute(text("CREATE DATABASE decibreath_test"))
     admin.dispose()
 
 
@@ -90,8 +92,8 @@ TABLES = [
 
 @pytest.fixture
 def clean_db(database: None) -> Iterator[None]:
-    from maunam.db import get_engine
-    from maunam.services import ratelimit
+    from decibreath.db import get_engine
+    from decibreath.services import ratelimit
 
     ratelimit.reset_local()
     yield
@@ -102,7 +104,7 @@ def clean_db(database: None) -> Iterator[None]:
 @pytest.fixture
 def mailbox(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
     sent: list[dict[str, str]] = []
-    from maunam.services import mail
+    from decibreath.services import mail
 
     monkeypatch.setattr(
         mail,
@@ -116,7 +118,7 @@ def mailbox(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
 def client(clean_db: None) -> Any:
     from fastapi.testclient import TestClient
 
-    from maunam.main import app
+    from decibreath.main import app
 
     return TestClient(app, base_url="http://testserver")
 
@@ -127,9 +129,9 @@ def csrf(client: Any) -> dict[str, str]:
 
 @pytest.fixture
 def make_user(clean_db: None) -> Any:
-    from maunam.auth.users import create_user
-    from maunam.db import new_session
-    from maunam.models import Role
+    from decibreath.auth.users import create_user
+    from decibreath.db import new_session
+    from decibreath.models import Role
 
     def _make(
         email: str = "asha@example.org",
@@ -162,8 +164,8 @@ def login(client: Any, make_user: Any) -> Any:
 @pytest.fixture
 def seeded_city(clean_db: None, monkeypatch: pytest.MonkeyPatch) -> str:
     """A small synthetic Chennai: one loud corridor, quiet surroundings, a school in the corridor."""
-    from maunam.ml import pipeline
-    from maunam.seed_e2e import seed_synthetic_city
+    from decibreath.ml import pipeline
+    from decibreath.seed_e2e import seed_synthetic_city
 
     monkeypatch.setattr(pipeline, "reverse_label", lambda lat, lon, **_: "Test Road, Test Nagar")
     seed_synthetic_city("chennai")

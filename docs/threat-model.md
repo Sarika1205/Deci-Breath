@@ -1,12 +1,12 @@
 # Threat model
 
-Scope: the Deci-Breath/Maunam web app, API, data pipeline and repository as of the `v2` branch
+Scope: the Deci-Breath web app, API, data pipeline and repository as of the `v2` branch
 (December 2026). Method: list assets and actors, walk STRIDE (Spoofing, Tampering, Repudiation,
 Information disclosure, Denial of service, Elevation of privilege) over the main flows, and map
 each threat to the control in the code today. **Gaps are marked as gaps.** This is a
 maintainer's review, not an independent audit or penetration test.
 
-Code references are relative to `backend/maunam/`. Security contact: [SECURITY.md](../SECURITY.md).
+Code references are relative to `backend/decibreath/`. Security contact: [SECURITY.md](../SECURITY.md).
 
 ## Assets
 
@@ -58,7 +58,7 @@ Status: **In place** (control exists in code), **Partial**, **Gap** (not impleme
 | T | Bad modelled air values (upstream model error, unit change) | Range checks and source/run time on each value | v2: verify in the air workstream |
 
 The published validation numbers use NoiseCapture data only, not app contributions
-(`maunam validate`), so poisoning of contributions cannot change README figures; it can change
+(`decibreath validate`), so poisoning of contributions cannot change README figures; it can change
 the live map.
 
 ### 3. Scraping and denial of service

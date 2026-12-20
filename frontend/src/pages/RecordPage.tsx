@@ -38,7 +38,7 @@ export default function RecordPage() {
   const [live, setLive] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [offset, setOffset] = useState(() => {
-    const v = Number(localStorage.getItem("maunam.cal") ?? 0);
+    const v = Number(localStorage.getItem("decibreath.cal") ?? 0);
     return Number.isFinite(v) && v >= -20 && v <= 20 ? v : 0;
   });
   const [result, setResult] = useState<Result | null>(null);
@@ -54,7 +54,7 @@ export default function RecordPage() {
     mounted.current = true;
     return () => { mounted.current = false; stop.current(); };
   }, []);
-  useEffect(() => { localStorage.setItem("maunam.cal", String(offset)); }, [offset]);
+  useEffect(() => { localStorage.setItem("decibreath.cal", String(offset)); }, [offset]);
 
   const locateGps = async () => {
     setLoc({ kind: "locating" }); setError(null);

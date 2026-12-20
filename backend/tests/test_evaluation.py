@@ -1,4 +1,4 @@
-"""maunam.analysis (M3 evaluation): pure tests with known answers, no database.
+"""decibreath.analysis (M3 evaluation): pure tests with known answers, no database.
 
 Everything except the last test runs without scikit-learn; the last one runs the real
 evaluation end to end on Chennai in quick mode and is skipped where scikit-learn cannot load.
@@ -10,10 +10,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from maunam.analysis import eval_core as ec
-from maunam.analysis import eval_data as ed
-from maunam.analysis import evaluation as ev
-from maunam.cities import CITIES
+from decibreath.analysis import eval_core as ec
+from decibreath.analysis import eval_data as ed
+from decibreath.analysis import evaluation as ev
+from decibreath.cities import CITIES
 
 REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / "data"

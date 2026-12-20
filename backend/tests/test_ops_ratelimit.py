@@ -7,7 +7,7 @@ import redis
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
-from maunam.services import cache, ratelimit
+from decibreath.services import cache, ratelimit
 
 
 @pytest.fixture(autouse=True)
@@ -55,8 +55,8 @@ def test_memory_is_bounded_under_a_flood(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 def test_429_carries_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
-    from maunam.auth.deps import rate_limit
-    from maunam.config import get_settings
+    from decibreath.auth.deps import rate_limit
+    from decibreath.config import get_settings
 
     monkeypatch.setattr(get_settings(), "rate_auth", (2, 60))
     app = FastAPI()

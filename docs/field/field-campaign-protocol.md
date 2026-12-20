@@ -1,14 +1,14 @@
 # Ground-truth field campaign (M5b)
 
 **Goal:** measure LAeq with a calibrated sound level meter (SLM) at sites chosen by design, and
-compare with what Maunam's model says for the same places and periods. This is the first
+compare with what Deci-Breath's model says for the same places and periods. This is the first
 independent check of the map: the existing validation (`data/validation/results.json`) only
 compares crowd data with itself and with a handful of CPCB stations, where none of the 20
 station-period pairs per city had a confident model value.
 
 **What you produce:** `field_sites.csv` and `field_visits.csv` → with the frozen
 `predictions.csv` (what the app shows) and `predictions_offline.csv` (the unmasked model) and
-`site_plan.csv` → `python -m maunam.field.campaign evaluate` → `field_results.json`.
+`site_plan.csv` → `python -m decibreath.field.campaign evaluate` → `field_results.json`.
 
 ---
 
@@ -18,7 +18,7 @@ station-period pairs per city had a confident model value.
 
 ```
 cd backend
-python -m maunam.field.campaign plan --data-dir ../data --city chennai --n 36 --seed 1 \
+python -m decibreath.field.campaign plan --data-dir ../data --city chennai --n 36 --seed 1 \
     --out ../data/field/site_plan.csv
 ```
 
@@ -28,13 +28,13 @@ The committed `data/field/site_plan.csv` is this command's output (seed 1). A te
 
 How it is built, from snapshot data only (no database, no model run):
 
-1. **Candidate cells:** every 150 m cell of the Maunam grid inside the city bbox that lies within
+1. **Candidate cells:** every 150 m cell of the Deci-Breath grid inside the city bbox that lies within
    1 km of a mapped major road (OSM motorway…tertiary). This drops the sea and large empty tracts.
 2. **Attributes per cell:**
    - **data status** — `measured` (NoiseCapture data in the cell), `near_measured` (no data,
      but within 450 m of a measured cell: where the Gaussian-process surface is most likely to
      give a confident value), `no_data` (further away: where the model extrapolates or abstains);
-   - **zone class** — the same rule as the pipeline (`maunam.ml.zoning`): silence within 100 m
+   - **zone class** — the same rule as the pipeline (`decibreath.ml.zoning`): silence within 100 m
      of a school/college/hospital/court, else OSM land use, else assumed residential. **Most
      candidate cells are only assumed residential:** of 33 777 Chennai candidate cells, 28 332
      (83.9%) have no OSM land-use polygon and are "assumed", 3 508 (10.4%) take their zone from
@@ -98,7 +98,7 @@ Do these steps in order, and finish them before the first measuring visit.
 2. **Export what the app shows** (masked):
 
    ```
-   python -m maunam.field.campaign predict --sites ../data/field/site_plan.csv \
+   python -m decibreath.field.campaign predict --sites ../data/field/site_plan.csv \
        --field-sites ../data/field/field_sites.csv \
        --base-url https://maunam.onrender.com --out ../data/field/predictions.csv
    ```
@@ -109,27 +109,27 @@ Do these steps in order, and finish them before the first measuring visit.
    raster at its **nearest node** (0.0025° steps, about 275 m), not at the exact point.
 3. **Export the unmasked model** (no database; needs scikit-learn, so run it in CI): trigger the
    GitHub workflow **Field predictions (offline, unmasked)** (`.github/workflows/field-predictions.yml`,
-   "Run workflow"; it also runs on pull requests that touch `backend/maunam/field/**` or
+   "Run workflow"; it also runs on pull requests that touch `backend/decibreath/field/**` or
    `data/field/**`), download the `field-predictions` artifact and save its
    `predictions_offline.csv` as `data/field/predictions_offline.csv`. Locally, with
    scikit-learn available, the same command is
 
    ```
-   python -m maunam.field.campaign predict-offline --data-dir ../data \
+   python -m decibreath.field.campaign predict-offline --data-dir ../data \
        --sites ../data/field/site_plan.csv --field-sites ../data/field/field_sites.csv \
        --out ../data/field/predictions_offline.csv
    ```
 
    It rebuilds the 150 m cells from `data/snapshots/noisecapture_chennai.csv.gz` exactly as the
    pipeline does, fits the same day and night Gaussian processes
-   (`maunam.ml.pipeline.fit_surfaces`) and writes, per site and period: the **unmasked
+   (`decibreath.ml.pipeline.fit_surfaces`) and writes, per site and period: the **unmasked
    posterior mean** (`pred_db`), the **latent SD** (`latent_sd_db`: uncertainty of the smooth
    surface only), the **predictive SD** (`pred_sd_db`: latent SD plus the fitted white-noise
    "nugget" — this is the number the app calls uncertainty and masks on), `masked` (yes where
    the app would hide the level, predictive SD > 4.5 dB), and provenance: snapshot SHA-256
-   (checked against `data/snapshots/manifest.json`), git commit (`MAUNAM_GIT_SHA` / `GITHUB_SHA`),
+   (checked against `data/snapshots/manifest.json`), git commit (`DECIBREATH_GIT_SHA` / `GITHUB_SHA`),
    kernel, scikit-learn version and `retrieved_at`. Two known differences from the live app:
-   it uses the NoiseCapture snapshot only (no Maunam contributions — the same data as
+   it uses the NoiseCapture snapshot only (no Deci-Breath contributions — the same data as
    `data/validation/results.json`), and it evaluates at the exact site, not the nearest raster
    node.
 4. **Commit both files** (each command prints its SHA-256) before the first field visit. The
@@ -158,7 +158,7 @@ why in `notes`. If the reserve also fails, stand at the nearest public, safe poi
 
 | | requirement |
 |---|---|
-| Periods | day = 06:00–22:00, night = 22:00–06:00 (Noise Pollution (Regulation and Control) Rules, 2000; `maunam/legal.py`). A visit must lie entirely within one period — the script rejects visits that straddle 06:00 or 22:00. |
+| Periods | day = 06:00–22:00, night = 22:00–06:00 (Noise Pollution (Regulation and Control) Rules, 2000; `decibreath/legal.py`). A visit must lie entirely within one period — the script rejects visits that straddle 06:00 or 22:00. |
 | Number | at least **1 day + 1 night visit per site**; aim for **2 + 2** on different days. Repeats give the visit-to-visit spread, which is the floor on any agreement. |
 | Day timing | spread visits: one between 08:00–12:00, one between 16:00–21:00; mix weekdays/weekends across sites and record which. |
 | Night timing | one visit 22:00–24:00; the second, where safe, 04:30–05:45. Visits only in the early night over-state the level over the whole night period 22:00–06:00 (01:00–05:00 is usually quietest). Report the clock times. |

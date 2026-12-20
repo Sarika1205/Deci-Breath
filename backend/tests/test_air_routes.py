@@ -8,9 +8,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_air_service import PTS, Clock, FakeCpcb, FakeGrid, grid_data
 
-from maunam.air.service import AirService, get_air_service
-from maunam.air.settings import AirSettings
-from maunam.api.routes import air
+from decibreath.air.service import AirService, get_air_service
+from decibreath.air.settings import AirSettings
+from decibreath.api.routes import air
 
 
 @pytest.fixture
@@ -102,7 +102,7 @@ def test_lifespan_starts_and_stops_refresher(
 
 
 def test_router_is_registered_in_main_app() -> None:
-    from maunam.main import app
+    from decibreath.main import app
 
     paths = set(app.openapi()["paths"])
     assert {"/api/v1/air/grid", "/api/v1/air/at", "/api/v1/air/stations"} <= paths

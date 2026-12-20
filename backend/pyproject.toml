@@ -1,5 +1,5 @@
 [project]
-name = "maunam"
+name = "decibreath"
 version = "0.1.0"
 description = "Open noise-pollution intelligence for Indian cities"
 requires-python = ">=3.12"
@@ -40,14 +40,14 @@ dev = [
 ]
 
 [project.scripts]
-maunam = "maunam.cli:main"
+decibreath = "decibreath.cli:main"
 
 [build-system]
 requires = ["setuptools>=75"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["maunam*"]
+include = ["decibreath*"]
 
 [tool.ruff]
 line-length = 100
@@ -77,7 +77,7 @@ filterwarnings = ["ignore::DeprecationWarning"]
 markers = ["db: needs the PostGIS test database (applied automatically from fixtures)"]
 
 [tool.coverage.run]
-source = ["maunam"]
+source = ["decibreath"]
 branch = false
 
 [tool.coverage.report]

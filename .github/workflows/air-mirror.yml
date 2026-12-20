@@ -24,7 +24,7 @@ jobs:
       - name: Fetch and build the snapshot
         working-directory: backend
         env: { ENV: dev, REDIS_URL: "", AIR_CALLS_PER_MINUTE: "300" }
-        run: python -m maunam.air.publish "$RUNNER_TEMP/out/air_snapshot.npz"
+        run: python -m decibreath.air.publish "$RUNNER_TEMP/out/air_snapshot.npz"
       - name: Publish to the air-data branch (single commit)
         run: |
           set -euo pipefail

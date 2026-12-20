@@ -11,6 +11,6 @@ services:
       RATE_WRITE: "[100000, 60]"
       LOG_FORMAT: json
     command: >-
-      sh -c "alembic upgrade head && maunam bootstrap && exec uvicorn maunam.main:app
+      sh -c "alembic upgrade head && decibreath bootstrap && exec uvicorn decibreath.main:app
       --host 0.0.0.0 --port 8000 --workers 1 --limit-concurrency 100 --timeout-keep-alive 5
       --no-access-log"

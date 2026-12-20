@@ -12,7 +12,7 @@ from pydantic import SecretStr
 
 @pytest.fixture
 def main_client() -> TestClient:
-    from maunam.main import app
+    from decibreath.main import app
 
     return TestClient(app, base_url="http://testserver")
 
@@ -42,21 +42,21 @@ def test_unsafe_client_request_id_is_replaced(main_client: TestClient, bad: str)
 
 
 def test_request_id_reaches_log_records(main_client: TestClient, caplog: Any) -> None:
-    caplog.set_level(logging.INFO, logger="maunam.request")
+    caplog.set_level(logging.INFO, logger="decibreath.request")
     main_client.get("/api/v1/nonexistent", headers={"X-Request-ID": "trace-0001"})
-    rec = next(r for r in caplog.records if r.name == "maunam.request")
+    rec = next(r for r in caplog.records if r.name == "decibreath.request")
     assert rec.status == 404 and rec.method == "GET"
     assert rec.route in ("/{path}", "unmatched")
     assert isinstance(rec.duration_ms, float)
 
 
 def test_json_formatter_shape() -> None:
-    from maunam.observability.logs import JsonFormatter, RequestIdFilter, request_id_var
+    from decibreath.observability.logs import JsonFormatter, RequestIdFilter, request_id_var
 
     token = request_id_var.set("req-12345678")
     try:
         record = logging.LogRecord(
-            "maunam.request", logging.INFO, __file__, 1, "GET %s", ("/x",), None
+            "decibreath.request", logging.INFO, __file__, 1, "GET %s", ("/x",), None
         )
         record.route, record.status, record.duration_ms = "/x", 200, 1.5
         RequestIdFilter().filter(record)
@@ -72,15 +72,15 @@ def test_json_formatter_shape() -> None:
 
 
 def test_metrics_hidden_without_token(main_client: TestClient, monkeypatch: Any) -> None:
-    from maunam.config import get_settings
+    from decibreath.config import get_settings
 
     monkeypatch.setattr(get_settings(), "metrics_token", None)
     assert main_client.get("/metrics").status_code == 404
 
 
 def test_metrics_requires_bearer_token(main_client: TestClient, monkeypatch: Any) -> None:
-    from maunam.config import get_settings
-    from maunam.observability import metrics
+    from decibreath.config import get_settings
+    from decibreath.observability import metrics
 
     monkeypatch.setattr(get_settings(), "metrics_token", SecretStr("s3cret-token"))
     metrics.reset()
@@ -104,7 +104,7 @@ def test_metrics_requires_bearer_token(main_client: TestClient, monkeypatch: Any
 
 
 def test_histogram_is_cumulative() -> None:
-    from maunam.observability import metrics
+    from decibreath.observability import metrics
 
     metrics.reset()
     for s in (0.001, 0.02, 0.02, 30.0):
@@ -127,7 +127,7 @@ def test_health_stays_shallow(main_client: TestClient) -> None:
 
 
 def _cache_app() -> TestClient:
-    from maunam.api.http_cache import HttpCacheMiddleware, public_cache
+    from decibreath.api.http_cache import HttpCacheMiddleware, public_cache
 
     app = FastAPI()
     app.add_middleware(HttpCacheMiddleware)
@@ -222,7 +222,7 @@ def test_account_routes_are_no_store(main_client: TestClient) -> None:
 
 
 def test_cursor_round_trip_and_rejection() -> None:
-    from maunam.api.pagination import decode_cursor, encode_cursor
+    from decibreath.api.pagination import decode_cursor, encode_cursor
 
     c = encode_cursor([5, "2026-01-01 00:00:00+00:00", 9])
     assert decode_cursor(c, 3) == [5, "2026-01-01 00:00:00+00:00", 9]
@@ -233,7 +233,7 @@ def test_cursor_round_trip_and_rejection() -> None:
 
 
 def test_page_sets_next_cursor_only_when_more() -> None:
-    from maunam.api.pagination import NEXT_CURSOR_HEADER, decode_cursor, page
+    from decibreath.api.pagination import NEXT_CURSOR_HEADER, decode_cursor, page
 
     resp = Response()
     assert page([1, 2, 3], 3, resp, lambda r: [r]) == [1, 2, 3]
@@ -243,8 +243,8 @@ def test_page_sets_next_cursor_only_when_more() -> None:
 
 
 def test_engine_pool_settings_are_explicit() -> None:
-    from maunam.config import Settings
-    from maunam.db import engine_kwargs
+    from decibreath.config import Settings
+    from decibreath.db import engine_kwargs
 
     kw = engine_kwargs(Settings(database_url="postgresql+psycopg://u:p@h/db"))
     assert kw["pool_size"] == 5 and kw["max_overflow"] == 5
@@ -257,7 +257,7 @@ def test_engine_pool_settings_are_explicit() -> None:
 
 
 def test_ops_settings_defaults_keep_live_behaviour() -> None:
-    from maunam.config import Settings
+    from decibreath.config import Settings
 
     s = Settings()
     assert s.bootstrap_on_start is True  # the free Render deploy fills its DB this way
@@ -265,8 +265,8 @@ def test_ops_settings_defaults_keep_live_behaviour() -> None:
 
 
 def test_bootstrap_can_be_switched_off(monkeypatch: Any) -> None:
-    from maunam.config import get_settings
-    from maunam.services import bootstrap
+    from decibreath.config import get_settings
+    from decibreath.services import bootstrap
 
     monkeypatch.setattr(get_settings(), "bootstrap_on_start", False)
     ran: list[int] = []
@@ -279,17 +279,17 @@ def test_bootstrap_can_be_switched_off(monkeypatch: Any) -> None:
 
 def test_request_log_never_contains_query_strings(caplog: Any) -> None:
     """Coordinates and address searches stay out of logs (docs/privacy.md): route template only."""
-    from maunam.main import app
-    from maunam.observability.logs import JsonFormatter, RequestIdFilter
+    from decibreath.main import app
+    from decibreath.observability.logs import JsonFormatter, RequestIdFilter
 
     # The report may fail without a database here; its log line is what is under test.
     main_client = TestClient(app, base_url="http://testserver", raise_server_exceptions=False)
 
-    caplog.set_level(logging.INFO, logger="maunam.request")
+    caplog.set_level(logging.INFO, logger="decibreath.request")
     main_client.get("/api/v1/report?lat=13.04181&lon=80.23372")
     main_client.get("/api/v1/geocode?q=12%20Secret%20Street&city=chennai")
     main_client.get("/api/v1/cities/zz-unknown-place/summary?lat=13.04181")
-    records = [r for r in caplog.records if r.name == "maunam.request"]
+    records = [r for r in caplog.records if r.name == "decibreath.request"]
     assert len(records) == 3
     for rec in records:
         RequestIdFilter().filter(rec)
@@ -310,7 +310,7 @@ def test_uvicorn_access_log_is_off_in_images() -> None:
 
 
 def test_client_ip_from_the_right_of_forwarded_for() -> None:
-    from maunam.observability.client_ip import ClientIpMiddleware, client_from_forwarded
+    from decibreath.observability.client_ip import ClientIpMiddleware, client_from_forwarded
 
     # The client forged "6.6.6.6"; Render appended the real address last.
     assert client_from_forwarded(["6.6.6.6, 203.0.113.9"], 1) == "203.0.113.9"
@@ -334,7 +334,7 @@ def test_client_ip_from_the_right_of_forwarded_for() -> None:
 
 
 def test_rendered_cache_builds_once_and_stays_bounded() -> None:
-    from maunam.api.http_cache import RenderedCache, cached_json
+    from decibreath.api.http_cache import RenderedCache, cached_json
 
     cache = RenderedCache(max_bytes=200)
     calls: list[int] = []
