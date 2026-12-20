@@ -36,7 +36,7 @@ jobs:
     defaults: { run: { working-directory: frontend } }
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
       - run: npm run lint
@@ -57,7 +57,7 @@ jobs:
         run: $COMPOSE up -d --build --wait --wait-timeout 900 db redis mail api
       - name: Seed e2e accounts and case
         run: $COMPOSE exec -T api decibreath seed-e2e
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - name: Install frontend dependencies
         working-directory: frontend
@@ -82,7 +82,7 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: pip install pip-audit && pip-audit ./backend
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - working-directory: frontend
         run: npm ci && npm audit --omit=dev --audit-level=high
