@@ -249,6 +249,20 @@ def format_ranges(ranges: Sequence[tuple[int, int]]) -> list[str]:
     return [f"{a}" if a == b else f"{a}-{b}" for a, b in ranges]
 
 
+def _http_mirror(url: str) -> Callable[[], bytes | None]:
+    def fetch() -> bytes | None:
+        from maunam.ingest.http import client  # lazy: keeps import-time light for tests
+
+        with client(timeout=60) as c:
+            r = c.get(url)
+            if r.status_code == 404:
+                return None
+            r.raise_for_status()
+            return r.content
+
+    return fetch
+
+
 def haversine_km(lat1: float, lon1: float, lat2: Any, lon2: Any) -> Any:
     p1, p2 = np.radians(lat1), np.radians(lat2)
     dp, dl = p2 - p1, np.radians(np.asarray(lon2) - lon1)
@@ -349,6 +363,8 @@ class AirService:
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        # Fetches the published snapshot (GitHub mirror); None = no mirror. Returns raw bytes.
+        self.mirror_fetch: Callable[[], bytes | None] | None = None
         self.load_cache()
 
     @classmethod
@@ -361,7 +377,10 @@ class AirService:
             time_budget_s=settings.time_budget_s,
         )
         station = cpcb.CpcbClient(settings.datagov_api_key) if settings.datagov_api_key else None
-        return cls(settings, grid, station)
+        svc = cls(settings, grid, station)
+        if settings.mirror_url:
+            svc.mirror_fetch = _http_mirror(settings.mirror_url)
+        return svc
 
     # ------------------------------------------------------------------ state
 
@@ -483,7 +502,9 @@ class AirService:
         replaced = False
         now = self.clock()
         self.last_attempt_at = now
-        if plan is not None and self.grid_client is not None and self.points:
+        if plan is not None and self.points and self._adopt_mirror(now, errors):
+            replaced = True  # the published copy is fresh: no need to spend the shared IP's quota
+        elif plan is not None and self.grid_client is not None and self.points:
             replaced = self._refresh_grid(plan, now, errors)
         elif plan is not None and not self.points:
             errors.append("no sampling points loaded")
@@ -506,6 +527,35 @@ class AirService:
             self.save_state()
         log.info("air refresh: status=%s replaced=%s errors=%s", self.status, replaced, errors)
         return replaced
+
+    def _adopt_mirror(self, now: datetime, errors: list[str]) -> bool:
+        """Use the published snapshot if it is fresh and newer than ours. True when adopted."""
+        if self.mirror_fetch is None:
+            return False
+        try:
+            blob = self.mirror_fetch()
+            if not blob:
+                return False
+            snap = decode_snapshot(blob)
+        except Exception as e:  # a missing or broken mirror only means: fetch ourselves
+            log.warning("air mirror unavailable: %s", type(e).__name__)
+            return False
+        if not _same_points(snap, self.points):
+            log.warning("air mirror ignored: it was built for a different points file")
+            return False
+        oldest = snap.oldest_fetch()
+        if oldest is None or now - oldest > timedelta(hours=self.settings.fetch_hours):
+            return False  # too old to count as a refresh; Open-Meteo is tried next
+        ours = self.snapshot.oldest_fetch() if self.snapshot is not None else None
+        if ours is not None and oldest <= ours:
+            return False
+        self.snapshot = snap
+        self.failed = np.zeros(len(self.points), dtype=bool)
+        self.failures = 0
+        self.last_grid_attempt_at = now
+        self.last_full_at = oldest  # next refresh is due when this data turns fetch_hours old
+        log.info("air snapshot adopted from the published mirror (%s)", oldest.isoformat())
+        return True
 
     def _refresh_grid(self, plan: np.ndarray, now: datetime, errors: list[str]) -> bool:
         assert self.grid_client is not None

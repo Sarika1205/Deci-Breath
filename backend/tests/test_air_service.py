@@ -646,3 +646,99 @@ def test_database_state_survives_a_restart(clean_db: None) -> None:
     assert list(warm.failed) == [False, False, True]
     assert warm.grid_payload()["refresh"]["calls_last_24h"] == 3
     assert warm.snapshot is not None and warm.snapshot.ok.sum() == 2
+
+
+# --- the published mirror (GitHub Actions) is read before spending the shared IP's quota ---
+
+
+def _published(clock: Clock) -> bytes:
+    from maunam.air.service import encode_snapshot
+
+    src = make(clock=clock)
+    src.refresh()
+    assert src.snapshot is not None
+    return encode_snapshot(src.snapshot)
+
+
+def test_fresh_mirror_is_adopted_without_calling_open_meteo() -> None:
+    clock = Clock()
+    blob = _published(clock)
+    clock.t = NOW + timedelta(hours=1)
+    grid = FakeGrid(RuntimeError("must not be called"))
+    svc = make(grid, clock=clock)
+    svc.mirror_fetch = lambda: blob
+    assert svc.refresh() is True
+    assert grid.calls == 0
+    assert svc.status == "ok"
+    assert svc.grid_payload()["points"][0]["naqi"] == 233
+    assert not svc.grid_due()  # due again only when the published data turns fetch_hours old
+
+
+def test_old_or_foreign_or_broken_mirror_falls_back_to_open_meteo() -> None:
+    clock = Clock()
+    blob = _published(clock)
+    clock.t = NOW + timedelta(hours=7)  # older than fetch_hours (6)
+    for fetch in (lambda: blob, lambda: b"not a zip", lambda: None):
+        grid = FakeGrid(grid_data(len(PTS)))
+        svc = make(grid, clock=clock)
+        svc.mirror_fetch = fetch
+        assert svc.refresh() is True
+        assert grid.calls == 1
+
+    def boom() -> bytes:
+        raise RuntimeError("raw.githubusercontent.com down")
+
+    grid = FakeGrid(grid_data(len(PTS)))
+    svc = make(grid, clock=Clock())
+    svc.mirror_fetch = boom
+    assert svc.refresh() is True and grid.calls == 1
+
+    other = AirService(AirSettings(), FakeGrid(grid_data(2)), None, PTS[:2], clock=Clock())
+    other.mirror_fetch = lambda: _published(Clock())  # built for 3 points, not 2
+    assert other.refresh() is True and other.grid_client.calls == 1  # type: ignore[union-attr]
+
+
+def test_mirror_never_replaces_newer_data() -> None:
+    clock = Clock()
+    blob = _published(clock)
+    clock.t = NOW + timedelta(hours=2)
+    svc = make(clock=clock)
+    svc.refresh()  # our own data, fetched 2 h after the mirror's
+    ours = svc.snapshot
+    svc.mirror_fetch = lambda: blob
+    assert svc._adopt_mirror(clock(), []) is False
+    assert svc.snapshot is ours
+
+
+def test_mirror_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    from maunam.air.settings import DEFAULT_MIRROR_URL
+
+    monkeypatch.delenv("AIR_MIRROR_URL", raising=False)
+    monkeypatch.setenv("ENV", "test")
+    assert load_settings().mirror_url is None
+    monkeypatch.setenv("ENV", "prod")
+    assert load_settings().mirror_url == DEFAULT_MIRROR_URL
+    monkeypatch.setenv("AIR_MIRROR_URL", "")
+    assert load_settings().mirror_url is None
+
+
+def test_publish_cli_writes_a_loadable_snapshot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from maunam.air import publish
+    from maunam.air.service import decode_snapshot
+
+    monkeypatch.setattr(
+        AirService, "from_settings", classmethod(lambda cls, s: make(clock=Clock()))
+    )
+    out = tmp_path / "air_snapshot.npz"
+    assert publish.main([str(out)]) == 0
+    assert len(decode_snapshot(out.read_bytes()).points) == len(PTS)
+    assert '"refreshed": 3' in out.with_suffix(".json").read_text(encoding="utf-8")
+
+    monkeypatch.setattr(
+        AirService,
+        "from_settings",
+        classmethod(lambda cls, s: make(FakeGrid(RuntimeError("429")), clock=Clock())),
+    )
+    assert publish.main([str(tmp_path / "none.npz")]) == 1

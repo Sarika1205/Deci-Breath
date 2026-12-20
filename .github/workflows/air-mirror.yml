@@ -1,0 +1,40 @@
+name: Data · air mirror
+# Every 3 h: fetch the modelled air snapshot for India from Open-Meteo (CAMS) and publish it as a
+# single file on the `air-data` branch. The app server reads that file first (AIR_MIRROR_URL),
+# because free APIs limit by IP and Render's outbound IP is shared with other tenants.
+# The branch holds one commit (force-pushed), so the repository does not grow.
+on:
+  schedule: [{ cron: "23 */3 * * *" }]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: air-mirror, cancel-in-progress: false }
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/pyproject.toml }
+      - name: Install backend
+        working-directory: backend
+        run: pip install -e .
+      - name: Fetch and build the snapshot
+        working-directory: backend
+        env: { ENV: dev, REDIS_URL: "", AIR_CALLS_PER_MINUTE: "300" }
+        run: python -m maunam.air.publish "$RUNNER_TEMP/out/air_snapshot.npz"
+      - name: Publish to the air-data branch (single commit)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          git init -q -b air-data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          printf '%s\n' "Modelled air snapshot for Anila, published by .github/workflows/air-mirror.yml." \
+            "Source: Open-Meteo Air Quality API (CAMS), CC BY 4.0. Modelled, not measured." > README.md
+          git add -A
+          git commit -q -m "air snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" air-data
+        env: { GITHUB_TOKEN: "${{ github.token }}" }

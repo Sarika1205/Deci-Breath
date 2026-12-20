@@ -277,3 +277,15 @@ How to read it:
 * Open-Meteo's free tier is for non-commercial use. A commercial deployment needs an Open-Meteo
   subscription (API key), or its own CAMS pipeline.
 * This layer has not been validated against measurements. Nothing here is a validated product.
+
+## Published mirror (why the server reads GitHub first)
+
+Free APIs such as Open-Meteo limit requests per IP address. Render's free tier shares its outbound
+IP with other tenants, so the shared quota can be exhausted by others (observed 20 Dec 2026: "Daily
+API request limit exceeded" after only 50 of our calls). `.github/workflows/air-mirror.yml` therefore
+fetches the full snapshot every 3 hours from a GitHub runner and publishes it as one file on the
+`air-data` branch (force-pushed, single commit). The server reads that file first
+(`AIR_MIRROR_URL`, default `https://raw.githubusercontent.com/Sarika1205/Maunam/air-data/air_snapshot.npz`;
+empty disables it) and uses it if its oldest point is younger than `AIR_FETCH_HOURS` and newer than
+what it already has. Otherwise it falls back to calling Open-Meteo itself, as before. The data and
+its provenance are unchanged: modelled CAMS values via Open-Meteo, CC BY 4.0.
