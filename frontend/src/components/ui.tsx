@@ -113,3 +113,16 @@ export function Field({ id, label, hint, error, children }: { id: string; label:
     </div>
   );
 }
+
+/** The free API host is asleep: say so, and offer a retry once waiting has given up (see lib/wake). */
+export function WakeNotice({ phase, onRetry }: { phase: "waking" | "failed"; onRetry: () => void }) {
+  const { t } = useTranslation();
+  return phase === "waking"
+    ? <div className="small notice wake" role="status" aria-busy="true">
+        <strong><span className="wake-dot" aria-hidden="true" />{t("home.wakeTitle")}</strong> {t("home.wakeBody")}
+      </div>
+    : <div className="small notice warn wake" role="status">
+        {t("home.wakeFailed")}{" "}
+        <button type="button" className="btn secondary" onClick={onRetry}>{t("home.wakeRetry")}</button>
+      </div>;
+}

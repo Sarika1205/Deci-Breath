@@ -142,7 +142,7 @@ test.describe("record anywhere in India (mocked API)", () => {
 
   test("the record page in Hindi has no English left in the new location step", async ({ page }) => {
     await mockApi(page);
-    await page.addInitScript(() => localStorage.setItem("anila.lang", "hi"));
+    await page.addInitScript(() => localStorage.setItem("decibreath.lang", "hi"));
     await page.goto("/record");
     await expect(page.getByRole("heading", { name: "आप कहाँ माप रहे हैं?" })).toBeVisible();
     await expect(page.getByRole("button", { name: "मेरे फ़ोन की लोकेशन इस्तेमाल करें" })).toBeVisible();

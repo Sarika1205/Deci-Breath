@@ -1,13 +1,15 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Icon } from "../components/Icon";
-import { Badge, Db, Segmented } from "../components/ui";
+import { Badge, Db, Segmented, WakeNotice } from "../components/ui";
 import { AirDetail, AirLegend, AirList, AirStatus, PlaceDetail, PlaceList, PlaceSearch, SpotDetail, TierRule, type Spot } from "../components/IndiaPanels";
 import { ThemeCtx, useCity } from "../lib/city";
 import { ISOPHONES } from "../lib/contours";
 import { coordsLabel, inIndia, reverseName } from "../lib/geo";
 import { useLowData } from "../lib/lowData";
+import { readKey, writeKey } from "../lib/storage";
+import { looksCold, useServerWake } from "../lib/wake";
 import { cellCount, cellsToObjects, INDIA_BBOX, loadPlaces, optional, type AirGrid, type Cell, type Cells, type Optional, type Place, type PlaceList as PlaceListT } from "../lib/places";
 import { NoiseMap, type LayerKey, type PickedFeature } from "../map/NoiseMap";
 import { ISO_COLORS, ISO_COLORS_DARK } from "../map/style";
@@ -20,10 +22,11 @@ const DAY_LIMIT: Record<string, number> = { residential: 55, commercial: 65, ind
 type Focus = { key: string; bbox: [number, number, number, number] };
 type CellState = { status: "idle" | "loading" | "unavailable" } | { status: "ok"; cells: Cell[] };
 /** The layer the map opens on: the last one used, else air (it covers all of India; noise is one tap away). */
-const LAYER_KEY = "anila.mapLayer";
 function storedLayer(): MapLayer {
-  try { return localStorage.getItem(LAYER_KEY) === "noise" ? "noise" : "air"; } catch { return "air"; }
+  return readKey("mapLayer") === "noise" ? "noise" : "air";
 }
+/** A spot with a modelled noise level (high confidence), a ranked hotspot and live air: the best first look. */
+export const SAMPLE_REPORT = "/report?lat=12.96847&lon=77.53873&label=Hosahalli%2C%20Bengaluru";
 type Detail = { kind: "feature"; f: PickedFeature } | { kind: "place"; place: Place } | { kind: "air"; index: number } | { kind: "spot" } | null;
 
 
@@ -60,14 +63,38 @@ export default function MapPage() {
     return () => clearInterval(id);
   }, [playing, low.on]);
 
-  useEffect(() => { void loadPlaces().then(setPlaces); }, []);
-  useEffect(() => { try { localStorage.setItem(LAYER_KEY, layer); } catch { /* private mode: not remembered */ } }, [layer]);
+  // The free API host sleeps when idle: say so, wait for it, then load again (never a bare "not available").
+  const [gen, setGen] = useState(0);
+  const anyFailed = air?.kind === "unavailable" || places?.kind === "unavailable";
+  // Once awake, load again what failed; requests still on their way are left to finish.
+  const reloadFailed = useCallback(() => {
+    if (!anyFailed) return;
+    setAir((a) => (a?.kind === "unavailable" ? null : a));
+    setPlaces((p) => (p?.kind === "unavailable" ? null : p));
+    setGen((g) => g + 1);
+  }, [anyFailed]);
+  const wake = useServerWake(reloadFailed);
+  const startWake = wake.start;
+  useEffect(() => { void loadPlaces().then(setPlaces); }, [gen]);
+  useEffect(() => { writeKey("mapLayer", layer); }, [layer]);
+  // Fetched when the air layer is shown and again after the server wakes; a failure is not retried in a loop.
+  const airOk = air?.kind === "ok";
   useEffect(() => {
-    if (layer !== "air" || (air && air.kind === "ok")) return;
+    if (layer !== "air" || airOk) return;
     let live = true;
     void optional<AirGrid>("/air/grid").then((r) => live && setAir(r));
     return () => { live = false; };
-  }, [layer, air]);
+  }, [layer, airOk, gen]);
+  const coldFailure = [air, places].some((r) => r?.kind === "unavailable" && looksCold(r.status));
+  useEffect(() => { if (coldFailure) startWake(); }, [coldFailure, startWake]);
+  // No answer within 6 s on first load also means a sleeping host.
+  const pending = places === null || (layer === "air" && air === null);
+  useEffect(() => {
+    if (!pending) return;
+    const id = setTimeout(startWake, 6000);
+    return () => clearTimeout(id);
+  }, [pending, startWake]);
+  const waking = wake.phase !== "idle" && !(airOk && places?.kind === "ok");
 
   const placeItems = useMemo(() => (places?.kind === "ok" ? places.data.items : []), [places]);
   const airPoints = useMemo(() => (air?.kind === "ok" && Array.isArray(air.data.points) ? air.data.points : []), [air]);
@@ -133,7 +160,10 @@ export default function MapPage() {
       <Segmented label={t("layer.label")} value={layer} onChange={switchLayer} options={[
         { value: "noise", label: t("layer.noise"), icon: "contour" }, { value: "air", label: t("layer.air"), icon: "globe" },
       ]} />
-      <PlaceSearch places={places} onSelect={selectPlace} onLocate={goToSpot} />
+      {waking && wake.phase !== "idle" && <WakeNotice phase={wake.phase} onRetry={startWake} />}
+      {/* While the server wakes, search shows "loading" rather than "places not available". */}
+      <PlaceSearch places={waking && places?.kind !== "ok" ? null : places} onSelect={selectPlace} onLocate={goToSpot} />
+      <Link className="sample-link" to={SAMPLE_REPORT} title={t("home.sampleWhere")}><Icon name="locate" />{t("home.sample")} →</Link>
       {tapNote && <p className="small notice" role="status" style={{ margin: 0 }}>{t("loc.tapOutside")}</p>}
       {layer === "noise" ? <>
         <div className="row-between">
@@ -186,7 +216,7 @@ export default function MapPage() {
         </div>
       </> : <>
         <h2 className="map-title">{t("map.airTitle")}</h2>
-        <AirStatus grid={air} />
+        {!waking && <AirStatus grid={air} />}
       </>}
       <div className="row-wrap">
         <button className="btn secondary" aria-pressed={listOpen} onClick={() => setListOpen(!listOpen)}><Icon name="ledger" />{listOpen ? t("map.mapView") : t("map.listView")}</button>

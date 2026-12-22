@@ -64,7 +64,9 @@ body {
   color: var(--ink);
   font: 400 16px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: "ss01", "tnum";
+  /* No "tnum" here: in Schibsted Grotesk it also makes commas, full stops and colons tabular
+     (digit-wide), which reads as "Dec 22 , 2026". Figures that must line up use .mono / .db. */
+  font-feature-settings: "ss01";
   overflow-wrap: break-word;
 }
 h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.01em; line-height: 1.12; margin: 0 0 var(--s3); font-variation-settings: "opsz" 72, "SOFT" 50; }
@@ -378,3 +380,24 @@ table.data caption { text-align: left; padding-bottom: 6px; }
   .topbar .tools .nav-extra { max-width: 7ch; }
   .topbar .tools .btn { padding-left: 8px; padding-right: 8px; }
 }
+
+/* First visit: a small, dismissible card offering the tour. Desktop: top right, clear of the controls column
+   and the map's centre. Phones: just above the bottom bar. Never blocks the page. */
+.onboard-banner { position: fixed; z-index: 40; right: var(--s3); top: 72px; width: min(340px, calc(100vw - 24px));
+  display: grid; grid-template-columns: 1fr auto; gap: var(--s2) var(--s2); align-items: center;
+  background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r); box-shadow: var(--shadow); padding: var(--s3); animation: rise var(--t) ease-out; }
+.onboard-banner p { margin: 0; grid-column: 1; font-size: 0.9rem; }
+.onboard-banner .btn.secondary { grid-column: 1; justify-self: start; }
+.onboard-banner .close { grid-column: 2; grid-row: 1; align-self: start; padding: 4px; min-height: 0; }
+@media (max-width: 760px) {
+  .onboard-banner { top: auto; left: var(--s2); right: var(--s2); width: auto; bottom: calc(68px + env(safe-area-inset-bottom)); padding: var(--s2) var(--s3); }
+}
+/* "Try a sample report": one clear way in for someone who has no address in mind. */
+.sample-link { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; min-height: 36px; }
+.sample-link small { font-weight: 400; color: var(--ink-3); }
+.wake { display: grid; gap: 6px; }
+.wake .btn { justify-self: start; }
+.wake-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: middle; animation: wake-pulse 1.2s ease-in-out infinite; }
+@keyframes wake-pulse { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .wake-dot { animation: none; } }
+@media (max-width: 760px) { .sample-link { min-height: 32px; font-size: 0.92rem; } }
