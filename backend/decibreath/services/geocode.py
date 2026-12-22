@@ -1,9 +1,13 @@
 """Address search and place names for India, with a fallback chain.
 
-Runtime order: Nominatim (best, language-aware) -> Photon (komoot's public OSM geocoder) -> the
-caller's own fallback (the API route offers town/district centres from the India registry).
+Runtime order for search: Nominatim (best, language-aware) -> Photon (komoot's public OSM
+geocoder) -> Open-Meteo geocoding (GeoNames place names, keyless; a different network from the
+OSM services, so it still answers when a host's IP range is blocked by both) -> the caller's own
+fallback (the API route offers town/district centres from the India registry). Open-Meteo knows
+place names only (no streets, no reverse lookup), so reverse naming stops at Photon.
 
-Usage policies (https://operations.osmfoundation.org/policies/nominatim/ and Photon's fair use):
+Usage policies (https://operations.osmfoundation.org/policies/nominatim/, Photon's fair use and
+Open-Meteo's free non-commercial tier):
 we identify the app in the User-Agent (name + project URL, see ``Settings.http_user_agent``),
 keep to at most one request a second per provider, and cache answers. A provider that fails
 (error status, block page, timeout, bad JSON) is skipped for ``BREAKER_S`` seconds, so a blocked
@@ -60,7 +64,8 @@ MISS_TTL = 15 * 60
 
 NOMINATIM = "nominatim"
 PHOTON = "photon"
-_MIN_INTERVAL = {NOMINATIM: 1.05, PHOTON: 1.0}
+OPENMETEO = "open-meteo"
+_MIN_INTERVAL = {NOMINATIM: 1.05, PHOTON: 1.0, OPENMETEO: 1.0}
 
 _lock = threading.Lock()
 _last_call: dict[str, float] = {}
@@ -258,6 +263,66 @@ def _photon_reverse(lat: float, lon: float, timeout: float) -> list[str]:
     return []
 
 
+# ---- Open-Meteo geocoding (GeoNames place names; search only, India only) ----
+
+
+def _openmeteo_label(r: dict[str, Any]) -> str:
+    parts: list[str] = []
+    for value in (r.get("name"), r.get("admin2"), r.get("admin1")):
+        text = str(value).strip() if value else ""
+        if text and text not in parts:
+            parts.append(text)
+    return ", ".join(parts)
+
+
+def _openmeteo_query(
+    url: str,
+    q: str,
+    viewbox: tuple[float, float, float, float] | None,
+    limit: int,
+    timeout: float,
+) -> list[Place]:
+    # Ask for more than we need when a box will filter the answer down.
+    count = min(max(limit * 4, 10), 50) if viewbox else limit
+    params: dict[str, Any] = {"name": q, "count": count, "language": "en", "countryCode": "IN"}
+    body = _get_json(OPENMETEO, f"{url}/v1/search", params, timeout)
+    if not isinstance(body, dict):
+        raise ValueError("unexpected Open-Meteo answer")
+    results = body.get("results")  # absent when nothing matches
+    if results is None:
+        return []
+    if not isinstance(results, list):
+        raise ValueError("unexpected Open-Meteo answer")
+    places: list[Place] = []
+    for r in results:
+        if str(r.get("country_code", "")).upper() != "IN":
+            continue
+        lat, lon = float(r["latitude"]), float(r["longitude"])
+        if viewbox:
+            west, south, east, north = viewbox
+            if not (west <= lon <= east and south <= lat <= north):
+                continue
+        label = _openmeteo_label(r)
+        if label:
+            places.append(Place(lat=lat, lon=lon, label=label))
+    return places[:limit]
+
+
+def _openmeteo_search(
+    q: str, viewbox: tuple[float, float, float, float] | None, limit: int, timeout: float
+) -> list[Place]:
+    url = get_settings().openmeteo_geocode_url
+    if not url:
+        raise GeocodeUnavailableError("open-meteo geocoding disabled")
+    places = _openmeteo_query(url, q, viewbox, limit, timeout)
+    # It matches place names, not addresses: "Koramangala, Bengaluru" finds nothing, so retry
+    # with the first part alone.
+    head = q.split(",")[0].strip()
+    if not places and head and head != q:
+        places = _openmeteo_query(url, head, viewbox, limit, timeout)
+    return places
+
+
 def _chain[T](
     steps: list[tuple[str, Callable[[], T]]], empty: Callable[[T], bool]
 ) -> tuple[T, str]:
@@ -310,6 +375,7 @@ def search(
         [
             (NOMINATIM, lambda: _nominatim_search(q, viewbox, limit, accept, timeout)),
             (PHOTON, lambda: _photon_search(q, viewbox, limit, timeout)),
+            (OPENMETEO, lambda: _openmeteo_search(q, viewbox, limit, timeout)),
         ],
         empty=lambda found: not found,
     )

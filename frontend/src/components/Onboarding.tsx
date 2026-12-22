@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-const KEY = "maunam.onboarded";
-const seen = () => { try { return localStorage.getItem(KEY) === "1"; } catch { return true; } };
+const KEY = "decibreath.onboarded";
+const LEGACY_KEY = "maunam.onboarded"; // pre-rename key: people who saw the tour are not shown it again
+const seen = () => { try { return localStorage.getItem(KEY) === "1" || localStorage.getItem(LEGACY_KEY) === "1"; } catch { return true; } };
 
 export function Onboarding() {
   const { t } = useTranslation();

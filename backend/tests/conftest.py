@@ -124,7 +124,7 @@ def client(clean_db: None) -> Any:
 
 
 def csrf(client: Any) -> dict[str, str]:
-    return {"x-csrf-token": client.cookies.get("maunam_csrf", "")}
+    return {"x-csrf-token": client.cookies.get("decibreath_csrf", "")}
 
 
 @pytest.fixture

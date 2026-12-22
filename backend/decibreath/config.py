@@ -65,6 +65,9 @@ class Settings(BaseSettings):
     nominatim_url: str = "https://nominatim.openstreetmap.org"
     # Fallback address search when Nominatim fails (komoot's public Photon, fair use). Empty: off.
     photon_url: str = "https://photon.komoot.io"
+    # Third address search, place names only (Open-Meteo geocoding, GeoNames data, keyless).
+    # Empty: off.
+    openmeteo_geocode_url: str = "https://geocoding-api.open-meteo.com"
     routing_url: str = "https://routing.openstreetmap.de/routed-foot"
     # Deterministic offline stand-ins for Nominatim and OSRM, for CI and end-to-end tests only.
     # Refused when ENV=prod.

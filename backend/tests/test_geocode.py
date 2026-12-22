@@ -11,21 +11,26 @@ from decibreath.services import geocode
 
 NOMINATIM = "https://nominatim.test"
 PHOTON = "https://photon.test"
+OPENMETEO = "https://openmeteo.test"
 
 
 class _Upstream:
-    """Fake Nominatim + Photon behind httpx.MockTransport; records every request."""
+    """Fake Nominatim + Photon + Open-Meteo behind httpx.MockTransport; records every request."""
 
     def __init__(self) -> None:
         self.calls: list[httpx.Request] = []
         # path ("/search", "/reverse", "/api") on each host -> (status, JSON body or raw text)
         self.nominatim: dict[str, tuple[int, Any]] = {}
         self.photon: dict[str, tuple[int, Any]] = {}
+        # Open-Meteo is down unless a test says otherwise, so the older tests keep their meaning.
+        self.openmeteo: dict[str, tuple[int, Any]] = {"/v1/search": (503, "down")}
         self.cache: dict[str, tuple[Any, int]] = {}  # key -> (value, ttl)
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.calls.append(request)
-        table = self.nominatim if request.url.host == "nominatim.test" else self.photon
+        table = {"nominatim.test": self.nominatim, "openmeteo.test": self.openmeteo}.get(
+            request.url.host, self.photon
+        )
         code, body = table.get(request.url.path, (200, []))
         if isinstance(body, str):
             return httpx.Response(code, text=body)
@@ -50,6 +55,7 @@ def live(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Upstream]:
     monkeypatch.setattr(geocode, "client", up.client)
     monkeypatch.setattr(settings, "nominatim_url", NOMINATIM)
     monkeypatch.setattr(settings, "photon_url", PHOTON)
+    monkeypatch.setattr(settings, "openmeteo_geocode_url", OPENMETEO)
     store = up.cache
     monkeypatch.setattr(geocode, "cache_get", lambda k: store[k][0] if k in store else None)
     monkeypatch.setattr(geocode, "cache_set", lambda k, v, ttl: store.__setitem__(k, (v, ttl)))
@@ -182,7 +188,7 @@ def test_empty_primary_answer_asks_photon_then_caches_the_miss_briefly(live: _Up
     live.photon["/api"] = (200, {"type": "FeatureCollection", "features": []})
     assert geocode.search("Nowhere Nagar") == []
     assert geocode.search("Nowhere Nagar") == []
-    assert live.hosts() == ["nominatim", "photon"]
+    assert live.hosts() == ["nominatim", "photon", "openmeteo"]
     key = next(k for k in live.cache if k.startswith("geo3:"))
     assert live.cache[key][1] == geocode.MISS_TTL
 
@@ -218,15 +224,112 @@ def test_every_provider_down_raises_and_is_not_cached(live: _Upstream) -> None:
     assert live.cache == {}
     with pytest.raises(geocode.GeocodeUnavailableError):
         geocode.search("Mylapore")
-    assert len(live.calls) == 2  # both breakers open: the second search costs nothing upstream
+    assert len(live.calls) == 3  # all breakers open: the second search costs nothing upstream
 
 
-def test_photon_can_be_switched_off(live: _Upstream, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fallbacks_can_be_switched_off(live: _Upstream, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(get_settings(), "photon_url", "")
+    monkeypatch.setattr(get_settings(), "openmeteo_geocode_url", "")
     live.nominatim["/search"] = (500, "oops")
     with pytest.raises(geocode.GeocodeUnavailableError):
         geocode.search("Mylapore")
     assert live.hosts() == ["nominatim"]
+
+
+def _om(name: str, lat: float, lon: float, cc: str = "IN", **extra: Any) -> dict[str, Any]:
+    return {"name": name, "latitude": lat, "longitude": lon, "country_code": cc, **extra}
+
+
+def test_search_falls_back_to_open_meteo_when_osm_services_are_blocked(live: _Upstream) -> None:
+    live.nominatim["/search"] = (403, "<html>Access blocked</html>")
+    live.photon["/api"] = (403, "<html>Access blocked</html>")
+    live.openmeteo["/v1/search"] = (
+        200,
+        {
+            "results": [
+                _om(
+                    "Koramangala",
+                    12.9352,
+                    77.6245,
+                    admin1="Karnataka",
+                    admin2="Bengaluru Urban",
+                ),
+                _om("Bengaluru", 12.97, 77.59, admin1="Karnataka", admin2="Bengaluru"),
+                _om("Koramangala", 33.0, 70.0, cc="PK", admin1="Punjab"),
+            ]
+        },
+    )
+    found = geocode.search("Koramangala", limit=5)
+    assert found == [
+        geocode.Place(lat=12.9352, lon=77.6245, label="Koramangala, Bengaluru Urban, Karnataka"),
+        geocode.Place(lat=12.97, lon=77.59, label="Bengaluru, Karnataka"),  # admin2 de-duplicated
+    ]
+    assert live.hosts() == ["nominatim", "photon", "openmeteo"]
+    params = live.calls[2].url.params
+    assert live.calls[2].url.path == "/v1/search"
+    assert params["name"] == "Koramangala"
+    assert params["countryCode"] == "IN"
+    assert params["language"] == "en"
+    assert params["count"] == "5"
+    key = next(k for k in live.cache if k.startswith("geo3:"))
+    assert live.cache[key][1] == geocode.FALLBACK_HIT_TTL
+
+
+def test_open_meteo_retries_the_first_comma_part(live: _Upstream) -> None:
+    live.nominatim["/search"] = (403, "blocked")
+    live.photon["/api"] = (403, "blocked")
+    answers = iter(
+        [
+            {"generationtime_ms": 0.5},  # no "results": nothing matches "Adyar, Chennai"
+            {"results": [_om("Adyar", 13.0012, 80.2565, admin1="Tamil Nadu", admin2="Chennai")]},
+        ]
+    )
+    live.openmeteo = {}
+    seen: list[str] = []
+    handler = live.handler
+
+    def scripted(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "openmeteo.test":
+            live.calls.append(request)
+            seen.append(request.url.params["name"])
+            return httpx.Response(200, json=next(answers))
+        return handler(request)
+
+    live.handler = scripted  # type: ignore[method-assign]
+    found = geocode.search("Adyar, Chennai")
+    assert found == [geocode.Place(lat=13.0012, lon=80.2565, label="Adyar, Chennai, Tamil Nadu")]
+    assert seen == ["Adyar, Chennai", "Adyar"]
+
+
+def test_open_meteo_honours_the_city_box(live: _Upstream) -> None:
+    live.nominatim["/search"] = (403, "blocked")
+    live.photon["/api"] = (403, "blocked")
+    box = (80.1, 12.85, 80.33, 13.2)  # Chennai
+    live.openmeteo["/v1/search"] = (
+        200,
+        {
+            "results": [
+                _om("Anna Nagar", 9.92, 78.14, admin1="Tamil Nadu", admin2="Madurai"),
+                _om("Anna Nagar", 13.085, 80.21, admin1="Tamil Nadu", admin2="Chennai"),
+            ]
+        },
+    )
+    found = geocode.search("Anna Nagar", viewbox=box, limit=1)
+    assert found == [geocode.Place(lat=13.085, lon=80.21, label="Anna Nagar, Chennai, Tamil Nadu")]
+    assert int(live.calls[2].url.params["count"]) >= 10  # over-ask, then filter to the box
+    # Only matches outside the box: an empty answer, not a place in another city.
+    live.openmeteo["/v1/search"] = (
+        200,
+        {"results": [_om("Gandhi Nagar", 9.9, 78.1, admin1="Tamil Nadu", admin2="Madurai")]},
+    )
+    assert geocode.search("Gandhi Nagar", viewbox=box) == []
+
+
+def test_reverse_never_asks_open_meteo(live: _Upstream) -> None:
+    live.nominatim["/reverse"] = (403, "blocked")
+    live.photon["/reverse"] = (403, "blocked")
+    assert geocode.reverse_label(13.0, 80.2) is None
+    assert "openmeteo" not in live.hosts()
 
 
 def test_reverse_falls_back_to_photon_and_never_raises(live: _Upstream) -> None:
