@@ -228,6 +228,19 @@ def static_entries() -> list[dict[str, Any]]:
             status="in-use",
         ),
         _reference(
+            "open-meteo-geocoding",
+            "service",
+            "Open-Meteo geocoding (GeoNames place names)",
+            "Open-Meteo",
+            "https://open-meteo.com/en/docs/geocoding-api",
+            CC_BY,
+            "Last-resort place-name search, used only when Nominatim and Photon both fail. "
+            "Towns and localities only, India results only, at most one request a second, cached.",
+            "All of India",
+            "Live",
+            status="in-use",
+        ),
+        _reference(
             "osrm-foot",
             "service",
             "Walking routes (OSRM on OpenStreetMap data)",

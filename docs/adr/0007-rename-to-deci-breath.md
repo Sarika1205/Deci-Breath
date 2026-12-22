@@ -29,3 +29,9 @@ wanted one invented name that carries both and is not already used by a brand or
   plugin by Waves.
 - Not yet done: an IP India trademark search (<https://tmrsearch.ipindia.gov.in/>), and a check
   of whether the `.in` domain is free. Both are needed before a formal launch.
+
+## Update 2026-12-22
+
+The sign-in cookies are now `decibreath_at`, `decibreath_rt` and `decibreath_csrf` (everyone is
+signed out once), and `render.yaml` uses the Blueprint names `deci-breath` / `deci-breath-db`:
+the live service and database are no longer Blueprint-managed.

@@ -21,7 +21,7 @@ the same origin, so cookies stay first-party (`SameSite=Lax`).
 - **Auth:** 10-minute JWT access token in an httpOnly cookie (or `Authorization: Bearer`).
   Opaque 30-day refresh token in an httpOnly cookie scoped to `/api/v1/auth`, rotated on every
   use. Presenting a used refresh token revokes the whole token family.
-- **CSRF:** double-submit (`maunam_csrf` cookie echoed in `X-CSRF-Token`) on every unsafe
+- **CSRF:** double-submit (`decibreath_csrf` cookie echoed in `X-CSRF-Token`) on every unsafe
   request that carries session cookies, plus an Origin allow-list.
 - **RBAC:** `citizen < contributor < official < admin`, enforced by FastAPI dependencies on
   every route. Officials are granted by an admin after a verified-email request.

@@ -89,7 +89,7 @@ export function setup() {
     { headers: { "Content-Type": "application/json" }, responseType: "text" },
   );
   if (login.status !== 200) throw new Error(`login failed: ${login.status} ${login.body}`);
-  const csrf = jar.cookiesForURL(BASE).maunam_csrf[0];
+  const csrf = jar.cookiesForURL(BASE).decibreath_csrf[0];
   const key = http.post(`${BASE}/api/v1/me/api-keys`, JSON.stringify({ name: `k6-${Date.now()}` }), {
     headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
     responseType: "text",

@@ -16,9 +16,10 @@ def test_register_sets_httponly_cookies_and_sends_verification(
     assert r.status_code == 201, r.text
     assert r.json()["email"] == "meena@example.org" and not r.json()["email_verified"]
     cookies = r.headers.get_list("set-cookie")
-    assert any(c.startswith("maunam_at=") and "HttpOnly" in c for c in cookies)
+    assert any(c.startswith("decibreath_at=") and "HttpOnly" in c for c in cookies)
     assert any(
-        c.startswith("maunam_rt=") and "HttpOnly" in c and "Path=/api/v1/auth" in c for c in cookies
+        c.startswith("decibreath_rt=") and "HttpOnly" in c and "Path=/api/v1/auth" in c
+        for c in cookies
     )
     token = re.search(r"token=([\w-]+)", mailbox[0]["body"]).group(1)  # type: ignore[union-attr]
     v = client.post("/api/v1/auth/verify", json={"token": token}, headers=csrf(client))
@@ -51,15 +52,15 @@ def test_login_wrong_password(client: Any, make_user: Any) -> None:
 def test_refresh_rotates_and_reuse_revokes_family(client: Any, make_user: Any) -> None:
     make_user()
     client.post("/api/v1/auth/login", json={"email": "asha@example.org", "password": PW})
-    old_rt = client.cookies.get("maunam_rt")
+    old_rt = client.cookies.get("decibreath_rt")
     r = client.post("/api/v1/auth/refresh", headers=csrf(client))
     assert r.status_code == 200
-    new_rt = client.cookies.get("maunam_rt")
+    new_rt = client.cookies.get("decibreath_rt")
     assert new_rt != old_rt
     # attacker replays the old token → whole family revoked
-    client.cookies.set("maunam_rt", old_rt, path="/api/v1/auth")
+    client.cookies.set("decibreath_rt", old_rt, path="/api/v1/auth")
     assert client.post("/api/v1/auth/refresh", headers=csrf(client)).status_code == 401
-    client.cookies.set("maunam_rt", new_rt, path="/api/v1/auth")
+    client.cookies.set("decibreath_rt", new_rt, path="/api/v1/auth")
     assert client.post("/api/v1/auth/refresh", headers=csrf(client)).status_code == 401
 
 
@@ -100,7 +101,7 @@ def test_password_reset_revokes_sessions(
 ) -> None:
     make_user()
     client.post("/api/v1/auth/login", json={"email": "asha@example.org", "password": PW})
-    access = client.cookies.get("maunam_at")
+    access = client.cookies.get("decibreath_at")
     assert (
         client.post("/api/v1/auth/password/forgot", json={"email": "asha@example.org"}).status_code
         == 202
@@ -117,7 +118,7 @@ def test_password_reset_revokes_sessions(
         "/api/v1/auth/password/reset", json={"token": token, "password": "new-monsoon-pass-9"}
     )
     assert r.status_code == 200
-    client.cookies.set("maunam_at", access)
+    client.cookies.set("decibreath_at", access)
     assert client.get("/api/v1/auth/me").status_code == 401
     ok = client.post(
         "/api/v1/auth/login", json={"email": "asha@example.org", "password": "new-monsoon-pass-9"}

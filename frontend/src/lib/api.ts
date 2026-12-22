@@ -7,7 +7,7 @@ export class ApiError extends Error {
 }
 
 function csrfToken(): string {
-  const m = document.cookie.match(/(?:^|; )maunam_csrf=([^;]+)/);
+  const m = document.cookie.match(/(?:^|; )decibreath_csrf=([^;]+)/);
   return m ? decodeURIComponent(m[1]) : "";
 }
 

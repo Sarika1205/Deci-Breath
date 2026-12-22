@@ -5,11 +5,12 @@
 # (set DATABASE_URL by hand) and Upstash Redis (set REDIS_URL). See docs/architecture.md and
 # docs/operations.md.
 # The live API is the "deci-breath" web service (deci-breath.onrender.com), created by hand on
-# 2026-12-21 and sharing the "maunam-db" database. The names below are the original Blueprint
-# ones and are kept so a Blueprint sync never creates a second database (ADR 0007).
+# 2026-12-21; its database is "deci-breath-db". Neither is Blueprint-managed any more, so the
+# names below only matter for a fresh Blueprint deploy. databaseName/user keep the original
+# Postgres names (internal to the database, never shown to anyone).
 services:
   - type: web
-    name: maunam
+    name: deci-breath
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
@@ -23,7 +24,7 @@ services:
         generateValue: true
       - key: DATABASE_URL          # rewritten to postgresql+psycopg:// at container start
         fromDatabase:
-          name: maunam-db
+          name: deci-breath-db
           property: connectionString
       - key: REDIS_URL             # optional; leave blank to use in-process cache/rate limits
         sync: false
@@ -59,7 +60,7 @@ services:
         sync: false
 
 databases:
-  - name: maunam-db
+  - name: deci-breath-db
     plan: free
     databaseName: maunam
     user: maunam

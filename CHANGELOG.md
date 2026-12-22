@@ -11,6 +11,11 @@ All notable changes to this project are documented here. The format follows
 working name Anila, and the GitHub repository is renamed to match ([ADR 0007](docs/adr/0007-rename-to-deci-breath.md)).
 Entries below that say "Anila" describe the same product before the rename.
 
+**2026-12-22:** address search gains a third provider, Open-Meteo geocoding (place names only),
+for hosts whose IPs both Nominatim and Photon block. Sign-in cookies are renamed
+`decibreath_at` / `decibreath_rt` / `decibreath_csrf`, so existing sessions are signed out once;
+`render.yaml` Blueprint names are now `deci-breath` / `deci-breath-db`.
+
 v2 renames the product to **Anila — air & noise for India**; **Maunam** stays the name of the
 noise layer, the repository and the Python package ([ADR 0001](docs/adr/0001-umbrella-brand-anila.md)).
 

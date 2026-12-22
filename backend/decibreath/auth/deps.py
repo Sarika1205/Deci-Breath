@@ -14,9 +14,9 @@ from decibreath.db import get_db
 from decibreath.models import ApiKey, Role, User
 from decibreath.services import ratelimit
 
-ACCESS_COOKIE = "maunam_at"
-REFRESH_COOKIE = "maunam_rt"
-CSRF_COOKIE = "maunam_csrf"
+ACCESS_COOKIE = "decibreath_at"
+REFRESH_COOKIE = "decibreath_rt"
+CSRF_COOKIE = "decibreath_csrf"
 CSRF_HEADER = "x-csrf-token"
 
 DB = Annotated[Session, Depends(get_db)]

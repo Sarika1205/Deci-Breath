@@ -45,7 +45,7 @@ test.describe("complaints", () => {
     await expect(accountLink(page)).toBeVisible();
     await expect(page.getByText("Check your inbox to confirm your email.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Send report" })).toHaveCount(0);
-    const csrf = (await page.context().cookies()).find((c) => c.name === "maunam_csrf")?.value ?? "";
+    const csrf = (await page.context().cookies()).find((c) => c.name === "decibreath_csrf")?.value ?? "";
     const res = await page.request.post("/api/v1/complaints", { multipart: complaintForm, headers: { "x-csrf-token": decodeURIComponent(csrf) } });
     expect(res.status()).toBe(403);
     expect(await res.text()).toContain("Confirm your email address first.");

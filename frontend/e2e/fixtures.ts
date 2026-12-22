@@ -37,7 +37,7 @@ export const test = base.extend<{ skipOnboarding: void; offlinePhoton: void }>({
     async ({ page }, use) => {
       // The map opens on the air layer (or the last one used); these journeys start on noise, as a returning user.
       await page.addInitScript(() => {
-        localStorage.setItem("maunam.onboarded", "1");
+        localStorage.setItem("decibreath.onboarded", "1");
         if (!localStorage.getItem("anila.mapLayer")) localStorage.setItem("anila.mapLayer", "noise");
       });
       await use();
@@ -60,7 +60,7 @@ export async function openMapOptions(page: Page): Promise<void> {
 
 /** Mocked sign-in: the app asks /auth/me only when the readable CSRF cookie that real sign-in sets is present. */
 export async function fakeSessionCookie(page: Page): Promise<void> {
-  await page.addInitScript(() => { document.cookie = "maunam_csrf=e2e-mock; path=/"; });
+  await page.addInitScript(() => { document.cookie = "decibreath_csrf=e2e-mock; path=/"; });
 }
 
 /** A fresh address per call so tests never collide, across projects and retries. */
@@ -88,7 +88,7 @@ export const signinLink = (page: Page) => page.locator('header a[href="/signin"]
 
 /**
  * Sign in over HTTP with the page's own cookie jar (faster than the form; the browser is signed in
- * afterwards). Login is CSRF-exempt; later unsafe calls must echo the maunam_csrf cookie.
+ * afterwards). Login is CSRF-exempt; later unsafe calls must echo the decibreath_csrf cookie.
  */
 export async function apiLogin(page: Page, role: Role): Promise<void> {
   const res = await page.request.post("/api/v1/auth/login", { data: USERS[role] });
@@ -98,7 +98,7 @@ export async function apiLogin(page: Page, role: Role): Promise<void> {
 /** Unsafe API call with the double-submit CSRF header taken from the context's cookies. */
 export async function apiWrite(page: Page, method: "POST" | "PATCH" | "DELETE", path: string, data?: unknown) {
   const cookies = await page.context().cookies();
-  const csrf = cookies.find((c) => c.name === "maunam_csrf")?.value ?? "";
+  const csrf = cookies.find((c) => c.name === "decibreath_csrf")?.value ?? "";
   return page.request.fetch(`/api/v1${path}`, { method, data, headers: { "x-csrf-token": decodeURIComponent(csrf) } });
 }
 
