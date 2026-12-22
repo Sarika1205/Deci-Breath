@@ -1,24 +1,45 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router-dom";
+import { readKey, writeKey } from "../lib/storage";
+import { Icon } from "./Icon";
 
-const KEY = "decibreath.onboarded";
-const LEGACY_KEY = "maunam.onboarded"; // pre-rename key: people who saw the tour are not shown it again
-const seen = () => { try { return localStorage.getItem(KEY) === "1" || localStorage.getItem(LEGACY_KEY) === "1"; } catch { return true; } };
+// "decibreath.onboarded", falling back once to the pre-rename "maunam.onboarded": people who saw the tour are not asked again.
+const seen = () => readKey("onboarded") === "1";
 
+/**
+ * First visit: a small card in a corner of the home page offers the tour; it never covers the map's centre
+ * and never blocks the page. The three-step tour opens only when asked for.
+ */
 export function Onboarding() {
   const { t } = useTranslation();
-  const [step, setStep] = useState(0);
-  const [open, setOpen] = useState(() => !seen());
-  const sheet = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => { try { localStorage.setItem(KEY, "1"); } catch { /* private mode: show again next time */ } setOpen(false); }, []);
+  const { pathname } = useLocation();
+  const [state, setState] = useState<"banner" | "tour" | "done">(() => (seen() ? "done" : "banner"));
+  const close = useCallback(() => { writeKey("onboarded", "1"); setState("done"); }, []);
 
-  // Modal: Escape closes from anywhere, Tab stays inside the sheet, the page behind is inert.
+  if (state === "done") return null;
+  if (state === "tour") return <Tour onClose={close} />;
+  if (pathname !== "/") return null;
+  return (
+    <aside className="onboard-banner" aria-label={t("home.bannerLead")}>
+      <p><strong>{t("home.bannerLead")}</strong> {t("home.bannerBody")}</p>
+      <button type="button" className="btn secondary" onClick={() => setState("tour")}>{t("home.tour")}</button>
+      <button type="button" className="btn ghost close" onClick={close} aria-label={t("home.dismiss")}><Icon name="close" /></button>
+    </aside>
+  );
+}
+
+function Tour({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation();
+  const [step, setStep] = useState(0);
+  const sheet = useRef<HTMLDivElement>(null);
+
+  // Modal (opened on request): Escape closes from anywhere, Tab stays inside the sheet, the page behind is inert.
   useEffect(() => {
-    if (!open) return;
     const shell = document.querySelector<HTMLElement>(".shell");
     shell?.setAttribute("inert", "");
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { close(); return; }
+      if (e.key === "Escape") { onClose(); return; }
       if (e.key !== "Tab" || !sheet.current) return;
       const f = [...sheet.current.querySelectorAll<HTMLElement>("button")];
       if (!f.length) return;
@@ -28,9 +49,8 @@ export function Onboarding() {
     };
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("keydown", onKey); shell?.removeAttribute("inert"); };
-  }, [open, close]);
+  }, [onClose]);
 
-  if (!open) return null;
   const n = step + 1;
   return (
     <div className="onboard" role="dialog" aria-modal="true" aria-labelledby="ob-title" aria-describedby="ob-body">
@@ -40,10 +60,10 @@ export function Onboarding() {
         <h2 id="ob-title">{t(`onboard.s${n}t`)}</h2>
         <p id="ob-body">{t(`onboard.s${n}b`)}</p>
         <div style={{ display: "flex", gap: 8, justifyContent: "space-between", flexWrap: "wrap" }}>
-          <button className="btn ghost" onClick={close}>{t("onboard.skip")}</button>
+          <button className="btn ghost" onClick={onClose}>{t("onboard.skip")}</button>
           {step < 2
             ? <button key="next" className="btn" autoFocus onClick={() => setStep(step + 1)}>{t("onboard.next")}</button>
-            : <button key="start" className="btn" autoFocus onClick={close}>{t("onboard.start")}</button>}
+            : <button key="start" className="btn" autoFocus onClick={onClose}>{t("onboard.start")}</button>}
         </div>
       </div>
     </div>

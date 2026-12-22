@@ -184,7 +184,7 @@ test.describe("dashboard, account and sign-in (mocked API)", () => {
 test("complain and dashboard are translated and still fit 360 px in Tamil", async ({ page }) => {
   await mockApi(page, { role: "official" });
   await page.route(/\/api\/v1\/dashboard\/chennai\/.*/, (route) => json(route, { detail: "The model for this city is still being built." }, 503));
-  await page.addInitScript(() => localStorage.setItem("anila.lang", "ta"));
+  await page.addInitScript(() => localStorage.setItem("decibreath.lang", "ta"));
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/complain");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("சத்தப் பிரச்சினையைப் புகாரளியுங்கள்");
@@ -205,7 +205,7 @@ test("server explanations are shown in the reader's language", async ({ page }) 
   await mockApi(page, { role: null });
   await page.route(/\/api\/v1\/auth\/login$/, (route) => json(route, { detail: "That email and password don't match." }, 401));
   await page.route(/\/api\/v1\/auth\/verify$/, (route) => json(route, { detail: "This link has expired or was already used." }, 400));
-  await page.addInitScript(() => localStorage.setItem("anila.lang", "hi"));
+  await page.addInitScript(() => localStorage.setItem("decibreath.lang", "hi"));
   await page.goto("/signin");
   await page.locator("#email").fill("citizen@example.org");
   await page.locator("#password").fill("Quiet-Streets-2026");

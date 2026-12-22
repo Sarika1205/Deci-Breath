@@ -144,7 +144,7 @@ test.describe("map: find any place in India, or where I am", () => {
   });
 
   test("low-bandwidth mode: search works and loaded measurements are described in words", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("anila.lowData", "1"));
+    await page.addInitScript(() => localStorage.setItem("decibreath.lowData", "1"));
     await mockV2(page);
     await mockGeocode(page);
     await page.goto("/");

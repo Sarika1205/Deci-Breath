@@ -130,7 +130,7 @@ test.describe("address report for any place in India (mocked endpoints)", () => 
   });
 
   test("the report reads in Hindi", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("anila.lang", "hi"));
+    await page.addInitScript(() => localStorage.setItem("decibreath.lang", "hi"));
     await mockReport(page);
     await page.goto(`/report?lat=${LUCKNOW.lat}&lon=${LUCKNOW.lon}&label=Lucknow`);
     await expect(page.getByRole("heading", { name: hi.report.noiseHeading })).toBeVisible();

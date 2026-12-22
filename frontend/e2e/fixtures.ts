@@ -38,7 +38,7 @@ export const test = base.extend<{ skipOnboarding: void; offlinePhoton: void }>({
       // The map opens on the air layer (or the last one used); these journeys start on noise, as a returning user.
       await page.addInitScript(() => {
         localStorage.setItem("decibreath.onboarded", "1");
-        if (!localStorage.getItem("anila.mapLayer")) localStorage.setItem("anila.mapLayer", "noise");
+        if (!localStorage.getItem("decibreath.mapLayer")) localStorage.setItem("decibreath.mapLayer", "noise");
       });
       await use();
     },

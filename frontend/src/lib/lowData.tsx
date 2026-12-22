@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-const KEY = "anila.lowData";
+import { readKey, writeKey } from "./storage";
+
 interface Conn { saveData?: boolean; effectiveType?: string; addEventListener?: (t: string, f: () => void) => void; removeEventListener?: (t: string, f: () => void) => void }
 
 /** True when the browser reports Data Saver or a 2G/3G-class connection. */
@@ -21,7 +22,7 @@ const Ctx = createContext<LowDataState>({ on: false, auto: false, set: () => und
 export const useLowData = () => useContext(Ctx);
 
 const conn = () => (navigator as Navigator & { connection?: Conn }).connection;
-const read = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+const read = () => readKey("lowData");
 
 export function LowDataProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState(() => resolveLowData(read(), connectionLooksSlow(conn())));
@@ -34,7 +35,7 @@ export function LowDataProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => { document.documentElement.dataset.lowData = state.on ? "on" : "off"; }, [state.on]);
   const set = (on: boolean) => {
-    try { localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* ignore */ }
+    writeKey("lowData", on ? "1" : "0");
     setState({ on, auto: false });
   };
   return <Ctx.Provider value={{ ...state, set }}>{children}</Ctx.Provider>;

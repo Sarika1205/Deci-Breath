@@ -131,7 +131,7 @@ test.describe("navigation and polish (mocked)", () => {
     await mockAll(page);
     // Start as a first-time visitor (the shared fixture otherwise starts on noise).
     await page.addInitScript(() => {
-      if (!sessionStorage.getItem("fresh")) { sessionStorage.setItem("fresh", "1"); localStorage.removeItem("anila.mapLayer"); }
+      if (!sessionStorage.getItem("fresh")) { sessionStorage.setItem("fresh", "1"); localStorage.removeItem("decibreath.mapLayer"); }
     });
     await page.goto("/");
     await expect(page.getByRole("radio", { name: "Air" })).toHaveAttribute("aria-checked", "true");
@@ -143,7 +143,7 @@ test.describe("navigation and polish (mocked)", () => {
 
   test("low-bandwidth at 360 px: nothing overflows, and report and routes leave the map unloaded", async ({ page }) => {
     await mockAll(page);
-    await page.addInitScript(() => localStorage.setItem("anila.lowData", "1"));
+    await page.addInitScript(() => localStorage.setItem("decibreath.lowData", "1"));
     await page.setViewportSize({ width: 360, height: 780 });
     const maplibre: string[] = [];
     page.on("request", (r) => { if (/maplibre/.test(r.url())) maplibre.push(r.url()); });

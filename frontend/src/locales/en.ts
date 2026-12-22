@@ -516,6 +516,12 @@ const en = {
     airTablesMissing: "The air tables are not available from this server yet.",
     loadFailed: "This list could not be loaded. Check your connection and try again.",
   },
+  home: {
+    bannerLead: "New here?", bannerBody: "What this map shows, in three short steps.", tour: "Take the 30-s tour", dismiss: "Dismiss",
+    sample: "Try a sample report", sampleWhere: "Hosahalli, Bengaluru: air, measured noise and the legal limit",
+    wakeTitle: "Waking the server…", wakeBody: "This free host sleeps when idle and takes about a minute to start. The map fills in by itself.",
+    wakeFailed: "The server is still not answering. It may be restarting.", wakeRetry: "Try again",
+  },
   onboard: {
     s1t: "Clean air and quiet streets, for every Indian city", s1b: "Deci-Breath shows modelled air quality across India and measured noise wherever people have recorded it. Its noise layer compares Chennai and Bengaluru with the legal limits.",
     s2t: "Read the map like a weather chart", s2b: "Switch between Air and Noise. Air colours follow the official AQI categories and always carry a text label. Vermilion on the noise map only ever means over the limit.",

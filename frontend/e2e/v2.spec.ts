@@ -96,7 +96,7 @@ test.describe("v2: India-wide air and noise (mocked endpoints)", () => {
     await expect(page.getByRole("region", { name: "Noise map", exact: true })).toHaveCount(1);
     await page.getByRole("button", { name: "Settings" }).click();
     await page.getByRole("checkbox", { name: "Low-bandwidth mode" }).uncheck();
-    expect(await page.evaluate(() => localStorage.getItem("anila.lowData"))).toBe("0");
+    expect(await page.evaluate(() => localStorage.getItem("decibreath.lowData"))).toBe("0");
   });
 
   test("language switch to Hindi translates the UI, marks it machine-assisted and persists", async ({ page }) => {
@@ -111,6 +111,73 @@ test.describe("v2: India-wide air and noise (mocked endpoints)", () => {
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("lang", "hi");
     await expect(page.getByRole("radio", { name: hi.layer.air })).toBeVisible();
+  });
+
+  test("first visit: a small tour offer that never blocks the map; the tour opens only on request", async ({ page }) => {
+    await mockV2(page);
+    await page.addInitScript(() => { if (!sessionStorage.getItem("seen")) { sessionStorage.setItem("seen", "1"); localStorage.removeItem("decibreath.onboarded"); } });
+    await page.goto("/");
+    const banner = page.getByRole("complementary", { name: "New here?" });
+    await expect(banner).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // The page stays usable behind the offer.
+    await page.getByRole("radio", { name: "Air" }).click();
+    await expect(page.getByRole("heading", { name: "Air quality across India, now" })).toBeVisible();
+    await banner.getByRole("button", { name: "Take the 30-s tour" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("1 / 3");
+    await dialog.getByRole("button", { name: "Skip" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(banner).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("decibreath.onboarded"))).toBe("1");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Air quality across India, now" })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "New here?" })).toHaveCount(0);
+  });
+
+  test("the tour offer can be dismissed; settings stored under pre-rename keys move to the new names", async ({ page }) => {
+    await mockV2(page);
+    await page.addInitScript(() => { if (!sessionStorage.getItem("seen")) { sessionStorage.setItem("seen", "1"); localStorage.removeItem("decibreath.onboarded"); } });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Dismiss" }).click();
+    await expect(page.getByRole("complementary", { name: "New here?" })).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("decibreath.onboarded"))).toBe("1");
+    // A returning visitor from before the rename: the old key is read once and moved to the new name.
+    await page.evaluate(() => { localStorage.removeItem("decibreath.theme"); localStorage.setItem("maunam.theme", "dark"); localStorage.setItem("anila.lang", "en"); });
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(await page.evaluate(() => [localStorage.getItem("decibreath.theme"), localStorage.getItem("maunam.theme"), localStorage.getItem("decibreath.lang"), localStorage.getItem("anila.lang")])).toEqual(["dark", null, "en", null]);
+  });
+
+  test("a sleeping server: the map says it is waking, polls health, then loads by itself", async ({ page }) => {
+    await mockV2(page);
+    let healthCalls = 0;
+    let awake = false;
+    // Registered after mockV2, so these answer first: the proxy's 502 while the free host starts.
+    await page.route(/\/api\/health$/, (route) => {
+      healthCalls++;
+      if (healthCalls >= 2) awake = true;
+      return route.fulfill({ status: awake ? 200 : 502, contentType: "application/json", body: awake ? '{"status":"ok"}' : "{}" });
+    });
+    await page.route(/\/api\/v1\/(air\/grid|places)(\?|$)/, (route) => (awake ? route.fallback() : route.fulfill({ status: 502, body: "Bad Gateway" })));
+    await page.addInitScript(() => localStorage.setItem("decibreath.mapLayer", "air"));
+    await page.goto("/");
+    const controls = page.getByRole("region", { name: "Layers" });
+    await expect(controls.getByText("Waking the server…")).toBeVisible();
+    await expect(controls.getByText("Not available yet")).toHaveCount(0);
+    await expect(controls.getByText("Modelled (CAMS, ~45 km), not a measurement")).toBeVisible({ timeout: 20_000 });
+    await expect(controls.getByText("Waking the server…")).toHaveCount(0);
+  });
+
+  test("the home page offers a sample report for a spot with real data", async ({ page }) => {
+    await mockV2(page);
+    await page.goto("/");
+    const link = page.getByRole("link", { name: "Try a sample report" });
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(page).toHaveURL(/\/report\?lat=12\.96847&lon=77\.53873&label=Hosahalli/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Hosahalli, Bengaluru");
   });
 
   test("air endpoints warming up (503) and places missing (404) degrade without crashing", async ({ page }) => {

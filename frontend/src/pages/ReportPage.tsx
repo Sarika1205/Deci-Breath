@@ -1,17 +1,18 @@
 /** Address report for any place in India: type an address or use your location (the map is optional).
  * Inside Chennai/Bengaluru it shows the noise model against the legal limits; everywhere it shows
  * measured phone noise nearby, modelled air now and its forecast, and what we don't know. */
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { AddressInput } from "../components/AddressInput";
 import { Icon } from "../components/Icon";
 import { Freshness, ModelledLabel, NaqiChip } from "../components/IndiaPanels";
-import { Badge, Db, ErrorState, Meter, Skeleton, useToast } from "../components/ui";
+import { Badge, Db, ErrorState, Meter, Skeleton, useToast, WakeNotice } from "../components/ui";
 import { api, ApiError, post } from "../lib/api";
 import { ThemeCtx } from "../lib/city";
 import { inIndia, reverseName, round3, type GeoPlace } from "../lib/geo";
 import { useLowData } from "../lib/lowData";
+import { looksCold, useServerWake } from "../lib/wake";
 import { anyGoodHour, bestHours, forecastHorizon, NAQI_COLORS, resolveCategory, upcomingHours } from "../lib/naqi";
 import { adviceText } from "../lib/airText";
 import { INDIA_BBOX, joinAttribution, modelledCityAt, type Tier } from "../lib/places";
@@ -92,6 +93,18 @@ export default function ReportPage() {
     return () => { live = false; };
   }, [slug, params]);
 
+  // The free API host sleeps when idle: a gateway failure or a slow first answer means "waking", then retry.
+  const again = useCallback(() => { setProblem(null); setTick((n) => n + 1); }, []);
+  // Once awake, retry only a request that failed; one still on its way is left to finish.
+  const failed = problem === "loadFailed";
+  const wake = useServerWake(useCallback(() => { if (failed) again(); }, [failed, again]));
+  const startWake = wake.start;
+  useEffect(() => {
+    if (!loading) return;
+    const id = setTimeout(startWake, 6000);
+    return () => clearTimeout(id);
+  }, [loading, startWake]);
+
   // What: the report itself (refetched only when the point changes, not the label).
   const lat = place?.lat, lon = place?.lon;
   useEffect(() => {
@@ -102,10 +115,14 @@ export default function ReportPage() {
     setLoading(true); setProblem(null);
     api<Report>(`/report?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`)
       .then((r) => { if (live) setReport(r); })
-      .catch((e) => { if (live) setProblem(e instanceof ApiError && e.status === 422 ? "outside" : "loadFailed"); })
+      .catch((e) => {
+        if (!live) return;
+        setProblem(e instanceof ApiError && e.status === 422 ? "outside" : "loadFailed");
+        if (!(e instanceof ApiError) || looksCold(e.status)) startWake();
+      })
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [lat, lon, tick]);
+  }, [lat, lon, tick, startWake]);
 
   const go = (p: GeoPlace | null) => {
     if (!p) { nav("/report"); return; }
@@ -137,7 +154,8 @@ export default function ReportPage() {
           {problem === "outside" && <p className="notice warn" role="alert">{t("report.outsideIndia")}</p>}
           {problem === "shareMissing" && <p className="notice warn" role="alert">{t("report.shareMissing")}</p>}
           {problem === "badParams" && <p className="notice warn" role="alert">{t("report.badParams")}</p>}
-          {problem === "loadFailed" && <ErrorState message={t("report.loadFailed")} onRetry={() => { setProblem(null); setTick((n) => n + 1); }} />}
+          {wake.phase !== "idle" && !report && <WakeNotice phase={wake.phase} onRetry={startWake} />}
+          {problem === "loadFailed" && wake.phase === "idle" && <ErrorState message={t("report.loadFailed")} onRetry={again} />}
           {place && loading && <Skeleton lines={6} height={20} />}
           {report && place && !loading && <ReportBody r={report} place={place} />}
           <p className="small muted rule-top">{t("app.disclaimer")}</p>

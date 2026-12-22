@@ -1,6 +1,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import en from "./locales/en";
+import { readKey, writeKey } from "./lib/storage";
 
 /** Hindi, Tamil and Kannada are machine-assisted and await native review; they load on demand. */
 export const LANGUAGES = [
@@ -10,7 +11,6 @@ export const LANGUAGES = [
   { code: "kn", label: "ಕನ್ನಡ (Kannada)", machine: true },
 ] as const;
 export type Lang = (typeof LANGUAGES)[number]["code"];
-const KEY = "anila.lang";
 
 const loaders: Record<Exclude<Lang, "en">, () => Promise<{ default: unknown }>> = {
   hi: () => import("./locales/hi"),
@@ -23,15 +23,13 @@ export async function setLanguage(lang: Lang): Promise<void> {
     const mod = await loaders[lang]();
     i18n.addResourceBundle(lang, "translation", mod.default as object);
   }
-  try { localStorage.setItem(KEY, lang); } catch { /* private mode */ }
+  writeKey("lang", lang);
   await i18n.changeLanguage(lang);
 }
 
 function stored(): Lang {
-  try {
-    const v = localStorage.getItem(KEY);
-    if (v && LANGUAGES.some((l) => l.code === v)) return v as Lang;
-  } catch { /* ignore */ }
+  const v = readKey("lang");
+  if (v && LANGUAGES.some((l) => l.code === v)) return v as Lang;
   return "en";
 }
 
