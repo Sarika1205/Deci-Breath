@@ -17,8 +17,8 @@ a partnership exists: none does today.
 
 | Source | What it gives | Verdict | Status in Deci-Breath |
 |---|---|---|---|
-| Open-Meteo air quality (CAMS) | Modelled PM2.5, PM10, NO₂, SO₂, O₃, CO, ~0.4° grid | **Now** (non-commercial) | v2 (in review) |
-| CPCB CAAQMS via data.gov.in | Measured hourly station readings | **Free key** | v2 (in review), optional |
+| Open-Meteo air quality (CAMS) | Modelled PM2.5, PM10, NO₂, SO₂, O₃, CO, ~0.4° grid | **Now** (non-commercial) | Live (v2) |
+| CPCB CAAQMS via data.gov.in | Measured hourly station readings | **Free key** | Supported (v2), optional; not enabled on the public demo |
 | OpenAQ v3 | Measured readings, aggregated from many networks | **Free key** | Candidate |
 | WAQI / aqicn.org | Station AQI | **Not possible** (terms) | Excluded |
 | Sentinel-5P TROPOMI NO₂ | Satellite column NO₂, ~5.5 × 3.5 km, daily | **Free account** | Planned |
@@ -184,7 +184,7 @@ What we do instead:
 ## Update pipeline
 
 Design for keeping the site current without silently publishing bad data. Owner of the
-implementation: the v2 ops workstream ([operations.md](operations.md), in review).
+implementation: the v2 ops workstream ([operations.md](operations.md)).
 
 | Feed | Schedule | Mechanism | Publication |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # GitHub repository presentation
 
-For the repository owner. The orchestrator or owner sets these; this file only proposes them.
+For the repository owner. The owner sets these in the repository settings (or with `gh repo edit`); this file records them.
 
 ## Description (≤ 350 characters)
 
@@ -8,16 +8,15 @@ For the repository owner. The orchestrator or owner sets these; this file only p
 
 300 characters. Notes on wording:
 
-- "for India", not "for all of India": until the v2 workstreams merge, the live demo covers
-  noise in Chennai (Bengaluru returns 503). Switch to "for all of India" once the air layer and
-  India-wide places are live.
+- "for India": the air layer covers all of India, but modelled noise surfaces exist for two
+  cities only and India-wide noise is sparse, so "for all of India" would overclaim for noise.
 - No "forecasts", "real-time", "citizen sensors" or "validated": none of these is true of the
   live product today. The modelled air source has forecasts, but v2 does not publish them as a
   feature.
 
 Website field: `https://deci-breath.vercel.app`.
 
-## Topics (15)
+## Topics (16)
 
 ```
 air-quality
@@ -30,6 +29,7 @@ geospatial
 postgis
 fastapi
 react
+typescript
 pwa
 maplibre
 kriging
@@ -53,8 +53,7 @@ workstream wires it into `index.html` (`og:image`, `twitter:card`).
 
 ## Brand reference
 
-- Name: **Deci-Breath** (decibel + breath: the noise you hear and the air you breathe) — "Deci-Breath: air & noise for India". The noise
-  layer is **Deci-Breath** .
+- Name: **Deci-Breath** (decibel + breath: the noise you hear and the air you breathe) — "Deci-Breath: air & noise for India".
 - Taglines: EN "Clean air. Quiet streets. Open data for every Indian city." HI "साफ़ हवा, शांत
   शहर — हर भारतीय के लिए खुला डेटा।"
 - Palette: ink `#14172E`, indigo `#3A3F8F`, periwinkle `#9DB4FF`, lavender `#B8A1FF`, sand

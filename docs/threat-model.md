@@ -1,7 +1,7 @@
 # Threat model
 
-Scope: the Deci-Breath web app, API, data pipeline and repository as of the `v2` branch
-(December 2026). Method: list assets and actors, walk STRIDE (Spoofing, Tampering, Repudiation,
+Scope: the Deci-Breath web app, API, data pipeline and repository as of `main` after the v2
+merge (December 2026). Method: list assets and actors, walk STRIDE (Spoofing, Tampering, Repudiation,
 Information disclosure, Denial of service, Elevation of privilege) over the main flows, and map
 each threat to the control in the code today. **Gaps are marked as gaps.** This is a
 maintainer's review, not an independent audit or penetration test.
@@ -36,7 +36,7 @@ Code references are relative to `backend/decibreath/`. Security contact: [SECURI
 ## Threats and controls
 
 Status: **In place** (control exists in code), **Partial**, **Gap** (not implemented), **v2**
-(belongs to a workstream in review; verify on merge).
+(added by a v2 workstream, now merged; re-verify against the code when changing it).
 
 ### 1. Abuse of complaints and recordings
 

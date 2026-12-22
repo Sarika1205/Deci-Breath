@@ -46,7 +46,7 @@ so their status and snapshot time are live; the noise rows come from the `data_s
 - Socrata API `erm2-nwe9`, verified. 8,779 Manhattan noise complaints, 1–14 June 2025.
   NYC Open Data Terms of Use. Never displayed on the India map.
 
-## v2 sources (in review)
+## v2 sources (air quality and India-wide noise)
 
 Terms below were checked in December 2026 for the v2 workstreams; the full assessment, including
 sources we cannot use, is in [data-collection-strategy.md](data-collection-strategy.md). The

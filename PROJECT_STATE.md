@@ -1,6 +1,9 @@
 # Project state
 
-Last updated: 2026-12-20. Integration branch: `v2` (draft PR #15), stacked on `m1-reconcile` (PR #11).
+Last updated: 2026-12-22. M1–M3, M5 tooling and v2 (air quality, India-wide noise) are merged into
+`main` and deployed: web <https://deci-breath.vercel.app>, API <https://deci-breath.onrender.com>.
+The sections below are kept as a dated record; branch and PR references in them describe the state
+on that date.
 
 This file records what is done, what is next and what is risky. Numbers quoted here must come from
 `data/validation/results.json`, `data/snapshots/manifest.json` or a CI log linked below.
@@ -134,7 +137,10 @@ Decisions for the owner:
 3. Exceedance shares describe cells along measured routes, not the city (M2).
 4. Evidence packs lack report ID, versions, integrity hash and legal citation (M6/§8E).
 5. Backend cannot be tested on the maintainer's machine; CI is the only test environment.
-6. Live demo: Bengaluru returns 503 and the API cold-starts in ~60 s on the free tier (M4).
+6. Live demo: the API cold-starts in ~60 s on the free tier (M4). The Bengaluru 503 noted at
+   baseline is resolved: on 2026-12-22 `/api/v1/cities` listed built models for both cities and
+   both surface endpoints returned 200. The measured CPCB air layer is not configured on the
+   live API (`/api/v1/air/stations` reports `configured: false`).
 7. Air layer is modelled (~45 km), not measured; the CPCB measured layer needs a key and keeps no
    history upstream. NAQI from modelled concentrations is indicative, not the CPCB bulletin.
 8. India-wide noise outside Chennai and Bengaluru is sparse, uncalibrated, daytime-heavy crowd data

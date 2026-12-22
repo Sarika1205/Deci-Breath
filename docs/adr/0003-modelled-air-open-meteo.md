@@ -29,4 +29,4 @@ non-commercial use under 10,000 calls per day.
 - Depends on Open-Meteo's terms: the deployment must stay non-commercial or move to a paid plan
   or self-hosted Open-Meteo. Attribution to Open-Meteo and CAMS is required.
 - Calls are budgeted (caching by grid cell and hour) to stay under the free-tier limit.
-- Details: [air-quality.md](../air-quality.md) (v2, in review).
+- Details: [air-quality.md](../air-quality.md).

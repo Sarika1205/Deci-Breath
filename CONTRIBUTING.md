@@ -12,9 +12,12 @@ The product is **Deci-Breath**. The repository is `Deci-Breath`; the Python pack
 Everything runs in Docker:
 
 ```sh
-cp .env.example .env        # optional: admin account, Google sign-in
 docker compose up --build   # web http://localhost:5173, API docs http://localhost:8000/api/docs
 ```
+
+Compose loads the API's settings from `.env.example`. To change them (admin account, Google
+sign-in), copy it to `.env` and point the `api` service's `env_file` at the copy; `.env` is
+git-ignored.
 
 Without Docker: Python 3.12+ with PostgreSQL + PostGIS and (optionally) Redis for the backend
 (`cd backend && pip install -e .[dev]`), Node 22+ for the frontend (`cd frontend && npm ci &&
