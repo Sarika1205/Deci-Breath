@@ -1,5 +1,9 @@
 .cache_raw/
 .env
+.env.*
+!.env.example
+*.pem
+*.key
 data/raw/
 data/uploads/
 __pycache__/

@@ -16,32 +16,32 @@ for hosts whose IPs both Nominatim and Photon block. Sign-in cookies are renamed
 `decibreath_at` / `decibreath_rt` / `decibreath_csrf`, so existing sessions are signed out once;
 `render.yaml` Blueprint names are now `deci-breath` / `deci-breath-db`.
 
-v2 renames the product to **Anila — air & noise for India**; **Maunam** stays the name of the
-noise layer, the repository and the Python package ([ADR 0001](docs/adr/0001-umbrella-brand-anila.md)).
+Before that rename, v2 had renamed the product from **Maunam** to **Anila — air & noise for India**
+([ADR 0001](docs/adr/0001-umbrella-brand-anila.md)).
 
-### In review (v2 workstreams, not merged yet)
+### Added (v2: air quality and India-wide noise, merged into `main`)
 
 - **India-wide noise** from the NoiseCapture India export, with per-place confidence tiers
   (modelled / measured / sparse) and `/api/v1/places` endpoints. See
   [docs/india-coverage.md](docs/india-coverage.md).
 - **Air quality for all of India:** a modelled layer from Open-Meteo/CAMS and an optional
   measured layer from CPCB CAAQMS stations (data.gov.in key), with the Indian National AQI
-  computed by Anila and labelled as not the official CPCB bulletin; `/api/v1/air/*`. See
+  computed by Deci-Breath and labelled as not the official CPCB bulletin; `/api/v1/air/*`. See
   [docs/air-quality.md](docs/air-quality.md).
-- **Frontend:** Anila rebrand, air layer, India-wide place search, an "is the air healthy / is
+- **Frontend:** rebrand, air layer, India-wide place search, an "is the air healthy / is
   it too loud here?" report, low-bandwidth mode, and Hindi, Tamil and Kannada interfaces
   (machine-assisted, awaiting native-speaker review).
 - **Operations:** caching, observability, database indexes, a k6 load test and an operations
   guide ([docs/operations.md](docs/operations.md)).
-- **Docs, brand and data strategy:** Anila logo, favicon and social preview; README rewrite;
+- **Docs, brand and data strategy:** logo, favicon and social preview; README rewrite;
   [data-collection strategy](docs/data-collection-strategy.md); [ADRs](docs/adr/);
   [threat model](docs/threat-model.md); [governance](docs/governance.md); v2
   [privacy](docs/privacy.md) review; this changelog and [CONTRIBUTING.md](CONTRIBUTING.md).
 
-### Added
+### Added (milestones M1–M5)
 
 - **M5 field kit:** phone-calibration and ground-truth campaign protocols, data dictionary,
-  paper data sheet, Chennai site plan and analysis code (`maunam.field`). No field data has been
+  paper data sheet, Chennai site plan and analysis code (`decibreath.field`). No field data has been
   collected yet ([docs/field/](docs/field/README.md)).
 - **M3 model evaluation:** spatial-block cross-validation, simpler baselines (global mean, IDW,
   Nadaraya–Watson, kriging, land-use regression), a flag-all reference, uncertainty calibration

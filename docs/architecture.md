@@ -1,16 +1,21 @@
 # Architecture
 
 ```
-frontend/      React + Vite PWA, MapLibre GL, English UI
+frontend/      React + TypeScript + Vite PWA, MapLibre GL; English, Hindi, Tamil, Kannada
 backend/
   decibreath/
     ingest/    fetch → data/snapshots → load into PostGIS
     ml/        aggregate, zoning, interpolate (GP), hotspots (HDBSCAN), baseline, validation
+    india/     India-wide place registry and confidence tiers (committed artifacts in data/india)
+    air/       Open-Meteo / CPCB clients, Indian NAQI, background refresher
+    analysis/  selection-bias and model-evaluation studies
+    field/     phone-calibration and field-campaign analysis
+    observability/ structured logs, metrics, client IP
     auth/      argon2, JWT access + rotating refresh, RBAC dependencies
     api/       FastAPI routes, security middleware
     services/  report, routing, complaints, evidence packs, cache, rate limits, mail, audit
   alembic/     migrations (enables PostGIS)
-data/snapshots versioned source extracts (committed)
+data/snapshots versioned source extracts (committed, sha256 in manifest.json)
 ```
 
 ## Request path
@@ -37,9 +42,15 @@ the same origin, so cookies stay first-party (`SameSite=Lax`).
 
 ## Deployment
 
-**Render (free):** `render.yaml` defines the web service (root `Dockerfile`), a Postgres
-database and a Key Value (Redis) instance. After the first deploy, set `PUBLIC_WEB_URL`,
-`PUBLIC_API_URL` and `CORS_ORIGINS` to the service URL. Free Postgres expires after 30 days.
+**Live setup.** The web app is on Vercel (<https://deci-breath.vercel.app>), built from
+`frontend/`; `frontend/vercel.json` rewrites `/api/*` to the API on Render
+(<https://deci-breath.onrender.com>), so the browser sees one origin and cookies stay
+first-party.
+
+**Render (free):** `render.yaml` defines the web service (root `Dockerfile`, which also serves the
+built web app) and a Postgres database; Redis is optional (set `REDIS_URL`). After the first
+deploy, set `PUBLIC_WEB_URL`, `PUBLIC_API_URL` and `CORS_ORIGINS` to the public URLs. Free
+Postgres expires after 30 days.
 
 **Alternatives:** Neon (free Postgres with PostGIS: `CREATE EXTENSION postgis` is run by the
 migration) via `DATABASE_URL`; Upstash Redis via `REDIS_URL`; Fly.io or Railway can run the same

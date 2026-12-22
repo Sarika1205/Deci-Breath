@@ -21,7 +21,7 @@ example the number of independent tracks, contributors and days):
   its counts and an explicit "not enough data" message.
 
 The thresholds and the exact rule are defined in code and documented in
-[india-coverage.md](../india-coverage.md) (v2, in review); they are changed only through the
+[india-coverage.md](../india-coverage.md); they are changed only through the
 model-change review in [governance.md](../governance.md).
 
 ## Consequences
