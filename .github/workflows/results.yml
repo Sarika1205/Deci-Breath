@@ -12,7 +12,7 @@ jobs:
     # match its sha256 in data/snapshots/manifest.json. Standard library only.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         # check out the PR head itself (not the merge commit), the commit the reproduce job
         # records as DECIBREATH_GIT_SHA
         with: { ref: "${{ github.event.pull_request.head.sha || github.sha }}" }
@@ -38,7 +38,7 @@ jobs:
       DATA_DIR: ${{ github.workspace }}/data
       DECIBREATH_GIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         # check out the PR head itself (not the merge commit), so the code that runs is the
         # commit recorded as DECIBREATH_GIT_SHA
         with: { ref: "${{ github.event.pull_request.head.sha || github.sha }}" }
