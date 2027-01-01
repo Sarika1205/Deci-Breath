@@ -20,7 +20,7 @@ jobs:
       DATABASE_URL: postgresql+psycopg://decibreath:decibreath@localhost:5433/decibreath
       TEST_DATA_DIR: ${{ github.workspace }}/data
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/pyproject.toml }
       - run: pip install -e ".[dev]"
@@ -35,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: frontend } }
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
@@ -51,7 +51,7 @@ jobs:
     env:
       COMPOSE: docker compose -f docker-compose.yml -f docker-compose.e2e.yml
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # api is healthy only once the Chennai model is built (see docker-compose.e2e.yml).
       - name: Start stack (db, redis, mail, api)
         run: $COMPOSE up -d --build --wait --wait-timeout 900 db redis mail api
@@ -78,7 +78,7 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: pip install pip-audit && pip-audit ./backend
@@ -91,5 +91,5 @@ jobs:
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: docker build -t decibreath:ci .

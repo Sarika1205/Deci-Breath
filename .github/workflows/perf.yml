@@ -43,7 +43,7 @@ jobs:
       # (docs/operations.md). Runner numbers, not Render free-tier numbers.
       P95_MS: '{"health":50,"cities":150,"summary":150,"hotspots":150,"cells":150,"surface":150,"geocode":100,"report":300,"public_api":200,"places":50,"places_at":50}'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Runner spec
         run: |
           {

@@ -27,7 +27,7 @@ jobs:
       OPENBLAS_NUM_THREADS: "2"
       MKL_NUM_THREADS: "2"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         # check out the PR head itself (not the merge commit), so the code that runs is the
         # commit recorded as DECIBREATH_GIT_SHA
         with: { ref: "${{ github.event.pull_request.head.sha || github.sha }}" }

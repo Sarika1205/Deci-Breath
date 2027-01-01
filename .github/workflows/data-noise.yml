@@ -15,7 +15,7 @@ jobs:
     env:
       SOURCE_URL: https://data.noise-planet.org/dump/India.zip
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Compare HEAD with data/india/SOURCE.json
         id: head
